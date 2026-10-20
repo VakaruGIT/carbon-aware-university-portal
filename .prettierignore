@@ -1,0 +1,14 @@
+# Python is formatted by ruff
+*.py
+
+# Helm templates contain Go templating that prettier cannot parse
+deploy/helm/**/templates/
+
+# Generated / dependencies
+**/.venv/
+**/node_modules/
+**/dist/
+**/build/
+*.lock
+uv.lock
+package-lock.json

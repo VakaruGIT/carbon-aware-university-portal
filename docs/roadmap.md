@@ -1,0 +1,55 @@
+# Roadmap — big goal, small steps
+
+## Big goal
+
+A carbon-aware university portal on Kubernetes: workloads automatically run in the
+region with the cleanest and cheapest electricity, with CI/CD, monitoring and carbon
+metrics, and portal microservices (classes, QR attendance, alarms, scheduling,
+anomaly detection) on top.
+
+## How we work
+
+See **Rule 0** in [CLAUDE.md](../CLAUDE.md): one small step at a time, docs before code,
+user approval before the next step. Status: `todo` → `docs` (docs written, waiting
+for approval) → `approved` → `in progress` → `done`.
+
+## Stage 1 — MVP platform
+
+| # | Step | Output | Status |
+|---|------|--------|--------|
+| 1 | Project documentation | CLAUDE.md, spec, use cases, decisions 001–011, diagrams, roadmap, repo config files | docs |
+| 2 | Local cluster | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down` | todo |
+| 3 | carbon-service | service + vital tests + Dockerfile + README | todo |
+| 4 | carbon-service chart | Helm chart, runs on platform node | todo |
+| 5 | demo-workload | service + Dockerfile + chart (`carbon-aware: "true"`) | todo |
+| 6 | region-scheduler | service + vital tests + Dockerfile + README | todo |
+| 7 | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments) | todo |
+| 8 | Monitoring | kube-prometheus-stack values, scrape configs | todo |
+| 9 | Carbon dashboard | recording rules (energy, gCO2) + Grafana dashboard | todo |
+| 10 | CI | `.github/workflows/ci.yml`: lint, tests, build, push to GHCR | todo |
+| 11 | CD | self-hosted runner setup doc + `.github/workflows/cd.yml` | todo |
+| 12 | Demo | Makefile demo targets, demo script in docs | todo |
+
+## Stage 2+ — portal services (order to be decided)
+
+| # | Step | Notes |
+|---|------|-------|
+| 13 | PostgreSQL | separate container, one database per service (Andrei) |
+| 14 | auth-service | JWT, roles student/teacher/admin (Dima) |
+| 15 | people-service | students, teachers (Andrei) |
+| 16 | Ingress / gateway | single HTTPS entry point (Dima) |
+| 17 | class-service | classes, rooms (Andrei) |
+| 18 | Teacher UI | minimal: login, logout (Andrei) |
+| 19 | Student UI | minimal: login, logout (Dima) |
+| 20 | Admin UI | minimal: login, logout (Dima) |
+
+Later (not planned yet): attendance-service (QR check-in, **critical**), richer UIs,
+RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,
+logs + traces.
+
+Each Stage 2 step starts with its own decision file and spec update.
+
+## Team
+
+Two members, work split by microservice: **Andrei** and **Dima** (full names to be
+added). Who does what: [TODO.md](../TODO.md).

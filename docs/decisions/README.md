@@ -1,0 +1,42 @@
+# Architecture Decisions
+
+One file per decision: `NNN-short-title.md`. A decision is written **before** the code
+that implements it. Accepted decisions are never rewritten — a new decision
+supersedes the old one (set the old one's status to `Superseded by NNN`).
+
+| # | Decision | Status |
+|---|----------|--------|
+| 001 | [Microservices in one monorepo](001-microservices-monorepo.md) | Accepted |
+| 002 | [Python + FastAPI for services](002-python-fastapi.md) | Accepted |
+| 003 | [Local k3d cluster, regions as node labels](003-k3d-regions-as-node-labels.md) | Accepted |
+| 004 | [Helm for all deployments](004-helm.md) | Accepted |
+| 005 | [Energy-Charts as carbon and price source](005-energy-charts-data-source.md) | Accepted |
+| 006 | [Region score and anti-flapping rules](006-region-score-anti-flapping.md) | Accepted |
+| 007 | [Only stateless services move](007-stateless-moves-stateful-home.md) | Accepted |
+| 008 | [Estimate energy from CPU usage instead of Kepler](008-energy-estimation-not-kepler.md) | Accepted |
+| 009 | [GitHub Actions CI + self-hosted runner CD](009-ci-cd-github-actions.md) | Accepted |
+| 010 | [RabbitMQ instead of Kafka](010-rabbitmq-not-kafka.md) | Accepted |
+| 011 | [Plain Python scheduler loop, no CRD/KEDA yet](011-plain-scheduler-loop.md) | Accepted |
+| 012 | [HTTP/REST (JSON) between services, not gRPC](012-http-rest-between-services.md) | Accepted |
+| 013 | [One Postgres container, one database per service](013-postgres-one-instance-db-per-service.md) | Accepted |
+
+## Template
+
+```markdown
+# NNN. Title
+
+- Status: Proposed | Accepted | Superseded by NNN
+- Date: YYYY-MM-DD
+
+## Context
+What problem or force makes this decision necessary?
+
+## Decision
+What we do.
+
+## Why
+Reasons, including alternatives considered and why they lost.
+
+## Trade-offs
+What we give up / risks / when to revisit.
+```
