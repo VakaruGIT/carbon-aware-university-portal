@@ -1,0 +1,17 @@
+# Docker builds use each service folder as context (services/<name>/),
+# and each service has its own .dockerignore. This root file is a safety net
+# for builds that use the repo root as context.
+.git
+.github
+.claude
+docs
+deploy
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+**/tests
+.env
+.env.*
+*.md
