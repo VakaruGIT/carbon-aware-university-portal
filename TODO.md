@@ -1,0 +1,78 @@
+# TODO
+
+Task list per person. Order and status of steps: [docs/roadmap.md](docs/roadmap.md).
+Rules: [CLAUDE.md](CLAUDE.md) — one small step at a time, docs first, one branch per
+feature, never push to `main`.
+
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done
+
+---
+
+## Shared (both)
+
+- [ ] Install local tools: Docker Desktop, k3d, Helm, kubectl, uv, Node (for UIs + prettier)
+- [ ] Agree on shared API conventions (error format, IDs, timestamps, pagination)
+- [ ] Prepare presentation: 5 min use-case walkthrough, live demo script
+
+---
+
+## Andrei
+
+### Stage 1 — platform (proposed split)
+- [ ] carbon-service — live carbon + price per region, scores, override (roadmap 3–4)
+- [ ] demo-workload — dummy carbon-aware service + chart (roadmap 5)
+- [ ] Carbon dashboard — recording rules (W, gCO2) + Grafana dashboard (roadmap 9)
+
+### Stage 2 — portal services
+Minimal MVP: students, teachers, classes, rooms stored in the database. No attendance yet.
+
+- [ ] **PostgreSQL** (home region, Helm chart, not carbon-aware)
+  - [x] confirm [decision 013](docs/decisions/013-postgres-one-instance-db-per-service.md): separate Postgres container, one database per service
+  - [ ] persistent volume on the platform node
+- [ ] **people-service** — students and teachers
+  - [ ] tables: `students` (id, name, email, group), `teachers` (id, name, email, department)
+  - [ ] REST API: create / list / get / update / delete
+  - [ ] migrations (Alembic), small seed data for the demo
+  - [ ] vital tests: create + read, unique email
+- [ ] **class-service** — classes and rooms
+  - [ ] tables: `rooms` (id, name, building, capacity), `classes` (id, name, teacher_id, room_id, weekday, start, end)
+  - [ ] REST API: create / list / get / update / delete
+  - [ ] vital tests: create + read, room capacity > 0
+- [ ] **Teacher UI** (React) — minimal: login, logout, "logged in as …" page
+
+---
+
+## Dima
+
+### Stage 1 — platform (proposed split)
+- [ ] Local cluster — k3d config (platform node + 3 region nodes), Makefile (roadmap 2)
+- [ ] region-scheduler — move decision, nodeAffinity patch, RBAC, chart (roadmap 6–7)
+- [ ] Monitoring stack — kube-prometheus-stack values, scraping (roadmap 8)
+- [ ] CI — GitHub Actions: lint, tests, build, push to GHCR (roadmap 10)
+- [ ] CD — self-hosted runner + deploy workflow (roadmap 11)
+
+### Stage 2 — portal services
+- [ ] **auth-service** — login + role-based access
+  - [ ] decision file: JWT (access + refresh), roles `student`, `teacher`, `admin`
+  - [ ] table: `users` (id, email, password_hash, role, person_id → people-service id)
+  - [ ] endpoints: login, refresh, me, admin creates users / assigns roles
+  - [ ] password hashing (argon2/bcrypt), token signing key from a k8s Secret
+  - [ ] shared JWT check for other services (verify signature + role)
+  - [ ] vital tests: wrong password rejected, expired token rejected, role checks
+- [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge
+- [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
+- [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
+
+---
+
+## Later (not assigned yet)
+
+- [ ] attendance-service — rotating signed QR check-in (**critical**) + attendance pages in the UIs
+- [ ] Richer UIs — manage students, teachers, classes, rooms from the Admin / Teacher UI
+- [ ] RabbitMQ (decision 010) — first async messaging
+- [ ] alarm-service — sensor events over MQTT (**critical**)
+- [ ] scheduling-service — timetable solver, runs in green windows
+- [ ] anomaly-service — attendance anomaly detection, nightly / green window
+- [ ] notification-service — urgent now, digests batched
+- [ ] Logs + traces — Loki, Tempo / OpenTelemetry
+- [ ] KEDA — carbon-aware scaling of queue workers
