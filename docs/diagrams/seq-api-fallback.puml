@@ -1,0 +1,30 @@
+@startuml seq-api-fallback
+title UC3 — Grid data API fails, platform keeps working
+
+participant "Energy-Charts API" as EC
+participant "carbon-service" as CS
+participant "region-scheduler" as RS
+participant "Grafana" as G
+
+CS -> EC : GET /public_power?country=de
+EC --> CS : HTTP 429 / timeout / 5xx
+CS -> CS : keep last good value for central
+CS -> CS : source=cache, data age keeps growing
+note right of CS : retry next poll\n(respect Retry-After)
+
+RS -> CS : GET /regions
+CS --> RS : scores (central from cache, age shown)
+RS -> RS : decide as usual
+
+G -> G : panel shows "cache" + data age
+
+== carbon-service itself is down ==
+RS -> CS : GET /regions
+CS --> RS : connection error
+RS -> RS : no move (fail-safe), log warning
+
+== API recovers ==
+CS -> EC : GET /public_power?country=de
+EC --> CS : 200 OK
+CS -> CS : source=live, age reset
+@enduml
