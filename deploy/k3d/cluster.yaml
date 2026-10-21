@@ -1,0 +1,38 @@
+# Local k3d cluster: 1 platform node + 3 region nodes.
+# Docs: deploy/k3d/README.md. Decision: docs/decisions/003-k3d-regions-as-node-labels.md
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: carbon-aware-university-portal
+servers: 1
+agents: 3
+image: rancher/k3s:v1.35.5-k3s1
+kubeAPI:
+  host: "127.0.0.1"
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+ports:
+  - port: 8080:80
+    nodeFilters:
+      - loadbalancer
+  - port: 8443:443
+    nodeFilters:
+      - loadbalancer
+options:
+  k3s:
+    nodeLabels:
+      - label: role=platform
+        nodeFilters:
+          - server:0
+      - label: region=west
+        nodeFilters:
+          - agent:0
+      - label: region=central
+        nodeFilters:
+          - agent:1
+      - label: region=south
+        nodeFilters:
+          - agent:2
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

@@ -9,10 +9,10 @@ nodes: one platform node and one node per abstract region.
 
 | Node (Docker container) | Role | Labels | Runs |
 |-------------------------|------|--------|------|
-| `k3d-carbon-portal-server-0` | control plane + platform | `role=platform` | Prometheus, Grafana, carbon-service, region-scheduler, Postgres (later) |
-| `k3d-carbon-portal-agent-0` | region **west** (FR) | `region=west` | carbon-aware workloads, when west is best |
-| `k3d-carbon-portal-agent-1` | region **central** (DE) | `region=central` | carbon-aware workloads, when central is best |
-| `k3d-carbon-portal-agent-2` | region **south** (ES) | `region=south` | carbon-aware workloads, when south is best |
+| `k3d-carbon-aware-university-portal-server-0` | control plane + platform | `role=platform` | Prometheus, Grafana, carbon-service, region-scheduler, Postgres (later) |
+| `k3d-carbon-aware-university-portal-agent-0` | region **west** (FR) | `region=west` | carbon-aware workloads, when west is best |
+| `k3d-carbon-aware-university-portal-agent-1` | region **central** (DE) | `region=central` | carbon-aware workloads, when central is best |
+| `k3d-carbon-aware-university-portal-agent-2` | region **south** (ES) | `region=south` | carbon-aware workloads, when south is best |
 
 - Platform components select the platform node with `nodeSelector: role=platform`.
 - Carbon-aware workloads are placed by the region-scheduler through `nodeAffinity`
@@ -24,7 +24,7 @@ nodes: one platform node and one node per abstract region.
 
 | Setting | Value | Why |
 |---------|-------|-----|
-| Cluster name | `carbon-portal` | used in node names and kube context `k3d-carbon-portal` |
+| Cluster name | `carbon-aware-university-portal` | used in node names and kube context `k3d-carbon-aware-university-portal` |
 | k3s version | pinned in `cluster.yaml` | same version for both team members |
 | Ingress | Traefik (built into k3s) kept | HTTPS entry point later (roadmap step 16) |
 | Host ports | `8080 → 80`, `8443 → 443` on the k3d load balancer | open apps at `http://<name>.localhost:8080` |
