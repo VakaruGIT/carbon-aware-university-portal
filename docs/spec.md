@@ -40,8 +40,8 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 | F11 | One-command local setup: `make cluster-up`, `make deploy`. |
 
 ## 4. Features (later stages, planned)
-| ID | Feature | Service |
-|----|---------|---------|
+
+
 **Stage 2 — minimal portal**
 
 | ID | Feature | Service |
