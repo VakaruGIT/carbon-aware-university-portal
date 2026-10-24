@@ -4,6 +4,7 @@
 - Date: 2026-10-20
 
 ## Context
+
 people-service, class-service and auth-service need to store data. Rule 2 in
 CLAUDE.md: each service owns its data. Options:
 
@@ -12,20 +13,22 @@ CLAUDE.md: each service owns its data. Options:
 3. **One Postgres container per service.**
 
 ## Decision
+
 Option 2: one PostgreSQL instance running in **its own container** (a StatefulSet
 installed with Helm, with a persistent volume), in the home region on the platform
 node. Each service gets **its own database and its own user**:
 
-| Service | Database | User | Can access |
-|---------|----------|------|------------|
-| auth-service | `auth` | `auth` | only `auth` |
-| people-service | `people` | `people` | only `people` |
-| class-service | `classes` | `classes` | only `classes` |
+| Service        | Database  | User      | Can access     |
+| -------------- | --------- | --------- | -------------- |
+| auth-service   | `auth`    | `auth`    | only `auth`    |
+| people-service | `people`  | `people`  | only `people`  |
+| class-service  | `classes` | `classes` | only `classes` |
 
 Passwords come from Kubernetes Secrets. No service reads another service's database —
 it calls that service's REST API instead.
 
 ## Why
+
 - **Not option 1:** a container should run one process. A database inside the app
   container loses its data when the pod restarts, cannot be backed up separately, and
   would be copied with every app replica. It would also be moved when the
@@ -37,6 +40,7 @@ it calls that service's REST API instead.
   separated by database, so it can be moved with `pg_dump`/`pg_restore`.
 
 ## Trade-offs
+
 - One instance = one point of failure for all services. Acceptable for an MVP; a
   production setup would use a managed or replicated Postgres.
 - Services share CPU/IO of the instance; a heavy query in one can slow another.

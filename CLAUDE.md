@@ -79,12 +79,12 @@ at a time.
 Set in [.editorconfig](.editorconfig), [.prettierrc.json](.prettierrc.json) and each
 service's `pyproject.toml` (ruff). Editors and formatters must follow them.
 
-| Files | Indent | Line length | Formatter |
-|-------|--------|-------------|-----------|
-| Python | 4 spaces | 100 | ruff format |
-| YAML, JSON, Markdown, JS/TS, CSS, HTML | 2 spaces | 100 (Markdown: no wrap change) | prettier |
-| PlantUML | 2 spaces | — | none |
-| Makefile | tabs | — | none |
+| Files                                  | Indent   | Line length                    | Formatter   |
+| -------------------------------------- | -------- | ------------------------------ | ----------- |
+| Python                                 | 4 spaces | 100                            | ruff format |
+| YAML, JSON, Markdown, JS/TS, CSS, HTML | 2 spaces | 100 (Markdown: no wrap change) | prettier    |
+| PlantUML                               | 2 spaces | —                              | none        |
+| Makefile                               | tabs     | —                              | none        |
 
 - UTF-8, LF line endings, final newline, no trailing whitespace (except Markdown
   line breaks).
@@ -117,4 +117,3 @@ service's `pyproject.toml` (ruff). Editors and formatters must follow them.
   service README).
 - All documentation is Markdown; diagrams are PlantUML (`.puml`).
 - Keep it simple: no new tool or framework without a decision file.
-
