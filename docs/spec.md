@@ -1,6 +1,7 @@
 # Project Specification
 
 ## 1. Intent
+
 A **carbon-aware university portal** running on Kubernetes. The platform watches the
 electricity grid of 3 European regions and automatically moves its workloads to the
 region where electricity is currently cleanest (and cheapest). On top of this platform
@@ -8,6 +9,7 @@ we build the portal's microservices: class management, QR-code attendance, senso
 alarms, scheduling and attendance anomaly detection.
 
 The project is built in stages:
+
 - **Stage 1 — MVP platform (current):** Docker, Kubernetes (k3d), CI/CD (GitHub
   Actions), monitoring (Prometheus + Grafana), live carbon and price data,
   region-shifting scheduler, demo workload.
@@ -15,78 +17,82 @@ The project is built in stages:
   decision file (auth, class, attendance, alarm, scheduling, anomaly, notification).
 
 ## 2. Regions
-| Region | Grid followed | Price zone |
-|--------|---------------|------------|
-| west | France | FR |
-| central | Germany | DE-LU |
-| south | Spain | ES |
+
+| Region  | Grid followed | Price zone |
+| ------- | ------------- | ---------- |
+| west    | France        | FR         |
+| central | Germany       | DE-LU      |
+| south   | Spain         | ES         |
 
 Regions are abstract: locally they are k3d nodes; in a real cloud they would be
 separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.md)).
 
 ## 3. Features (Stage 1)
-| ID | Feature |
-|----|---------|
-| F1 | Collect live carbon intensity (gCO2/kWh) per region, computed from the generation mix (Energy-Charts). |
-| F2 | Collect live day-ahead electricity price (EUR/MWh) per region. |
-| F3 | Rank regions by a score: 70% carbon, 30% price (configurable). |
-| F4 | Automatically move carbon-aware workloads to the best region, with anti-flapping rules. |
-| F5 | Demo override: force carbon/price per region for presentations; clear to go back to live data. |
-| F6 | Fall back to the last cached value when the data API fails; show data age. |
-| F7 | Estimate energy (W) and emissions (gCO2/h) per workload and per region. |
-| F8 | Grafana dashboard: carbon and price per region, current region per workload, move history, estimated emissions. |
-| F9 | CI: lint, tests and image build on every PR and push to main; push images to GHCR from main. |
-| F10 | CD: deploy to the local cluster automatically after CI succeeds on main. |
-| F11 | One-command local setup: `make cluster-up`, `make deploy`. |
+
+| ID  | Feature                                                                                                         |
+| --- | --------------------------------------------------------------------------------------------------------------- |
+| F1  | Collect live carbon intensity (gCO2/kWh) per region, computed from the generation mix (Energy-Charts).          |
+| F2  | Collect live day-ahead electricity price (EUR/MWh) per region.                                                  |
+| F3  | Rank regions by a score: 70% carbon, 30% price (configurable).                                                  |
+| F4  | Automatically move carbon-aware workloads to the best region, with anti-flapping rules.                         |
+| F5  | Demo override: force carbon/price per region for presentations; clear to go back to live data.                  |
+| F6  | Fall back to the last cached value when the data API fails; show data age.                                      |
+| F7  | Estimate energy (W) and emissions (gCO2/h) per workload and per region.                                         |
+| F8  | Grafana dashboard: carbon and price per region, current region per workload, move history, estimated emissions. |
+| F9  | CI: lint, tests and image build on every PR and push to main; push images to GHCR from main.                    |
+| F10 | CD: deploy to the local cluster automatically after CI succeeds on main.                                        |
+| F11 | One-command local setup: `make cluster-up`, `make deploy`.                                                      |
 
 ## 4. Features (later stages, planned)
-| ID | Feature | Service |
-|----|---------|---------|
+
 **Stage 2 — minimal portal**
 
-| ID | Feature | Service |
-|----|---------|---------|
-| P1 | Login / logout with roles: student, teacher, admin (JWT) | auth-service |
-| P2 | Store and manage students and teachers | people-service |
-| P3 | Store and manage classes and rooms | class-service |
-| P4 | Minimal React UIs (student, teacher, admin): login, logout, "logged in as" | web |
-| P5 | PostgreSQL in its own container, one database per service | postgres |
+| ID  | Feature                                                                    | Service        |
+| --- | -------------------------------------------------------------------------- | -------------- |
+| P1  | Login / logout with roles: student, teacher, admin (JWT)                   | auth-service   |
+| P2  | Store and manage students and teachers                                     | people-service |
+| P3  | Store and manage classes and rooms                                         | class-service  |
+| P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as" | web            |
+| P5  | PostgreSQL in its own container, one database per service                  | postgres       |
 
 **Later (maybe)**
 
-| ID | Feature | Service |
-|----|---------|---------|
-| L1 | Rotating signed QR code per class; student check-in | attendance-service (critical) |
-| L2 | Sensor events (smoke, temperature, motion) over MQTT; alarms | alarm-service (critical) |
-| L3 | Timetable generation (constraint solver), deferred to green windows | scheduling-service |
-| L4 | Attendance anomaly detection, nightly / green window | anomaly-service |
-| L5 | Notifications: urgent now, digests batched | notification-service |
+| ID  | Feature                                                             | Service                       |
+| --- | ------------------------------------------------------------------- | ----------------------------- |
+| L1  | Rotating signed QR code per class; student check-in                 | attendance-service (critical) |
+| L2  | Sensor events (smoke, temperature, motion) over MQTT; alarms        | alarm-service (critical)      |
+| L3  | Timetable generation (constraint solver), deferred to green windows | scheduling-service            |
+| L4  | Attendance anomaly detection, nightly / green window                | anomaly-service               |
+| L5  | Notifications: urgent now, digests batched                          | notification-service          |
 
 ## 5. Non-functional requirements
-| ID | Category | Requirement |
-|----|----------|-------------|
-| N1 | Sustainability | Carbon-aware workloads run in the best-scoring region at least 90% of the time when the gap is above the threshold. |
-| N2 | Sustainability | Every workload has an estimated gCO2/h visible in Grafana. |
-| N3 | Availability | A region move causes **zero downtime** (rolling update, `maxUnavailable: 0`). |
-| N4 | Availability | Critical services (attendance, alarm) are never scaled to zero or fully moved for carbon reasons. |
-| N5 | Stability | No more than one move per `MIN_STAY_SECONDS` (10 min; 60 s in demo mode). |
-| N6 | Responsiveness | Scheduler reacts to a new best region within 60 s. |
-| N7 | Freshness | Grid data polled every 15 min; data age exposed; cached fallback on failures. |
-| N8 | Resilience | If the carbon-service is down, the scheduler keeps the current placement (no blind moves). |
-| N9 | Delivery | A merge to main is deployed to the local cluster within 15 min without manual steps (runner online). |
-| N10 | Quality | Vital-path tests run in CI; a failing test blocks the merge. |
-| N11 | Observability | Every service exposes `/health` and Prometheus `/metrics`. |
-| N12 | Portability | Runs fully locally on one PC with 16 GB RAM (Docker Desktop + k3d). No paid services. |
-| N13 | Security | No secrets in the repo; scheduler RBAC limited to get/list/patch Deployments. |
-| N14 | Licensing | Energy-Charts attribution (CC BY 4.0) shown in docs and dashboard. |
+
+| ID  | Category       | Requirement                                                                                                         |
+| --- | -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| N1  | Sustainability | Carbon-aware workloads run in the best-scoring region at least 90% of the time when the gap is above the threshold. |
+| N2  | Sustainability | Every workload has an estimated gCO2/h visible in Grafana.                                                          |
+| N3  | Availability   | A region move causes **zero downtime** (rolling update, `maxUnavailable: 0`).                                       |
+| N4  | Availability   | Critical services (attendance, alarm) are never scaled to zero or fully moved for carbon reasons.                   |
+| N5  | Stability      | No more than one move per `MIN_STAY_SECONDS` (10 min; 60 s in demo mode).                                           |
+| N6  | Responsiveness | Scheduler reacts to a new best region within 60 s.                                                                  |
+| N7  | Freshness      | Grid data polled every 15 min; data age exposed; cached fallback on failures.                                       |
+| N8  | Resilience     | If the carbon-service is down, the scheduler keeps the current placement (no blind moves).                          |
+| N9  | Delivery       | A merge to main is deployed to the local cluster within 15 min without manual steps (runner online).                |
+| N10 | Quality        | Vital-path tests run in CI; a failing test blocks the merge.                                                        |
+| N11 | Observability  | Every service exposes `/health` and Prometheus `/metrics`.                                                          |
+| N12 | Portability    | Runs fully locally on one PC with 16 GB RAM (Docker Desktop + k3d). No paid services.                               |
+| N13 | Security       | No secrets in the repo; scheduler RBAC limited to get/list/patch Deployments.                                       |
+| N14 | Licensing      | Energy-Charts attribution (CC BY 4.0) shown in docs and dashboard.                                                  |
 
 ## 6. Constraints
+
 - Team of 2, effort split by microservice.
 - Data source rate limit: about 2 requests/min per endpoint.
 - Local machine only: no real multi-region hardware → energy accounting is
   estimated per region ([decision 008](decisions/008-energy-estimation-not-kepler.md)).
 
 ## 7. Related documents
+
 - [Use cases](use-cases.md)
 - [Architecture decisions](decisions/README.md)
 - Diagrams: [use cases](diagrams/use-case.puml), [components](diagrams/component.puml),

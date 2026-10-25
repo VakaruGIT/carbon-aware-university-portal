@@ -4,10 +4,12 @@
 - Date: 2026-10-20
 
 ## Context
+
 Moving a workload to a greener region saves carbon only if the move itself costs less
 than it saves. Some services must also never be interrupted.
 
 ## Decision
+
 - **Stateless services** (labeled `carbon-aware: "true"`) may be moved by the
   region-scheduler.
 - **Stateful components** (databases, RabbitMQ, object storage) stay in a fixed
@@ -19,6 +21,7 @@ than it saves. Some services must also never be interrupted.
   on the platform node and never move.
 
 ## Why
+
 - Moving data means copying it across regions: network and storage energy, risk of
   data loss, consistency problems. For a small portal, the compute saved by moving a
   database is much smaller than the cost and risk of moving it.
@@ -27,5 +30,6 @@ than it saves. Some services must also never be interrupted.
   conditions are.
 
 ## Trade-offs
+
 - Moved stateless services may talk to a database in another region (higher latency
   in a real cloud). Acceptable; revisit with read replicas if latency matters.
