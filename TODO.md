@@ -48,7 +48,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 
 ### Stage 1 — platform (proposed split)
 
-- [ ] Local cluster — k3d config (platform node + 3 region nodes), Makefile (roadmap 2)
+- [x] Local cluster — k3d config (platform node + 3 region nodes), Makefile (roadmap 2)
 - [ ] region-scheduler — move decision, nodeAffinity patch, RBAC, chart (roadmap 6–7)
 - [ ] Monitoring stack — kube-prometheus-stack values, scraping (roadmap 8)
 - [ ] CI — GitHub Actions: lint, tests, build, push to GHCR (roadmap 10)
