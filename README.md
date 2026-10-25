@@ -24,9 +24,13 @@ detection) are built on top of it.
 
 ## Prerequisites
 
-- [k3d](https://k3d.io) — local Kubernetes cluster: `winget install k3d.k3d`
-- [kubectl](https://kubernetes.io/docs/tasks/tools/) — talk to the cluster: `winget install Kubernetes.kubectl`
-- make — run project commands: `winget install ezwinports.make`
+| Tool                                                              | What for                 | Windows                               | macOS                        |
+| ----------------------------------------------------------------- | ------------------------ | ------------------------------------- | ---------------------------- |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | runs the k3d nodes       | `winget install Docker.DockerDesktop` | `brew install --cask docker` |
+| [k3d](https://k3d.io)                                             | local Kubernetes cluster | `winget install k3d.k3d`              | `brew install k3d`           |
+| [kubectl](https://kubernetes.io/docs/tasks/tools/)                | talk to the cluster      | `winget install Kubernetes.kubectl`   | `brew install kubectl`       |
+| [Helm](https://helm.sh)                                           | deploy charts            | `winget install Helm.Helm`            | `brew install helm`          |
+| make                                                              | run project commands     | `winget install ezwinports.make`      | built in (Xcode tools)       |
 
 ## Stack
 
@@ -39,3 +43,5 @@ Andrei-Flavius Vacaru (Senior Data Scientist)
 Dumitru Lunic (Senior Software Engineer)
 
 ---
+
+Data: Energy-Charts.info (Fraunhofer ISE); prices: Bundesnetzagentur | SMARD.de; CC BY 4.0.

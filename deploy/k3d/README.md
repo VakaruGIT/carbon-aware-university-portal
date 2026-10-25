@@ -7,12 +7,12 @@ nodes: one platform node and one node per abstract region.
 
 ## Nodes
 
-| Node (Docker container) | Role | Labels | Runs |
-|-------------------------|------|--------|------|
-| `k3d-carbon-aware-university-portal-server-0` | control plane + platform | `role=platform` | Prometheus, Grafana, carbon-service, region-scheduler, Postgres (later) |
-| `k3d-carbon-aware-university-portal-agent-0` | region **west** (FR) | `region=west` | carbon-aware workloads, when west is best |
-| `k3d-carbon-aware-university-portal-agent-1` | region **central** (DE) | `region=central` | carbon-aware workloads, when central is best |
-| `k3d-carbon-aware-university-portal-agent-2` | region **south** (ES) | `region=south` | carbon-aware workloads, when south is best |
+| Node (Docker container)      | Role                     | Labels           | Runs                                                                    |
+| ---------------------------- | ------------------------ | ---------------- | ----------------------------------------------------------------------- |
+| `k3d-carbon-portal-server-0` | control plane + platform | `role=platform`  | Prometheus, Grafana, carbon-service, region-scheduler, Postgres (later) |
+| `k3d-carbon-portal-agent-0`  | region **west** (FR)     | `region=west`    | carbon-aware workloads, when west is best                               |
+| `k3d-carbon-portal-agent-1`  | region **central** (DE)  | `region=central` | carbon-aware workloads, when central is best                            |
+| `k3d-carbon-portal-agent-2`  | region **south** (ES)    | `region=south`   | carbon-aware workloads, when south is best                              |
 
 - Platform components select the platform node with `nodeSelector: role=platform`.
 - Carbon-aware workloads are placed by the region-scheduler through `nodeAffinity`
@@ -22,15 +22,15 @@ nodes: one platform node and one node per abstract region.
 
 ## Settings
 
-| Setting | Value | Why |
-|---------|-------|-----|
-| Cluster name | `carbon-aware-university-portal` | used in node names and kube context `k3d-carbon-aware-university-portal` |
-| k3s version | pinned in `cluster.yaml` | same version for both team members |
-| Ingress | Traefik (built into k3s) kept | HTTPS entry point later (roadmap step 16) |
-| Host ports | `8080 → 80`, `8443 → 443` on the k3d load balancer | open apps at `http://<name>.localhost:8080` |
-| Kubernetes API | `127.0.0.1:6550` | fixed port, stable kubeconfig |
-| Local images | `k3d image import` | no registry needed for local builds; CI images come from GHCR |
-| Config file | `deploy/k3d/cluster.yaml` | one file, reviewed in PRs, no long CLI flags |
+| Setting        | Value                                              | Why                                                           |
+| -------------- | -------------------------------------------------- | ------------------------------------------------------------- |
+| Cluster name   | `carbon-portal`                                    | used in node names and kube context `k3d-carbon-portal`       |
+| k3s version    | pinned in `cluster.yaml`                           | same version for both team members                            |
+| Ingress        | Traefik (built into k3s) kept                      | HTTPS entry point later (roadmap step 16)                     |
+| Host ports     | `8080 → 80`, `8443 → 443` on the k3d load balancer | open apps at `http://<name>.localhost:8080`                   |
+| Kubernetes API | `127.0.0.1:6550`                                   | fixed port, stable kubeconfig                                 |
+| Local images   | `k3d image import`                                 | no registry needed for local builds; CI images come from GHCR |
+| Config file    | `deploy/k3d/cluster.yaml`                          | one file, reviewed in PRs, no long CLI flags                  |
 
 Rough memory use: server ≈ 500 MB, each agent ≈ 200 MB → about 1.1 GB before any
 workloads.
@@ -41,11 +41,11 @@ k3d, kubectl, make — see [root README → Prerequisites](../../README.md#prere
 
 ## Commands (Makefile)
 
-| Command | What it does |
-|---------|--------------|
-| `make cluster-up` | create the cluster from `cluster.yaml` (skips if it exists) and switch kubectl to it |
-| `make cluster-status` | show nodes with their `role` and `region` labels |
-| `make cluster-down` | delete the cluster (all data in it is lost) |
+| Command               | What it does                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `make cluster-up`     | create the cluster from `cluster.yaml` (skips if it exists) and switch kubectl to it |
+| `make cluster-status` | show nodes with their `role` and `region` labels                                     |
+| `make cluster-down`   | delete the cluster (all data in it is lost)                                          |
 
 ## Done when
 
@@ -53,6 +53,6 @@ k3d, kubectl, make — see [root README → Prerequisites](../../README.md#prere
 - `make cluster-status` shows 4 nodes `Ready`: one `role=platform`, and one each of
   `region=west`, `region=central`, `region=south`.
 - `make cluster-down` removes everything; `make cluster-up` again recreates it.
-- Works for both team members (Windows + Git Bash).
+- Works for both team members (Windows + Git Bash, macOS).
 
 No automated tests for this step: it is configuration, checked by the commands above.
