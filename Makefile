@@ -58,9 +58,8 @@ monitoring-up: ## Install or upgrade Prometheus + Grafana (needs internet once, 
 	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
 	kubectl --context $(KUBE_CONTEXT) create namespace $(MONITORING_NAMESPACE) --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
 	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin >/dev/null 2>&1 || \
-		openssl rand -hex 12 | tr -d '\n' | kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) \
-			create secret generic grafana-admin --from-literal=admin-user=admin \
-			--from-file=admin-password=/dev/stdin
+		kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) create secret generic grafana-admin \
+			--from-literal=admin-user=admin --from-literal=admin-password=$$(openssl rand -hex 12)
 	helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version $(KPS_VERSION) \
 		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) \
 		--values deploy/monitoring/values.yaml --wait --timeout 8m
@@ -70,7 +69,7 @@ monitoring-down: ## Uninstall Prometheus + Grafana (metrics volume and Secret st
 	helm uninstall monitoring --kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE)
 
 grafana-password: ## Print the Grafana admin password
-	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
+	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
 
 dashboard-up: ## Install or upgrade the energy rules and Grafana dashboard (needs make monitoring-up first)
 	helm upgrade --install carbon-dashboard deploy/helm/carbon-dashboard \
