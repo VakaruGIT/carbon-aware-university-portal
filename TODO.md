@@ -11,7 +11,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 ## Shared (both)
 
 - [ ] Install local tools: Docker Desktop, k3d, Helm, kubectl, uv, Node (for UIs + prettier)
-- [ ] Agree on shared API conventions (error format, IDs, timestamps, pagination)
+- [~] Agree on shared API conventions (error format, IDs, timestamps, pagination) — [decision 017](docs/decisions/017-api-conventions.md), waiting for both of us to accept
 - [ ] Prepare presentation: 5 min use-case walkthrough, live demo script
 
 ---
