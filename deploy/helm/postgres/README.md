@@ -60,8 +60,9 @@ env:
 - The password goes into the URL as it is, so Secrets must hold URL-safe characters only.
   `make postgres-up` creates hex passwords; a Secret you create by hand must not contain `@`,
   `/`, `:` or `%`.
-- The pod restarts occasionally (single replica): services must retry the first
-  connection and reconnect on failure instead of crashing at start-up.
+- The pod restarts occasionally (single replica): a service must not crash when the database is
+  briefly gone. It connects on demand, answers `503` until the database is back, and recovers by
+  itself (decision 018).
 
 ## Placement and behaviour
 
