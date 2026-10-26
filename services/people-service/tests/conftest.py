@@ -76,3 +76,19 @@ def database_url(server) -> str:
     url = url_for(server)
     command.upgrade(alembic_config(url), "head")
     return url
+
+
+@pytest.fixture
+def client(database_url, monkeypatch):
+    """The real app on the test database, with empty tables."""
+    from fastapi.testclient import TestClient
+
+    from app import db
+    from app.main import app
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    db.get_engine.cache_clear()
+    with db.get_engine().begin() as connection:
+        connection.exec_driver_sql("truncate students, teachers")
+    yield TestClient(app, raise_server_exceptions=False)
+    db.get_engine.cache_clear()
