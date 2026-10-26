@@ -134,7 +134,7 @@ services/carbon-service/
     main.py             FastAPI app and routes
     carbon.py           generation mix → gCO2/kWh   (pure function)
     scoring.py          normalisation + score       (pure function)
-    energy_charts.py    HTTP client for the API
+    energy_fetch.py     HTTP client for the Energy-Charts API
     store.py            latest values, cache, override, poller
     metrics.py          Prometheus metrics
   tests/

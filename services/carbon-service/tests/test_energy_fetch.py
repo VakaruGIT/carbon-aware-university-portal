@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.energy_charts import (
+from app.energy_fetch import (
     EnergyChartsClient,
     EnergyChartsError,
     RateLimitedError,
