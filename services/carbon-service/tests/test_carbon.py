@@ -37,6 +37,15 @@ def test_uses_latest_complete_slot():
     assert carbon_intensity(data) == (1000, pytest.approx(251))
 
 
+def test_series_without_any_data_is_skipped():
+    # Seen live: German solar was null in every slot -> must not block the country
+    data = payload(
+        [1000, 2000],
+        **{"Nuclear": [100, 100], "Fossil gas": [100, 100], "Solar": [None, None]},
+    )
+    assert carbon_intensity(data) == (2000, pytest.approx(251))
+
+
 def test_no_usable_data_returns_none():
     assert carbon_intensity(payload([1000], **{"Load": [5000]})) is None
     assert carbon_intensity(payload([1000], **{"Nuclear": [None]})) is None

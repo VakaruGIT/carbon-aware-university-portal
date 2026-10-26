@@ -30,14 +30,16 @@ def carbon_intensity(public_power: dict) -> tuple[int, float] | None:
     """Return (unix_seconds, gCO2/kWh) for the latest complete time slot.
 
     `public_power` is the JSON from Energy-Charts `/public_power`. A slot is complete
-    when every counted series has a value there. Negative values count as 0.
-    Returns None if no slot is complete or there is no generation.
+    when every counted series has a value there. A series with no value at all (data
+    gap at the provider) is skipped, so it cannot block the whole country.
+    Negative values count as 0. Returns None if no slot is complete or there is no
+    generation.
     """
     times = public_power.get("unix_seconds") or []
     series = [
         (EMISSION_FACTORS[p["name"]], p["data"])
         for p in public_power.get("production_types", [])
-        if p.get("name") in EMISSION_FACTORS
+        if p.get("name") in EMISSION_FACTORS and any(v is not None for v in p["data"])
     ]
     if not series:
         return None
