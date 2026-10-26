@@ -57,8 +57,9 @@ env:
 ```
 
 - Host `postgres`, port `5432`, database = role = service name.
-- The password goes into the URL as it is, so Secrets must hold URL-safe characters only. `make
-postgres-up` creates hex passwords; a Secret you create by hand must not contain `@`, `/`, `:` or `%`.
+- The password goes into the URL as it is, so Secrets must hold URL-safe characters only.
+  `make postgres-up` creates hex passwords; a Secret you create by hand must not contain `@`,
+  `/`, `:` or `%`.
 - The pod restarts occasionally (single replica): services must retry the first
   connection and reconnect on failure instead of crashing at start-up.
 

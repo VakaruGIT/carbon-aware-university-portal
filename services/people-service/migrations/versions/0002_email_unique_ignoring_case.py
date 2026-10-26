@@ -6,6 +6,10 @@ Revises: 0001
 The API stores e-mails in lower case, but another writer (a script, a psql session) could
 insert `A@x.org` next to `a@x.org`. A unique index on lower(email) refuses that too. It keeps
 the name of the old constraint, so the API maps the same error to `409 email_taken`.
+
+Dropping and re-creating the uniqueness is safe while pods run: it happens in one transaction
+(PostgreSQL DDL is transactional) and old pods keep working, because they already store
+lower-case e-mails. Decision 018 asks for additive migrations; this one only tightens a rule.
 """
 
 from alembic import op

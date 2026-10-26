@@ -84,7 +84,8 @@ Two tables in the database `people`; no foreign keys between them.
 | `teachers` | `id uuid` PK default `gen_random_uuid()`, `name`, `email` (unique ignoring case), `department`, `created_at`, `updated_at`                 |
 
 `group` is the name in the API; the column is `group_name` because `group` is an SQL
-keyword. `updated_at` is set by the database on every change. The unique rule is a unique index
+keyword. `updated_at` is set by the service on every change, using the database clock (`now()`); there is
+no trigger, so a hand-written `UPDATE` in psql does not move it. The unique rule is a unique index
 on `lower(email)`, so `A@x.org` next to `a@x.org` is refused for every writer, not only the API.
 
 Other services keep only the **id** of a person and never read these tables (rule 2).

@@ -61,8 +61,7 @@ ghcr.io/dumitrulunic/<service>:latest
 | docker build | `make dev SERVICE=<service>`                   |
 
 The `python (people-service)` job and the `deploy-tests` job start throwaway Docker containers
-(PostgreSQL), which the GitHub runner provides; the first run pulls the image. The `deploy-tests` job runs `promtool` (step 9) from a pinned Prometheus image through Docker, which
-the GitHub runner provides; the first run pulls the image.
+(PostgreSQL), which the GitHub runner provides; the first run pulls the image. The `deploy-tests` job also runs `promtool` (step 9) from a pinned Prometheus image through Docker.
 
 Never skip or delete a failing test to make CI green (CLAUDE.md testing rules).
 
