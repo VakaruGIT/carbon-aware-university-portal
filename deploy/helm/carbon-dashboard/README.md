@@ -58,12 +58,12 @@ Scope rules:
 
 ## Dashboard `Carbon-aware portal`
 
-One dashboard, folder `Carbon portal`, fixed UID, data source Prometheus. Rows:
+One dashboard `Carbon-aware portal`, fixed UID `carbon-portal`, data source Prometheus. Rows:
 
 | Row         | Panels                                                                                                                                               | Answers                                   |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | Grid        | carbon (gCO2/kWh) per region · price (EUR/MWh) per region · score per region · best region now · data age and source (`live` / `cache` / `override`) | where is it clean and cheap, is it fresh  |
-| Placement   | pods per region over time (stacked) · table pod → node → region now · number of region changes in the selected time range                            | where do the workloads run, did they move |
+| Placement   | pods per region over time (stacked) · table pod → node → region now                                                                                  | where do the workloads run, did they move |
 | Energy      | power per region (W) · emissions per region (gCO2/h) · emissions per workload (gCO2/h) · total estimated gCO2/h                                      | what does it cost in CO2                  |
 | Attribution | text panel                                                                                                                                           | licence and "estimated" notice            |
 
@@ -73,11 +73,34 @@ Bundesnetzagentur | SMARD.de, CC BY 4.0` (CLAUDE.md rule 9) and the sentence
 - **Placement is derived from Kubernetes metrics** (`kube_pod_info` joined with
   `kube_node_labels`), not from the region-scheduler. So the dashboard works and shows moves
   made by hand today, and it needs no change when the scheduler arrives (step 6). The
-  scheduler's own metrics (`region_moves_total`, last move time, decision 011) get a panel
-  when step 6 is merged and their names are final — a one-panel follow-up, not part of this step.
+  scheduler's own metrics (`scheduler_workload_region`, `scheduler_last_move_timestamp_seconds`,
+  and the moves counter once it is renamed to `region_moves_total`, see decision 011) get a
+  panel after the scheduler chart has a `ServiceMonitor` — a one-panel follow-up, not part
+  of this step.
 - The dashboard is code: it is changed in the repo (`files/carbon-portal.json`), not by hand
   in the Grafana UI (decision 014). To edit it visually: change it in Grafana, export the
   JSON, replace the file, commit.
+
+## Why
+
+- **Why a separate chart, not more values in `deploy/monitoring/values.yaml`?** The stack
+  of step 8 stays generic and changes rarely; rules and dashboard change often. Installing,
+  changing or removing them must not touch Prometheus and Grafana. The dashboard JSON also
+  stays a real file instead of a string inside YAML.
+- **Why recording rules and not the long query in each panel?** The energy formula joins
+  four metric sets. Written once as a rule it is testable (`promtool`), named
+  (`pod:power_watts`), and cheap to read for every panel. Panels only add up rule results.
+- **Why derive placement from Kubernetes metrics and not wait for the scheduler?** It is
+  true whoever moved the pod (the scheduler, a hand-made patch, a rescheduled pod), it
+  needs nothing from step 6, and it keeps the dashboard honest if the scheduler is wrong.
+  The scheduler's metrics add the _reason_ later.
+- **Why power-only for platform pods?** They never move (decision 007) and the platform
+  node belongs to no region. Giving them a home region would invent a number; the region
+  comparison is about what _can_ move.
+- **Why test with `promtool` and not a Python copy of the formula?** A Python copy would
+  test the copy. `promtool test rules` runs the real rendered rule expressions.
+- **Why no Grafana folder?** Putting a dashboard into a folder needs extra Grafana sidecar
+  settings in step 8's values; one dashboard in the default list is enough.
 
 ## Install
 
@@ -87,7 +110,7 @@ make dashboard-down    # helm uninstall
 ```
 
 Requires `make monitoring-up` first. Open `http://grafana.localhost:8080` →
-Dashboards → Carbon portal.
+Dashboards → Carbon-aware portal.
 
 ## Files
 
@@ -98,7 +121,9 @@ deploy/helm/carbon-dashboard/
   templates/prometheusrule.yaml  recording rules (guarded by the CRD check)
   templates/dashboard.yaml       ConfigMap that holds the dashboard JSON
   files/carbon-portal.json       the dashboard
-deploy/tests/test_dashboard.py   tests below
+deploy/tests/test_dashboard.py   dashboard tests
+deploy/tests/test_rules.py       rule tests (render + promtool)
+deploy/tests/promtool/rules_test.yaml   fake series for promtool
 Makefile                         dashboard-up / dashboard-down
 ```
 
@@ -115,15 +140,17 @@ cluster and no internet.
 | dashboard is valid   | JSON parses; panel ids and the dashboard UID are unique and fixed                                                             |
 | attribution (rule 9) | the exact attribution line and the word "estimates" are in the dashboard                                                      |
 | no dangling queries  | every metric used by a panel is either a rule defined in this chart or a known source metric (`region_*`, `kube_*`, cAdvisor) |
-| rule math            | see the open point below                                                                                                      |
+| rule math (promtool) | `promtool test rules` feeds fake CPU, memory, node-label and carbon series to the rendered rules and checks watts and gCO2/h  |
 
-**Open point — rule math.** The one calculation worth a real test is the energy formula
-itself: given a fake CPU and memory series, are the watts and grams right? Prometheus
-has a tool for this, `promtool test rules`, which runs rules against made-up series
-without any cluster. It needs the `promtool` binary (CI would download a pinned
-release). The alternative is to test only that the coefficients are in the rendered
-rules (row "coefficients"), which does not catch a wrong expression. Decision needed
-before the code.
+**Rule math.** The one calculation worth a real test is the energy formula itself, so it
+runs under Prometheus' own unit-test tool, `promtool test rules`, with made-up series and no
+cluster. Test case (`deploy/tests/promtool/rules_test.yaml`): a pod on a `west` node using
+0.5 core and 2 GB → 0.5 × 3.5 + 2 × 0.392 = **2.534 W**; with 100 gCO2/kWh in `west` →
+**0.2534 gCO2/h**. A second pod on the platform node has power but no region and no
+emissions. `promtool` is not installed on our PCs: the test uses it from `PATH` if present,
+else runs it from the pinned image `quay.io/prometheus/prometheus:v3.15.1` (same version as
+the cluster) through Docker. Neither available → the test **fails** with a clear message,
+it is never skipped.
 
 ## Done when (tested locally before merge)
 
@@ -132,7 +159,7 @@ With the stack of step 8, `carbon-service` and `demo` running:
 1. `make dashboard-up` succeeds; `helm lint` passes.
 2. Prometheus → Status → Rule health shows the group with 5 rules, all `ok`; each rule
    returns data (`region:power_watts` has `west`, `central` and `south` once pods run there).
-3. Grafana shows the dashboard in the folder `Carbon portal` without clicking anything;
+3. Grafana lists the dashboard `Carbon-aware portal` without clicking anything;
    every panel has data, none says "No data" (the scheduler panel is not part of this step).
 4. Numbers agree: `pod:emissions_gco2_per_hour` of a demo pod = `pod:power_watts` / 1000 ×
    the carbon intensity of its region (checked once by hand in Prometheus).
@@ -141,7 +168,8 @@ With the stack of step 8, `carbon-service` and `demo` running:
    panel shows `south`; the source panel shows `override`; `DELETE /override` restores it.
 6. **Placement test:** patch the `demo` Deployment to `south` by hand (the command in
    [services/demo/README.md](../../../services/demo/README.md)) → the "pods per region"
-   panel shows the pods move, and the "region changes" counter goes up.
+   panel shows the pods leave one region and appear in the other (a move is the step in the
+   stacked chart; counting moves waits for the scheduler's counter, see above).
 7. The attribution text is visible at the bottom of the dashboard.
 
 ## Trade-offs
