@@ -1,0 +1,66 @@
+# GitHub Actions — CI
+
+Roadmap step 10 (done early, before step 5). Decision:
+[009 — CI/CD with GitHub Actions](../../docs/decisions/009-ci-cd-github-actions.md).
+
+CI checks every change automatically on GitHub's servers. Nothing runs on our PCs.
+CD (deploy to the local k3d cluster through a self-hosted runner) is step 11, later.
+
+## When it runs
+
+| Event                      | What runs                                    |
+| -------------------------- | -------------------------------------------- |
+| pull request to `main`     | all checks + Docker build (image not pushed) |
+| push to `main` (PR merged) | all checks + Docker build + **push to GHCR** |
+
+A new push to the same PR cancels the older, still-running check.
+
+## Jobs (`ci.yml`)
+
+| Job                  | Steps                                                       | Fails when                                 |
+| -------------------- | ----------------------------------------------------------- | ------------------------------------------ |
+| `format`             | `npx prettier --check .`                                    | Markdown / YAML / JSON not formatted       |
+| `helm`               | `helm lint` every chart in `deploy/helm/`                   | a chart is broken                          |
+| `python (<service>)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest` | lint error, unformatted code, failing test |
+| `image (<service>)`  | `docker build`; on `main` also push to GHCR                 | Dockerfile does not build                  |
+
+`python` and `image` run once per service (a matrix). `image` starts only after `python`
+passed for that service. Each service is one line in the matrix; adding a service =
+adding its name.
+
+## Images (GHCR)
+
+On `main` only, each service image is pushed as:
+
+```
+ghcr.io/dumitrulunic/<service>:<commit-sha>
+ghcr.io/dumitrulunic/<service>:latest
+```
+
+- Login uses the built-in `GITHUB_TOKEN`; no secrets to create.
+- The workflow gets `packages: write` only in the `image` job; all other jobs are read-only.
+- New GHCR packages are **private** by default. CD (step 11) needs the cluster to pull
+  them: either make the package public (package settings on GitHub) or add an
+  image pull secret. Decided in step 11.
+
+## Reading a failed run
+
+1. Open the PR → **Checks** tab (or the red ✗ next to a commit).
+2. Click the failed job → the failed step is expanded with its log.
+3. Fix locally with the same command, e.g.:
+
+| Failed step  | Run locally (in the service folder for Python) |
+| ------------ | ---------------------------------------------- |
+| prettier     | `npx prettier --write .` (repo root)           |
+| ruff check   | `uv run ruff check --fix .`                    |
+| ruff format  | `uv run ruff format .`                         |
+| pytest       | `uv run pytest`                                |
+| helm lint    | `helm lint deploy/helm/<service>`              |
+| docker build | `make dev SERVICE=<service>`                   |
+
+Never skip or delete a failing test to make CI green (CLAUDE.md testing rules).
+
+## Branch protection (GitHub setting, optional)
+
+Settings → Branches → rule for `main`: require a pull request and require the CI checks
+to pass. Then a red CI blocks the merge button.
