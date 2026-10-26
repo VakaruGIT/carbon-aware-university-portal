@@ -89,6 +89,9 @@ service's `pyproject.toml` (ruff). Editors and formatters must follow them.
 - UTF-8, LF line endings, final newline, no trailing whitespace (except Markdown
   line breaks).
 - Python: double quotes, type hints on public functions, imports sorted by ruff.
+- **Known categories get a type, not plain `str`.** If a value can only be one of a known
+  set (regions, roles, data sources, statuses …), define an `Enum` (`StrEnum`) and use it
+  in type hints, e.g. `Region.WEST`, not `"west"`.
 - Run `npx prettier --check .` and `uv run ruff format --check .` before a PR.
 
 ## Testing rules

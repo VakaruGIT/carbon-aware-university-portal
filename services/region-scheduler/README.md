@@ -104,6 +104,26 @@ No cluster, no network: the Kubernetes API and carbon-service are faked.
 | patch builder           | exact `nodeAffinity` + annotations sent to Kubernetes |
 | only carbon-aware moved | Deployments without the label are never patched       |
 
+### Decision test cases (`tests/test_decide.py`)
+
+Scores used: `west` 0.0 (best), `south` 0.10, `central` 1.0. Gap 0.15, stay 600 s.
+
+| Current           | Best | Last move              | Expected | Rule                           |
+| ----------------- | ---- | ---------------------- | -------- | ------------------------------ |
+| west              | —    | —                      | stay     | no data                        |
+| —                 | west | 1 s ago                | **move** | first placement (time ignored) |
+| west              | west | —                      | stay     | already in best region         |
+| south             | west | —                      | stay     | gap 0.10 < 0.15                |
+| central           | west | —                      | **move** | clear win (gap 1.0)            |
+| central           | west | 100 s ago              | stay     | too soon (< 600 s)             |
+| central           | west | 700 s ago              | **move** | long enough                    |
+| central, no score | west | —                      | stay     | cannot compare                 |
+| central           | west | 100 s ago, demo (60 s) | **move** | demo mode                      |
+
+Plus: the reason text says why (e.g. `west better by 0.10 < 0.15`).
+
+Regions are a `Region` enum (`west`, `central`, `south`), not plain strings.
+
 ## Run
 
 ```sh
