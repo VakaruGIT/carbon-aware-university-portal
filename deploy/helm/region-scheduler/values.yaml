@@ -1,0 +1,27 @@
+# Settings for the region-scheduler chart. Docs: services/region-scheduler/README.md
+
+image:
+  repository: region-scheduler # CD: ghcr.io/dumitrulunic/region-scheduler
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8000
+
+# Passed to the container as environment variables (service README -> Configuration).
+# Demo mode for the presentation: MIN_STAY_SECONDS "60" (see values-demo.yaml).
+env:
+  CARBON_SERVICE_URL: "http://carbon-service:8000"
+  LOOP_SECONDS: "60"
+  MIN_SCORE_GAP: "0.15"
+  MIN_STAY_SECONDS: "600"
+
+# Platform node only; the scheduler itself is never moved.
+nodeSelector:
+  role: platform
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 192Mi # the Kubernetes client is a bit heavier than our other services

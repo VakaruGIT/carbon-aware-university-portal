@@ -1,0 +1,6 @@
+apiVersion: v2
+name: region-scheduler
+description: Moves carbon-aware workloads to the region with the best score
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
