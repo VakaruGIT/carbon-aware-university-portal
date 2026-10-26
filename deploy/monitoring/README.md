@@ -24,7 +24,7 @@ Makefile, not "latest"), release `monitoring`, namespace `monitoring`, settings 
 | Grafana                                                  | yes   | dashboards (step 9)                                                                         |
 | kube-state-metrics                                       | yes   | pod → node and node → region labels, needed for the energy join in decision 008             |
 | kubelet / cAdvisor                                       | yes   | CPU and memory per container (`container_cpu_usage_seconds_total`, `..._working_set_bytes`) |
-| Alertmanager                                             | no    | no alerts in the MVP; saves RAM                                                             |
+| Alertmanager                                             | no    | no alerts in the MVP; saves RAM (its Grafana datasource is switched off too)                |
 | node-exporter                                            | no    | host metrics are not part of the energy formula                                             |
 | etcd, scheduler, controller-manager, kube-proxy scraping | no    | k3s does not expose them; the targets would be permanently down                             |
 | API server and CoreDNS scraping                          | no    | not part of the energy formula                                                              |
