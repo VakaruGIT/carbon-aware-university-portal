@@ -44,8 +44,8 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 
 - [x] Local cluster — k3d config (platform node + 3 region nodes), Makefile (roadmap 2)
 - [x] carbon-service — live carbon + price per region, scores, override (roadmap 3–4)
-- [~] demo — dummy carbon-aware service + chart (roadmap 5)
-- [ ] Carbon dashboard — recording rules (W, gCO2) + Grafana dashboard (roadmap 9)
+- [x] demo — dummy carbon-aware service + chart (roadmap 5)
+- [ ] Carbon dashboard — recording rules (W, gCO2) + Grafana dashboard (roadmap 9) (Andrei)
 - [ ] region-scheduler — move decision, nodeAffinity patch, RBAC, chart (roadmap 6–7)
 - [ ] Monitoring stack — kube-prometheus-stack values, scraping (roadmap 8)
 - [x] CI — GitHub Actions: lint, tests, build, push to GHCR (roadmap 10)
