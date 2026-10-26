@@ -38,6 +38,24 @@ jobs:
             helm lint "$chart"
           done
 
+  deploy-tests:
+    name: deploy tests (charts, monitoring values)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy/tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.19"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+
   python:
     name: python (${{ matrix.service }})
     runs-on: ubuntu-latest
