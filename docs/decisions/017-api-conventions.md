@@ -1,6 +1,6 @@
 # 017. API conventions for the portal services
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-26
 
 ## Context

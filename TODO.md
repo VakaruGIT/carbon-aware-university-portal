@@ -11,7 +11,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 ## Shared (both)
 
 - [ ] Install local tools: Docker Desktop, k3d, Helm, kubectl, uv, Node (for UIs + prettier)
-- [~] Agree on shared API conventions (error format, IDs, timestamps, pagination) — [decision 017](docs/decisions/017-api-conventions.md), waiting for both of us to accept
+- [x] Agree on shared API conventions (error format, IDs, timestamps, pagination) — [decision 017](docs/decisions/017-api-conventions.md), accepted
 - [ ] Prepare presentation: 5 min use-case walkthrough, live demo script
 
 ---
@@ -30,7 +30,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 - [x] **PostgreSQL** (home region, Helm chart, not carbon-aware)
   - [x] confirm [decision 013](docs/decisions/013-postgres-one-instance-db-per-service.md): separate Postgres container, one database per service
   - [x] persistent volume on the platform node
-- [ ] **people-service** — students and teachers
+- [~] **people-service** — students and teachers
   - [ ] tables: `students` (id, name, email, group), `teachers` (id, name, email, department)
   - [ ] REST API: create / list / get / update / delete
   - [ ] migrations (Alembic), small seed data for the demo
