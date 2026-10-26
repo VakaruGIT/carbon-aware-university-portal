@@ -1,0 +1,6 @@
+apiVersion: v2
+name: demo
+description: Carbon-aware demo service, moved between regions by the region-scheduler
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
