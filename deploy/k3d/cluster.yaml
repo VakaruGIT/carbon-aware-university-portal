@@ -11,10 +11,10 @@ kubeAPI:
   hostIP: "127.0.0.1"
   hostPort: "6550"
 ports:
-  - port: 8080:80
+  - port: 127.0.0.1:8080:80 # this PC only (Grafana has a login but no HTTPS)
     nodeFilters:
       - loadbalancer
-  - port: 8443:443
+  - port: 127.0.0.1:8443:443
     nodeFilters:
       - loadbalancer
 options:
