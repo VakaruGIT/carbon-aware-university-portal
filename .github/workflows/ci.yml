@@ -56,13 +56,52 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
+  # Which services to check (decision 020): on a PR only those with changed files, on main all.
+  changes:
+    name: changed services
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.pick.outputs.services }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so the PR can be compared with its base
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Every folder in services/ with a pyproject.toml is a service.
+          all=$(for d in services/*/; do [ -f "$d/pyproject.toml" ] && basename "$d"; done)
+          if [ "$EVENT" != "pull_request" ]; then
+            picked="$all"
+            echo "push to main: all services"
+          else
+            changed=$(git diff --name-only "$BASE...$HEAD")
+            # Files every service depends on: the workflow itself, and the Postgres image tag
+            # the service tests start.
+            if echo "$changed" | grep -qxE '\.github/workflows/ci\.yml|deploy/helm/postgres/values\.yaml'; then
+              picked="$all"
+              echo "a shared file changed: all services"
+            else
+              picked=$(for s in $all; do
+                echo "$changed" | grep -q "^services/$s/" && echo "$s"; done)
+            fi
+          fi
+          json=$(printf '%s\n' $picked | jq -Rnc '[inputs | select(length > 0)]')
+          echo "services: $json"
+          echo "services=$json" >> "$GITHUB_OUTPUT"
+
   python:
     name: python (${{ matrix.service }})
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: [carbon-service, demo, region-scheduler, people-service]
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
@@ -79,7 +118,8 @@ jobs:
 
   image:
     name: image (${{ matrix.service }})
-    needs: python # build only if the service's checks passed
+    needs: [changes, python] # build only if the service's checks passed
+    if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -87,7 +127,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [carbon-service, demo, region-scheduler, people-service]
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
     env:
       IMAGE: ghcr.io/dumitrulunic/${{ matrix.service }}
       PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

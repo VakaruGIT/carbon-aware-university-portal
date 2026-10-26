@@ -1,17 +1,18 @@
 # GitHub Actions — CI
 
 Roadmap step 10 (done early, before step 5). Decision:
-[009 — CI/CD with GitHub Actions](../../docs/decisions/009-ci-cd-github-actions.md).
+[009 — CI/CD with GitHub Actions](../../docs/decisions/009-ci-cd-github-actions.md),
+[020 — on PRs only changed services](../../docs/decisions/020-ci-affected-services-only.md).
 
 CI checks every change automatically on GitHub's servers. Nothing runs on our PCs.
 CD (deploy to the local k3d cluster through a self-hosted runner) is step 11, later.
 
 ## When it runs
 
-| Event                      | What runs                                    |
-| -------------------------- | -------------------------------------------- |
-| pull request to `main`     | all checks + Docker build (image not pushed) |
-| push to `main` (PR merged) | all checks + Docker build + **push to GHCR** |
+| Event                      | What runs                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
+| pull request to `main`     | all checks + Docker build (image not pushed), **service jobs only for changed services** |
+| push to `main` (PR merged) | all checks + Docker build + **push to GHCR**                                             |
 
 A new push to the same PR cancels the older, still-running check.
 
@@ -19,6 +20,7 @@ A new push to the same PR cancels the older, still-running check.
 
 | Job                  | Steps                                                                          | Fails when                                                                  |
 | -------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `changes`            | `git diff` against the PR base → list of services to check                     | never (it only decides)                                                     |
 | `format`             | `npx prettier --check .`                                                       | Markdown / YAML / JSON not formatted                                        |
 | `helm`               | `helm lint` every chart in `deploy/helm/`                                      | a chart is broken                                                           |
 | `deploy-tests`       | `uv sync` → `ruff check` → `ruff format --check` → `pytest` in `deploy/tests/` | a chart or `values.yaml` breaks a rule (placement, ServiceMonitor, secrets) |
@@ -26,8 +28,21 @@ A new push to the same PR cancels the older, still-running check.
 | `image (<service>)`  | `docker build`; on `main` also push to GHCR                                    | Dockerfile does not build                                                   |
 
 `python` and `image` run once per service (a matrix). `image` starts only after `python`
-passed for that service. Each service is one line in the matrix; adding a service =
-adding its name.
+passed for that service. The matrix is not written in `ci.yml`: every folder in `services/`
+with a `pyproject.toml` is a service, so a new service is checked without editing the
+workflow.
+
+## Which services a run checks (decision 020)
+
+| Change                                                                      | `python` / `image` run for |
+| --------------------------------------------------------------------------- | -------------------------- |
+| PR touches files in `services/auth-service/`                                | auth-service only          |
+| PR touches only docs, charts, the Makefile …                                | no service (skipped)       |
+| PR touches `.github/workflows/ci.yml` or `deploy/helm/postgres/values.yaml` | all services               |
+| push to `main` (a merged PR)                                                | all services               |
+
+`format`, `helm` and `deploy-tests` run on every PR. The `changes` job prints its choice in
+the log (`services: [...]`). Why `main` still checks everything: decision 020.
 
 ## Images (GHCR)
 
