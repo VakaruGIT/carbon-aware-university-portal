@@ -1,0 +1,26 @@
+# Settings for the carbon-service chart. Docs: README.md in this folder.
+
+image:
+  repository: carbon-service # CD: ghcr.io/dumitrulunic/carbon-service
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8000
+
+# Passed to the container as environment variables (service README -> Configuration).
+env:
+  POLL_INTERVAL_SECONDS: "900"
+  POLL_STAGGER_SECONDS: "40"
+  CARBON_WEIGHT: "0.7"
+  PRICE_WEIGHT: "0.3"
+
+# Platform node only; this service is never moved by the region-scheduler.
+nodeSelector:
+  role: platform
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

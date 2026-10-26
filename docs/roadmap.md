@@ -20,7 +20,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions 001–013, diagrams, roadmap, repo config files                                                                    | done   |
 | 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done   |
 | 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done   |
-| 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | todo   |
+| 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done   |
 | 5   | demo-workload          | service + Dockerfile + chart (`carbon-aware: "true"`)                                                                                                  | todo   |
 | 6   | region-scheduler       | service + vital tests + Dockerfile + README                                                                                                            | todo   |
 | 7   | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments)                                                                                                         | todo   |
