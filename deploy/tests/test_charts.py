@@ -39,3 +39,17 @@ def test_deployment_placement(chart):
             assert "nodeSelector" not in pod
         else:
             assert pod.get("nodeSelector") == PLATFORM
+
+
+@pytest.mark.parametrize("chart", [c for c in chart_names() if of_kind(render(c), "Ingress")])
+def test_ingress_points_at_the_chart_service(chart):
+    """Every Ingress routes to a Service and port name of the same chart."""
+    objects = render(chart)
+    services = {s["metadata"]["name"]: s for s in of_kind(objects, "Service")}
+    for ingress in of_kind(objects, "Ingress"):
+        for rule in ingress["spec"]["rules"]:
+            assert rule["host"].endswith(".localhost")  # local only, see deploy/k3d/README.md
+            for path in rule["http"]["paths"]:
+                backend = path["backend"]["service"]
+                service = services[backend["name"]]
+                assert backend["port"]["name"] in {p["name"] for p in service["spec"]["ports"]}
