@@ -1,4 +1,4 @@
-# demo-workload
+# demo
 
 Roadmap step 5. Decisions: [003 — regions as node labels](../../docs/decisions/003-k3d-regions-as-node-labels.md),
 [007 — stateless moves](../../docs/decisions/007-stateless-moves-stateful-home.md),
@@ -51,7 +51,7 @@ different gCO2" visible.
 | `NODE_NAME` | —       | set by Kubernetes (Downward API)        |
 | `PORT`      | `8000`  | HTTP port                               |
 
-## Kubernetes (chart `deploy/helm/demo-workload/`)
+## Kubernetes (chart `deploy/helm/demo/`)
 
 | Setting         | Value                                           | Why                                                                                                 |
 | --------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -64,7 +64,7 @@ different gCO2" visible.
 | probes          | `/health` readiness + liveness                  | as carbon-service                                                                                   |
 | resources       | requests `100m` CPU / `32Mi`, limit `128Mi`     | matches the 10% load                                                                                |
 | security        | non-root, read-only filesystem, no capabilities | as carbon-service                                                                                   |
-| Service         | ClusterIP `demo-workload:8000`                  | in-cluster only                                                                                     |
+| Service         | ClusterIP `demo:8000`                           | in-cluster only                                                                                     |
 
 **Until the scheduler exists (step 6)** the pods have no placement rule, so Kubernetes may
 put them on any node, including `platform`. That is expected; step 6 pins them to the
@@ -73,7 +73,7 @@ best region.
 ## Code layout
 
 ```
-services/demo-workload/
+services/demo/
   pyproject.toml, uv.lock, Dockerfile, .dockerignore
   app/
     main.py       FastAPI app: /, /health, /metrics, starts the load thread
@@ -91,18 +91,18 @@ step meaningful for this service.
 ## Run
 
 ```sh
-make dev SERVICE=demo-workload            # Docker, http://localhost:8000
-make deploy SERVICE=demo-workload         # into the k3d cluster
+make dev SERVICE=demo            # Docker, http://localhost:8000
+make deploy SERVICE=demo         # into the k3d cluster
 kubectl -n carbon-portal get pods -o wide # which node each pod is on
 ```
 
 ## Done when (tested locally before merge)
 
-- `make deploy SERVICE=demo-workload` → 2 pods `Running`.
+- `make deploy SERVICE=demo` → 2 pods `Running`.
 - **Manual move** (simulates the region-scheduler of step 6) — pin to `south`:
 
   ```sh
-  kubectl -n carbon-portal patch deployment demo-workload --type merge -p \
+  kubectl -n carbon-portal patch deployment demo --type merge -p \
     '{"spec":{"template":{"spec":{"affinity":{"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"region","operator":"In","values":["south"]}]}]}}}}}}}'
   kubectl -n carbon-portal get pods -o wide -w
   ```
@@ -111,5 +111,5 @@ kubectl -n carbon-portal get pods -o wide # which node each pod is on
   are Ready. A curl loop on `/` keeps answering during the move (zero downtime).
 
 - Same for `west` and `central`.
-- `make deploy SERVICE=demo-workload` after a move keeps the pods in the chosen region
+- `make deploy SERVICE=demo` after a move keeps the pods in the chosen region
   (the chart does not overwrite `affinity`).

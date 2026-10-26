@@ -21,7 +21,7 @@ node "Developer PC" {
       [Kubernetes API] as API
     }
     node "agent: region=west (FR)" as W {
-      [demo-workload pod] as DW1
+      [demo pod] as DW1
     }
     node "agent: region=central (DE)" as C
     node "agent: region=south (ES)" as S
