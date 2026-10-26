@@ -23,6 +23,7 @@ class ErrorType(StrEnum):
     UNAUTHORIZED = "unauthorized"
     FORBIDDEN = "forbidden"
     EMAIL_TAKEN = "email_taken"
+    LAST_ADMIN = "last_admin"
     SERVICE_UNAVAILABLE = "service_unavailable"
     INTERNAL_ERROR = "internal_error"
     HTTP_ERROR = "http_error"
@@ -36,6 +37,7 @@ TITLES = {
     ErrorType.UNAUTHORIZED: "Not logged in",
     ErrorType.FORBIDDEN: "Not allowed",
     ErrorType.EMAIL_TAKEN: "Email already used",
+    ErrorType.LAST_ADMIN: "Last admin",
     ErrorType.SERVICE_UNAVAILABLE: "Service unavailable",
     ErrorType.INTERNAL_ERROR: "Internal error",
     ErrorType.HTTP_ERROR: "Request failed",

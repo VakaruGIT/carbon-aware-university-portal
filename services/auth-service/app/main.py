@@ -5,7 +5,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app import errors, routes
+from app import errors, routes, users
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
 from app.metrics import REQUESTS, UP
@@ -13,6 +13,7 @@ from app.metrics import REQUESTS, UP
 app = FastAPI(title="auth-service")
 errors.install(app)
 app.include_router(routes.router)
+app.include_router(users.router)
 
 
 @app.middleware("http")
