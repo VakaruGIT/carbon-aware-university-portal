@@ -9,6 +9,8 @@ MONITORING_NAMESPACE := monitoring
 KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
 TAG := dev-$(shell date +%Y%m%d%H%M%S)
+# Extra helm options, e.g. HELM_ARGS="-f deploy/helm/region-scheduler/values-demo.yaml"
+HELM_ARGS ?=
 
 .PHONY: help cluster-up cluster-rename cluster-status cluster-down dev deploy undeploy monitoring-up monitoring-down grafana-password
 
@@ -46,7 +48,7 @@ deploy: ## Build a service, load it into k3d and install its Helm chart (SERVICE
 	k3d image import $(SERVICE):$(TAG) --cluster $(CLUSTER_NAME)
 	helm upgrade --install $(SERVICE) deploy/helm/$(SERVICE) \
 		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --create-namespace \
-		--set image.tag=$(TAG) --wait --timeout 3m
+		--set image.tag=$(TAG) $(HELM_ARGS) --wait --timeout 3m
 	kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get pods -o wide
 
 undeploy: ## Remove a service's Helm release from the cluster (SERVICE=carbon-service)

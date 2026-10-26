@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [carbon-service, demo]
+        service: [carbon-service, demo, region-scheduler]
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [carbon-service, demo]
+        service: [carbon-service, demo, region-scheduler]
     env:
       IMAGE: ghcr.io/dumitrulunic/${{ matrix.service }}
       PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

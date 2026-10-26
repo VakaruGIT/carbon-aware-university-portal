@@ -45,7 +45,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 
 ## Dima
 
-### Stage 1 — platform (proposed split)
+### Stage 1 — platform
 
 - [x] Local cluster — k3d config (platform node + 3 region nodes), Makefile (roadmap 2)
 - [x] carbon-service — live carbon + price per region, scores, override (roadmap 3–4)

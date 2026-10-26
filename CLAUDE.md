@@ -91,6 +91,9 @@ service's `pyproject.toml` (ruff). Editors and formatters must follow them.
 - UTF-8, LF line endings, final newline, no trailing whitespace (except Markdown
   line breaks).
 - Python: double quotes, type hints on public functions, imports sorted by ruff.
+- **Known categories get a type, not plain `str`.** If a value can only be one of a known
+  set (regions, roles, data sources, statuses …), define an `Enum` (`StrEnum`) and use it
+  in type hints, e.g. `Region.WEST`, not `"west"`.
 - Run `npx prettier --check .` and `uv run ruff format --check .` before a PR.
 
 ## Testing rules
@@ -115,6 +118,10 @@ service's `pyproject.toml` (ruff). Editors and formatters must follow them.
 - CI runs on PRs and on merges to `main`; CD (deploy to local k3d) runs on `main`
   via the self-hosted runner.
 - Conventional commits: `feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor:`.
+- **Write down the "why".** When the user asks why we chose X and not Y (e.g. "why a
+  loop and not a CronJob?") and the answer explains a design choice, add it to the docs
+  in the same PR: a "Why …" section in the service README, or a new decision file if
+  it changes a decision. Answers in chat get lost; the docs are what we present.
 - **Docs change in the same PR as the code** (spec, use cases, decisions, diagrams,
   service README).
 - All documentation is Markdown; diagrams are PlantUML (`.puml`).
