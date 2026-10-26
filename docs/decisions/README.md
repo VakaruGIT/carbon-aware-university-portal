@@ -25,6 +25,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 017 | [API conventions for the portal services](017-api-conventions.md)                               | Accepted |
 | 018 | [Data access: SQLAlchemy 2, psycopg 3, Alembic](018-data-access-sqlalchemy-alembic.md)          | Accepted |
 | 019 | [auth-service: RS256 JWT, stored refresh tokens, argon2id](019-auth-service-jwt.md)             | Accepted |
+| 020 | [CI: on PRs only changed services](020-ci-affected-services-only.md)                            | Accepted |
 
 ## Template
 
