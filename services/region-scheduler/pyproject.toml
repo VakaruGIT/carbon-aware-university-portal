@@ -3,7 +3,11 @@ name = "region-scheduler"
 version = "0.1.0"
 description = "Moves carbon-aware workloads to the best region"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "httpx>=0.28",
+    "kubernetes>=31",
+    "prometheus-client>=0.21",
+]
 
 [dependency-groups]
 dev = [
