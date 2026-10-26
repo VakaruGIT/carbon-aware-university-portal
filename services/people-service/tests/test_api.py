@@ -158,3 +158,33 @@ def test_database_outage_is_503_but_not_a_crash(client, monkeypatch):
         assert response.json()["type"] == "service_unavailable"
         assert "127.0.0.1" not in response.text  # no connection details
     assert "people_up 0.0" in client.get("/metrics").text
+
+
+def test_malformed_json_is_400(client):
+    response = client.post(
+        "/students", content=b"{not json", headers={"Content-Type": "application/json"}
+    )
+
+    assert response.status_code == 400
+    assert response.headers["content-type"].startswith(PROBLEM)
+    assert response.json()["type"] == "malformed_request"
+
+
+def test_unexpected_error_is_500_without_details_and_is_counted(client):
+    from app.db import get_session
+    from app.main import app
+
+    def broken():
+        raise RuntimeError("secret detail from the database layer")
+
+    app.dependency_overrides[get_session] = broken
+    try:
+        response = client.get("/students")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 500
+    assert response.headers["content-type"].startswith(PROBLEM)
+    assert response.json()["type"] == "internal_error"
+    assert "secret" not in response.text and "RuntimeError" not in response.text
+    assert 'route="/students",status="500"' in client.get("/metrics").text

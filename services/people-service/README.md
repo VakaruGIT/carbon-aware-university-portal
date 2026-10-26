@@ -63,6 +63,7 @@ Errors (examples; the full list is in decision 017):
 | ----------------------------------------------------------- | ------ | ---------------------------------- |
 | unknown id                                                  | `404`  | `not_found`                        |
 | id is not a UUID, bad e-mail, empty name, `limit` above 200 | `422`  | `validation_error` (with `errors`) |
+| body is not valid JSON                                      | `400`  | `malformed_request`                |
 | e-mail already used                                         | `409`  | `email_taken`                      |
 | database not reachable (`/ready`, any call)                 | `503`  | `service_unavailable`              |
 
@@ -77,13 +78,14 @@ will be a new step with their own docs.
 
 Two tables in the database `people`; no foreign keys between them.
 
-| Table      | Columns                                                                                                                    |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `students` | `id uuid` PK default `gen_random_uuid()`, `name`, `email` unique, `group_name`, `created_at`, `updated_at` (`timestamptz`) |
-| `teachers` | `id uuid` PK default `gen_random_uuid()`, `name`, `email` unique, `department`, `created_at`, `updated_at`                 |
+| Table      | Columns                                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `students` | `id uuid` PK default `gen_random_uuid()`, `name`, `email` (unique ignoring case), `group_name`, `created_at`, `updated_at` (`timestamptz`) |
+| `teachers` | `id uuid` PK default `gen_random_uuid()`, `name`, `email` (unique ignoring case), `department`, `created_at`, `updated_at`                 |
 
 `group` is the name in the API; the column is `group_name` because `group` is an SQL
-keyword. `updated_at` is set by the service on every change.
+keyword. `updated_at` is set by the database on every change. The unique rule is a unique index
+on `lower(email)`, so `A@x.org` next to `a@x.org` is refused for every writer, not only the API.
 
 Other services keep only the **id** of a person and never read these tables (rule 2).
 Deleting a teacher does not know about classes: class-service must handle a `teacher_id`
@@ -150,7 +152,7 @@ services/people-service/
   app/
     main.py        FastAPI app, routers, /health /ready /metrics
     config.py      reads DATABASE_URL and PORT
-    db.py          engine, session, connection retry
+    db.py          engine and session; connects on demand
     models.py      Student, Teacher (SQLAlchemy)
     schemas.py     request and response models (pydantic)
     students.py    the five student routes
@@ -158,7 +160,7 @@ services/people-service/
     errors.py      problem+json handlers (decision 017)
     metrics.py     Prometheus metrics
     seed.py        demo data (python -m app.seed)
-  migrations/      Alembic: env.py, versions/0001_students_teachers.py
+  migrations/      Alembic: env.py, versions/0001_students_teachers.py, 0002_email_unique_ignoring_case.py
   tests/
 deploy/helm/people-service/   chart: Deployment, Service, ServiceMonitor, migration Job
 ```
@@ -173,7 +175,8 @@ deploy/helm/people-service/   chart: Deployment, Service, ServiceMonitor, migrat
   person to be both, and auth-service will link a user to one id of one kind. A rule across
   tables would need a cross-table constraint for a case that does not exist.
 - **Why store e-mails in lower case?** `Ana@x.org` and `ana@x.org` are the same mailbox.
-  Normalising on write makes a plain unique constraint enough.
+  Normalising on write keeps responses consistent, and a unique index on `lower(email)` makes the
+  database refuse the same mailbox in another case even from a script or a psql session.
 - **Why `/ready` besides `/health`?** If liveness checked the database, a database outage
   would restart every pod and make recovery slower. Readiness only stops traffic.
 - **Why a hook Job for migrations and not at start-up?** Two replicas would race to migrate;
@@ -189,17 +192,19 @@ deploy/helm/people-service/   chart: Deployment, Service, ServiceMonitor, migrat
 Docker (same image tag as the Postgres chart) and apply the real Alembic migrations to
 it, so they check the schema too. No cluster, no internet beyond pulling the image.
 
-| Test            | Checks                                                                                                                                               |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| create and read | `201` with `Location`; the body has a UUID id and UTC timestamps; `GET` returns the same                                                             |
-| unique e-mail   | the same address, also in another case, gives `409 email_taken`; same for teachers                                                                   |
-| error shape     | unknown id → `404`; malformed id, bad e-mail, empty name, `limit=500` → `422` with `errors`; all `application/problem+json`; no SQL text in any body |
-| list            | `limit`, `offset`, `total`; filter `?group=`; stable order                                                                                           |
-| partial update  | only the sent fields change; `updated_at` moves; a taken e-mail gives `409`                                                                          |
-| delete          | `204`, then `404`                                                                                                                                    |
-| migrations      | upgrade from an empty database creates both tables; downgrade removes them                                                                           |
-| seed            | running it twice leaves the same rows; an edited row stays edited                                                                                    |
-| readiness       | `/ready` is `200` with the database and `503 service_unavailable` when it is unreachable                                                             |
+| Test                       | Checks                                                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| create and read            | `201` with `Location`; the body has a UUID id and UTC timestamps; `GET` returns the same                                                             |
+| unique e-mail              | the same address, also in another case, gives `409 email_taken`; same for teachers                                                                   |
+| unique in the database     | `A@x` next to `a@x` is refused by PostgreSQL itself (direct SQL), in both tables                                                                     |
+| error shape                | unknown id → `404`; malformed id, bad e-mail, empty name, `limit=500` → `422` with `errors`; all `application/problem+json`; no SQL text in any body |
+| bad JSON, unexpected error | malformed JSON → `400 malformed_request`; an unexpected exception → `500 internal_error` with no exception text, and counted in the metrics          |
+| list                       | `limit`, `offset`, `total`; filter `?group=`; stable order                                                                                           |
+| partial update             | only the sent fields change; `updated_at` moves; a taken e-mail gives `409`                                                                          |
+| delete                     | `204`, then `404`                                                                                                                                    |
+| migrations                 | upgrade from an empty database creates both tables; downgrade removes them                                                                           |
+| seed                       | running it twice leaves the same rows; an edited row stays edited                                                                                    |
+| readiness                  | `/ready` is `200` with the database and `503 service_unavailable` when it is unreachable                                                             |
 
 `deploy/tests` also checks the chart: carbon-aware without placement fields, migration Job on the
 platform node, the service reads only `postgres-people`, and the `ServiceMonitor` guard.

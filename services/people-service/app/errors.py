@@ -14,6 +14,7 @@ log = logging.getLogger("people-service")
 TITLES = {
     "not_found": "Not found",
     "method_not_allowed": "Method not allowed",
+    "malformed_request": "Malformed request",
     "validation_error": "Invalid request",
     "email_taken": "Email already used",
     "service_unavailable": "Service unavailable",
@@ -47,6 +48,10 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, error: RequestValidationError):
+        if any(item["type"] == "json_invalid" for item in error.errors()):
+            return problem(
+                ApiError("malformed_request", 400, "The request body is not valid JSON.")
+            )
         fields = [
             {
                 "field": ".".join(str(part) for part in item["loc"][1:]),  # drop "body" / "query"

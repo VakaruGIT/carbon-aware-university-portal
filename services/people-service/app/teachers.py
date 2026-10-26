@@ -43,8 +43,6 @@ def read_teacher(teacher_id: uuid.UUID, session: SessionDep):
 def change_teacher(teacher_id: uuid.UUID, body: TeacherPatch, session: SessionDep):
     teacher = get_or_404(session, Teacher, teacher_id, "teacher")
     changes = body.model_dump(exclude_unset=True)
-    if "department" in changes:
-        changes["department"] = changes.pop("department")
     for field, value in changes.items():
         setattr(teacher, field, value)
     commit(session, "teacher", changes.get("email"))

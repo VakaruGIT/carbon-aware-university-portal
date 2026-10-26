@@ -29,20 +29,25 @@ def test_upgrade_from_empty_creates_both_tables_and_downgrade_removes_them(serve
     assert not {"students", "teachers"} & tables(server, "scratch")
 
 
-def test_email_is_unique_in_the_schema_itself(server, database_url):
-    """The database enforces it, not only the API."""
+def test_email_is_unique_ignoring_case_in_the_schema_itself(server, database_url):
+    """The database enforces it for every writer, not only the API."""
     with psycopg.connect(
-        f"host=127.0.0.1 port={server} user=people dbname=people password={PASSWORD}"
+        f"host=127.0.0.1 port={server} user=people dbname=people password={PASSWORD}",
+        autocommit=True,
     ) as connection:
-        connection.execute("delete from teachers")
-        connection.execute(
-            "insert into teachers (name, email, department) values ('a', 'x@y.z', 'd')"
-        )
-        try:
+        for table, column in (("teachers", "department"), ("students", "group_name")):
+            connection.execute(f"delete from {table}")
             connection.execute(
-                "insert into teachers (name, email, department) values ('b', 'x@y.z', 'd')"
+                f"insert into {table} (name, email, {column}) values ('a', 'x@y.z', 'd')"
             )
-        except psycopg.errors.UniqueViolation as error:
-            assert error.diag.constraint_name == "uq_teachers_email"
-        else:
-            raise AssertionError("a duplicate e-mail was accepted")
+            for duplicate in ("x@y.z", "X@Y.Z"):  # same address, same address in capitals
+                try:
+                    connection.execute(
+                        f"insert into {table} (name, email, {column}) "
+                        f"values ('b', '{duplicate}', 'd')"
+                    )
+                except psycopg.errors.UniqueViolation as error:
+                    assert error.diag.constraint_name == f"uq_{table}_email"
+                else:
+                    raise AssertionError(f"{duplicate} was accepted twice in {table}")
+            connection.execute(f"delete from {table}")

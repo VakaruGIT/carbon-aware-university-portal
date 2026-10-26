@@ -17,13 +17,18 @@ app.include_router(teachers.router)
 
 @app.middleware("http")
 async def count_requests(request: Request, call_next):
-    response = await call_next(request)
-    route = request.scope.get("route")
-    REQUESTS.labels(
-        method=request.method,
-        route=route.path if route else "other",
-        status=str(response.status_code),
-    ).inc()
+    def count(status: int) -> None:
+        route = request.scope.get("route")
+        REQUESTS.labels(
+            method=request.method, route=route.path if route else "other", status=str(status)
+        ).inc()
+
+    try:
+        response = await call_next(request)
+    except Exception:
+        count(500)  # the 500 body is built by errors.py; here we only count it
+        raise
+    count(response.status_code)
     return response
 
 
