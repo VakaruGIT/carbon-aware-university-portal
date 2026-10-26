@@ -72,8 +72,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          # Runs with `bash -e`: loops use `if`, because a final `test && echo` that is false
+          # would end the loop with status 1 and fail the job.
           # Every folder in services/ with a pyproject.toml is a service.
-          all=$(for d in services/*/; do [ -f "$d/pyproject.toml" ] && basename "$d"; done)
+          all=$(for d in services/*/; do
+            if [ -f "$d/pyproject.toml" ]; then basename "$d"; fi; done)
           if [ "$EVENT" != "pull_request" ]; then
             picked="$all"
             echo "push to main: all services"
@@ -86,7 +89,7 @@ jobs:
               echo "a shared file changed: all services"
             else
               picked=$(for s in $all; do
-                echo "$changed" | grep -q "^services/$s/" && echo "$s"; done)
+                if echo "$changed" | grep -q "^services/$s/"; then echo "$s"; fi; done)
             fi
           fi
           json=$(printf '%s\n' $picked | jq -Rnc '[inputs | select(length > 0)]')
