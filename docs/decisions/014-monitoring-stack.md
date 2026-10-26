@@ -1,6 +1,6 @@
 # 014. Monitoring: kube-prometheus-stack, persistent Prometheus, Grafana behind Traefik
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-26
 
 ## Context
