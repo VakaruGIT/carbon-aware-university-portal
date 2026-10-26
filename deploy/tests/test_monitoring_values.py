@@ -1,7 +1,7 @@
 import pytest
 import yaml
 
-from helm import MONITORING_VALUES
+from helm import MONITORING_VALUES, secret_like_keys
 
 PLATFORM = {"role": "platform"}
 
@@ -46,21 +46,6 @@ def test_prometheus_data_is_persistent_and_capped(values):
     claim = spec["storageSpec"]["volumeClaimTemplate"]["spec"]
     assert claim["resources"]["requests"]["storage"] == "5Gi"
     assert spec["retentionSize"] == "4GB"
-
-
-def secret_like_keys(node, path=""):
-    """Paths of keys that would hold a literal password or token."""
-    if isinstance(node, dict):
-        for key, value in node.items():
-            here = f"{path}.{key}" if path else key
-            name = key.lower()
-            # passwordKey / existingSecret only name a key inside a Secret, not a value
-            if ("password" in name and name != "passwordkey") or name in ("token", "apikey"):
-                yield here
-            yield from secret_like_keys(value, here)
-    elif isinstance(node, list):
-        for item in node:
-            yield from secret_like_keys(item, path)
 
 
 def test_grafana_password_only_from_a_secret(values):
