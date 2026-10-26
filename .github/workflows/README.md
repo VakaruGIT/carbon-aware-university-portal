@@ -17,12 +17,13 @@ A new push to the same PR cancels the older, still-running check.
 
 ## Jobs (`ci.yml`)
 
-| Job                  | Steps                                                       | Fails when                                 |
-| -------------------- | ----------------------------------------------------------- | ------------------------------------------ |
-| `format`             | `npx prettier --check .`                                    | Markdown / YAML / JSON not formatted       |
-| `helm`               | `helm lint` every chart in `deploy/helm/`                   | a chart is broken                          |
-| `python (<service>)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest` | lint error, unformatted code, failing test |
-| `image (<service>)`  | `docker build`; on `main` also push to GHCR                 | Dockerfile does not build                  |
+| Job                  | Steps                                                                          | Fails when                                                                  |
+| -------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `format`             | `npx prettier --check .`                                                       | Markdown / YAML / JSON not formatted                                        |
+| `helm`               | `helm lint` every chart in `deploy/helm/`                                      | a chart is broken                                                           |
+| `deploy-tests`       | `uv sync` → `ruff check` → `ruff format --check` → `pytest` in `deploy/tests/` | a chart or `values.yaml` breaks a rule (placement, ServiceMonitor, secrets) |
+| `python (<service>)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest`                    | lint error, unformatted code, failing test                                  |
+| `image (<service>)`  | `docker build`; on `main` also push to GHCR                                    | Dockerfile does not build                                                   |
 
 `python` and `image` run once per service (a matrix). `image` starts only after `python`
 passed for that service. Each service is one line in the matrix; adding a service =
@@ -56,6 +57,7 @@ ghcr.io/dumitrulunic/<service>:latest
 | ruff format  | `uv run ruff format .`                         |
 | pytest       | `uv run pytest`                                |
 | helm lint    | `helm lint deploy/helm/<service>`              |
+| deploy-tests | `uv run pytest` in `deploy/tests/`             |
 | docker build | `make dev SERVICE=<service>`                   |
 
 Never skip or delete a failing test to make CI green (CLAUDE.md testing rules).

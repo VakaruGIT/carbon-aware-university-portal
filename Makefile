@@ -4,10 +4,13 @@ KUBE_CONTEXT := k3d-$(CLUSTER_NAME)
 SERVICE ?= carbon-service
 PORT ?= 8000
 NAMESPACE := carbon-portal
+MONITORING_NAMESPACE := monitoring
+# Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
+KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
 TAG := dev-$(shell date +%Y%m%d%H%M%S)
 
-.PHONY: help cluster-up cluster-rename cluster-status cluster-down dev deploy undeploy
+.PHONY: help cluster-up cluster-rename cluster-status cluster-down dev deploy undeploy monitoring-up monitoring-down grafana-password
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -48,3 +51,21 @@ deploy: ## Build a service, load it into k3d and install its Helm chart (SERVICE
 
 undeploy: ## Remove a service's Helm release from the cluster (SERVICE=carbon-service)
 	helm uninstall $(SERVICE) --kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE)
+
+monitoring-up: ## Install or upgrade Prometheus + Grafana (needs internet once, for the chart)
+	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
+	kubectl --context $(KUBE_CONTEXT) create namespace $(MONITORING_NAMESPACE) --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
+	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin >/dev/null 2>&1 || \
+		openssl rand -hex 12 | tr -d '\n' | kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) \
+			create secret generic grafana-admin --from-literal=admin-user=admin \
+			--from-file=admin-password=/dev/stdin
+	helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version $(KPS_VERSION) \
+		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) \
+		--values deploy/monitoring/values.yaml --wait --timeout 8m
+	@echo "Grafana: http://grafana.localhost:8080  user: admin  password: make grafana-password"
+
+monitoring-down: ## Uninstall Prometheus + Grafana (metrics volume and Secret stay)
+	helm uninstall monitoring --kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE)
+
+grafana-password: ## Print the Grafana admin password
+	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
