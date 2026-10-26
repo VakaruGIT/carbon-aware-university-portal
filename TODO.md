@@ -70,6 +70,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [ ] password hashing (argon2/bcrypt), token signing key from a k8s Secret
   - [ ] shared JWT check for other services (verify signature + role)
   - [ ] vital tests: wrong password rejected, expired token rejected, role checks
+- [ ] unify swager docs
 - [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge
 - [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page

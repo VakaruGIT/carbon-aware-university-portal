@@ -24,6 +24,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 016 | [Showcase page in the demo service](016-showcase-ui.md)                                         | Accepted |
 | 017 | [API conventions for the portal services](017-api-conventions.md)                               | Accepted |
 | 018 | [Data access: SQLAlchemy 2, psycopg 3, Alembic](018-data-access-sqlalchemy-alembic.md)          | Accepted |
+| 019 | [auth-service: RS256 JWT, stored refresh tokens, argon2id](019-auth-service-jwt.md)             | Accepted |
 
 ## Template
 
