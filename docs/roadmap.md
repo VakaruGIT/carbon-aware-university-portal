@@ -23,10 +23,10 @@ for approval) → `approved` → `in progress` → `done`.
 | 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done     |
 | 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done     |
 | 5   | demo                   | service + Dockerfile + chart (`carbon-aware: "true"`)                                                                                                  | done     |
-| 6   | region-scheduler       | service + vital tests + Dockerfile + README                                                                                                            | todo     |
-| 7   | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments)                                                                                                         | todo     |
+| 6   | region-scheduler       | service + vital tests + Dockerfile + README                                                                                                            | done     |
+| 7   | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments)                                                                                                         | done     |
 | 8   | Monitoring             | kube-prometheus-stack values, scrape configs                                                                                                           | done     |
-| 9   | Carbon dashboard       | recording rules (energy, gCO2) + Grafana dashboard                                                                                                     | todo     |
+| 9   | Carbon dashboard       | recording rules (energy, gCO2) + Grafana dashboard                                                                                                     | done     |
 | 10  | CI                     | `.github/workflows/ci.yml`: lint, tests, build, push to GHCR                                                                                           | done     |
 | 11  | CD                     | self-hosted runner setup doc + `.github/workflows/cd.yml`                                                                                              | todo     |
 | 12  | Demo                   | showcase page in demo (map, scenarios, history; decision 015), demo script                                                                             | approved |

@@ -60,6 +60,9 @@ ghcr.io/dumitrulunic/<service>:latest
 | deploy-tests | `uv run pytest` in `deploy/tests/`             |
 | docker build | `make dev SERVICE=<service>`                   |
 
+The `deploy-tests` job runs `promtool` (step 9) from a pinned Prometheus image through Docker, which
+the GitHub runner provides; the first run pulls the image.
+
 Never skip or delete a failing test to make CI green (CLAUDE.md testing rules).
 
 ## Branch protection (GitHub setting, optional)
