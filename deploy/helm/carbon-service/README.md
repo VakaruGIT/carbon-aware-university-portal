@@ -9,16 +9,15 @@ use.
 
 ## What gets deployed
 
-| Kubernetes object | Name             | What it does                                                                |
-| ----------------- | ---------------- | --------------------------------------------------------------------------- |
-| Namespace         | `carbon-portal`  | all our own services live here (created by `make deploy`)                   |
-| Deployment        | `carbon-service` | runs 1 pod from the image, restarts it if it crashes                        |
-| Service           | `carbon-service` | stable address `http://carbon-service.carbon-portal:8000` (in-cluster only) |
+| Kubernetes object | Name             | What it does                                                                                                                                   |
+| ----------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Namespace         | `carbon-portal`  | all our own services live here (created by `make deploy`)                                                                                      |
+| Deployment        | `carbon-service` | runs 1 pod from the image, restarts it if it crashes                                                                                           |
+| Service           | `carbon-service` | stable address `http://carbon-service.carbon-portal:8000` (in-cluster only)                                                                    |
+| ServiceMonitor    | `carbon-service` | tells Prometheus to scrape `/metrics` (step 8); only created if the Prometheus Operator CRDs exist, so deploy again after `make monitoring-up` |
 
 Not in this chart (yet):
 
-- **ServiceMonitor** (tells Prometheus to scrape `/metrics`) — added in step 8, when
-  Prometheus and its CRDs are installed.
 - **Ingress** — none. carbon-service is internal only, so the unauthenticated
   `/override` is not reachable from outside the cluster.
 - **ConfigMap for `regions.yaml`** — the file is baked into the image. Add a ConfigMap

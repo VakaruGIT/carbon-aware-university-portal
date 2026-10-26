@@ -53,18 +53,19 @@ different gCO2" visible.
 
 ## Kubernetes (chart `deploy/helm/demo/`)
 
-| Setting         | Value                                           | Why                                                                                                 |
-| --------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| label           | `carbon-aware: "true"` on the Deployment        | the region-scheduler finds and moves it (rule 6)                                                    |
-| `affinity`      | **not set** by the chart                        | the scheduler owns it; `helm upgrade` must not reset it                                             |
-| `nodeSelector`  | not set                                         | same reason                                                                                         |
-| `replicas`      | `2`                                             | one pod can stop while the other serves → zero downtime                                             |
-| update strategy | `RollingUpdate`, `maxUnavailable: 0`            | a region move starts new pods before old ones stop                                                  |
-| `preStop` sleep | 5 s before the container stops                  | keeps answering while Service routing drops the pod; without it the first move test lost 2 requests |
-| probes          | `/health` readiness + liveness                  | as carbon-service                                                                                   |
-| resources       | requests `100m` CPU / `32Mi`, limit `128Mi`     | matches the 10% load                                                                                |
-| security        | non-root, read-only filesystem, no capabilities | as carbon-service                                                                                   |
-| Service         | ClusterIP `demo:8000`                           | in-cluster only                                                                                     |
+| Setting         | Value                                           | Why                                                                                                                        |
+| --------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| label           | `carbon-aware: "true"` on the Deployment        | the region-scheduler finds and moves it (rule 6)                                                                           |
+| `affinity`      | **not set** by the chart                        | the scheduler owns it; `helm upgrade` must not reset it                                                                    |
+| `nodeSelector`  | not set                                         | same reason                                                                                                                |
+| `replicas`      | `2`                                             | one pod can stop while the other serves → zero downtime                                                                    |
+| update strategy | `RollingUpdate`, `maxUnavailable: 0`            | a region move starts new pods before old ones stop                                                                         |
+| `preStop` sleep | 5 s before the container stops                  | keeps answering while Service routing drops the pod; without it the first move test lost 2 requests                        |
+| probes          | `/health` readiness + liveness                  | as carbon-service                                                                                                          |
+| resources       | requests `100m` CPU / `32Mi`, limit `128Mi`     | matches the 10% load                                                                                                       |
+| security        | non-root, read-only filesystem, no capabilities | as carbon-service                                                                                                          |
+| Service         | ClusterIP `demo:8000`                           | in-cluster only                                                                                                            |
+| ServiceMonitor  | `demo`, port `http`, path `/metrics`            | Prometheus scrapes both pods (step 8); created only if the Operator CRDs exist, so deploy again after `make monitoring-up` |
 
 **Until the scheduler exists (step 6)** the pods have no placement rule, so Kubernetes may
 put them on any node, including `platform`. That is expected; step 6 pins them to the

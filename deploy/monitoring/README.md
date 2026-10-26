@@ -1,14 +1,15 @@
 # Monitoring (Prometheus + Grafana)
 
 Roadmap step 8. Decisions: [004 — Helm](../../docs/decisions/004-helm.md),
-[007 — platform components never move](../../docs/decisions/007-stateless-moves-stateful-home.md),
-[008 — energy estimate](../../docs/decisions/008-energy-estimation-not-kepler.md).
+[007 — only stateless services move](../../docs/decisions/007-stateless-moves-stateful-home.md),
+[008 — energy estimate](../../docs/decisions/008-energy-estimation-not-kepler.md),
+[014 — monitoring stack](../../docs/decisions/014-monitoring-stack.md).
 Next step: 9 — recording rules and the Grafana dashboard (built on this stack).
 
 Installs the metrics stack on the platform node and makes it collect everything the
 dashboard of step 9 needs. This step ends when the data is **in Prometheus**; the
-dashboard itself is step 9. No new decision file: the tool (`kube-prometheus-stack`) is
-already named in decision 004, and the settings below are configuration of it.
+dashboard itself is step 9. Why Prometheus keeps its data on a volume, how Grafana is
+reached and what is switched off: decision 014.
 
 ## What gets installed
 
@@ -26,6 +27,8 @@ Makefile, not "latest"), release `monitoring`, namespace `monitoring`, settings 
 | Alertmanager                                             | no    | no alerts in the MVP; saves RAM                                                             |
 | node-exporter                                            | no    | host metrics are not part of the energy formula                                             |
 | etcd, scheduler, controller-manager, kube-proxy scraping | no    | k3s does not expose them; the targets would be permanently down                             |
+| API server and CoreDNS scraping                          | no    | not part of the energy formula                                                              |
+| stock alert rules and stock dashboards                   | no    | they are for operating a cluster; our rules and dashboard come in step 9                    |
 
 ## Placement
 
@@ -60,28 +63,32 @@ kube-state-metrics exports **no** node labels by default. `values.yaml` sets
 
 - The `ServiceMonitor` template is added to the `carbon-service` and `demo` charts (the
   carbon-service chart README already promises it). It is wrapped in
-  `.Capabilities.APIVersions.Has "monitoring.coreos.com/v1"`, so the charts still
-  install and `helm lint` still passes where the Operator CRDs do not exist yet.
+  `.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor"`, so the charts
+  still install and `helm lint` still passes where the Operator CRDs do not exist yet.
+  **The object is only created when the CRDs exist at install time:** a service deployed
+  before `make monitoring-up` must be deployed again to be scraped.
 - Prometheus is set to select `ServiceMonitor`s from **all namespaces and without a
-  release label** (`serviceMonitorSelectorNilUsesHelmValues: false`). Our services live
-  in `carbon-portal`, the stack in `monitoring`; without this setting Prometheus would
-  ignore them.
-- Scrape interval 30 s (chart default).
+  release label** (`serviceMonitorSelectorNilUsesHelmValues: false`, and the same for
+  PodMonitors, rules and probes). Our services live in `carbon-portal`, the stack in
+  `monitoring`; without this setting Prometheus would ignore them.
+- Scrape interval 30 s, set in `values.yaml`.
 
 ## Settings
 
 | Setting                | Value                                                                                             | Why                                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Namespace              | `monitoring`                                                                                      | separate from the portal services in `carbon-portal`                                                                             |
-| Retention              | 3 days                                                                                            | the demo needs hours, not weeks; keeps RAM and disk small                                                                        |
+| Retention              | 3 days, at most 4 GB (`retentionSize`)                                                            | the demo needs hours, not weeks; the size cap keeps Prometheus below the 5Gi volume                                              |
 | Prometheus storage     | PersistentVolumeClaim `5Gi`, k3s `local-path` storage class                                       | metrics survive pod restarts, `helm upgrade` and `make monitoring-down`; pinned to the platform node by the pod's `nodeSelector` |
-| Grafana dashboards     | sidecar loads `ConfigMap`s labelled `grafana_dashboard: "1"`                                      | step 9 ships the dashboard as a ConfigMap in the repo                                                                            |
+| Grafana dashboards     | sidecar loads `ConfigMap`s labelled `grafana_dashboard: "1"` from every namespace                 | step 9 ships the dashboard as a ConfigMap in the repo; the setting is the chart default, written down so step 9 can rely on it   |
 | Grafana URL            | `http://grafana.localhost:8080` (Traefik ingress of k3s, host port 8080 from `cluster.yaml`)      | no port-forward needed                                                                                                           |
 | Grafana admin password | Kubernetes Secret `grafana-admin`, created by `make monitoring-up` with a random value if missing | CLAUDE.md rule 8: no secrets in the repo                                                                                         |
-| Resources              | requests and limits set for every component                                                       | the whole stack stays under about 1 GB on a 16 GB laptop                                                                         |
+| Resources              | requests and limits set for every container (Prometheus limit 1Gi, Grafana 512Mi)                 | the whole stack stays under about 1 GB on a 16 GB laptop; the Grafana container alone measured about 250Mi                       |
 
-Rough memory use: Prometheus ≈ 400–600 MB, Grafana ≈ 150–200 MB, Operator and
-kube-state-metrics ≈ 50 MB each → about 0.7–1 GB on top of the cluster's 1.1 GB.
+Measured memory use (a few minutes after install): Prometheus ≈ 220 MB and growing with
+retention, the Grafana pod ≈ 400 MB (Grafana 250 MB + two sidecars of 75 MB each),
+Operator and kube-state-metrics ≈ 20 MB each → about 0.7–1 GB on top of the cluster's
+1.1 GB.
 Disk: at most 5 GB for the metrics volume (3 days of retention is far below that).
 
 **What persists:** Prometheus data only. Grafana keeps nothing: its dashboards come from
@@ -108,19 +115,22 @@ Makefile                                                   monitoring-up / -down
 ```
 
 Also touched in the same PR: `deploy/helm/carbon-service/README.md` (the "added in
-step 8" note becomes real), `services/demo/README.md`, `deploy/k3d/README.md` (what runs
-on the platform node), roadmap and `TODO.md` (status).
+step 8" note becomes real), `services/demo/README.md` (chart table), decision 014 and its
+line in `docs/decisions/README.md`, roadmap and `TODO.md` (status).
 
 ## Tests
 
-No automated tests: this step is configuration, like the k3d cluster. CI already runs
-`helm lint` on every chart and `prettier` on `values.yaml`. The manual check below is
-the test.
+No automated tests: this step is configuration, like the k3d cluster. The only logic is
+the `Has` guard around the `ServiceMonitor`; CI covers it indirectly (`helm lint` on every
+chart and `prettier` on `values.yaml`), and the manual checks below cover it for real. The
+manual checks are the vital test of this step.
 
 ## Done when (tested locally before merge)
 
-With `make cluster-up`, `make deploy SERVICE=carbon-service` and
-`make deploy SERVICE=demo` already done, and then `make monitoring-up`:
+Start with `make cluster-up`, then `make monitoring-up`, then
+`make deploy SERVICE=carbon-service` and `make deploy SERVICE=demo`. (If the services were
+deployed first, deploy them again after `monitoring-up`: the `ServiceMonitor` objects are
+only created once the Operator CRDs exist.)
 
 1. All pods in `monitoring` are `Running` and on the `platform` node.
 2. In Prometheus → Status → Targets, every target is **UP**: kubelet, cAdvisor,
@@ -128,12 +138,13 @@ With `make cluster-up`, `make deploy SERVICE=carbon-service` and
 3. These queries return data:
    - `region_carbon_gco2_kwh` → 3 series (`west`, `central`, `south`)
    - `kube_node_labels{label_region!=""}` → 3 series
-   - `rate(container_cpu_usage_seconds_total{namespace="carbon-portal", pod=~"demo.*"}[2m])`
-     → about 0.1 per pod (the demo's `CPU_LOAD`)
+   - `rate(container_cpu_usage_seconds_total{namespace="carbon-portal", pod=~"demo.*", container!=""}[2m])`
+     → a few hundredths of a core per pod, up to 0.1 (the demo's `CPU_LOAD`); the
+     `container!=""` filter drops the extra pod-level series cAdvisor also emits
    - `kube_pod_info{namespace="carbon-portal", pod=~"demo.*"}` → shows the node of each pod
 4. `http://grafana.localhost:8080` opens; login works with `make grafana-password`.
-5. `make deploy SERVICE=demo` again, after the stack is installed, still works (the
-   `ServiceMonitor` does not break the chart).
+5. `make deploy SERVICE=demo` a second time still works (the `ServiceMonitor` does not
+   break the chart), and `kubectl get servicemonitor -A` lists `carbon-service` and `demo`.
 6. **Persistence:** note a metric value from an hour ago, then delete the Prometheus pod
    (`kubectl -n monitoring delete pod prometheus-monitoring-kube-prometheus-prometheus-0`)
    and run `make monitoring-down` + `make monitoring-up`. The same old value is still
