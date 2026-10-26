@@ -12,7 +12,7 @@ TAG := dev-$(shell date +%Y%m%d%H%M%S)
 # Extra helm options, e.g. HELM_ARGS="-f deploy/helm/region-scheduler/values-demo.yaml"
 HELM_ARGS ?=
 
-.PHONY: help cluster-up cluster-rename cluster-status cluster-down dev deploy undeploy monitoring-up monitoring-down grafana-password
+.PHONY: help cluster-up cluster-rename cluster-status cluster-down dev deploy undeploy monitoring-up monitoring-down grafana-password dashboard-up dashboard-down
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -71,3 +71,11 @@ monitoring-down: ## Uninstall Prometheus + Grafana (metrics volume and Secret st
 
 grafana-password: ## Print the Grafana admin password
 	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
+
+dashboard-up: ## Install or upgrade the energy rules and Grafana dashboard (needs make monitoring-up first)
+	helm upgrade --install carbon-dashboard deploy/helm/carbon-dashboard \
+		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) --wait --timeout 3m
+	@echo "Dashboard: http://grafana.localhost:8080 -> Dashboards -> Carbon-aware portal"
+
+dashboard-down: ## Uninstall the energy rules and the dashboard
+	helm uninstall carbon-dashboard --kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE)
