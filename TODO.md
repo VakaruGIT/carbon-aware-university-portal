@@ -20,7 +20,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ### Stage 1 — platform
 
-- [~] Monitoring stack — kube-prometheus-stack values, scraping (roadmap 8)
+- [x] Monitoring stack — kube-prometheus-stack values, scraping (roadmap 8)
 - [ ] Carbon dashboard — recording rules (W, gCO2) + Grafana dashboard (roadmap 9)
 
 ### Stage 2 — portal services
