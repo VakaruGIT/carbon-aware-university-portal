@@ -21,6 +21,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 013 | [One Postgres container, one database per service](013-postgres-one-instance-db-per-service.md) | Accepted |
 | 014 | [Monitoring: kube-prometheus-stack, persistent Prometheus](014-monitoring-stack.md)             | Accepted |
 | 015 | [PostgreSQL: own chart on the official image](015-postgres-own-chart.md)                        | Accepted |
+| 016 | [Showcase page in the demo service](016-showcase-ui.md)                                         | Accepted |
 
 ## Template
 

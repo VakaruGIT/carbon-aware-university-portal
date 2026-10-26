@@ -5,6 +5,7 @@ description = "Carbon-aware demo service: reports where it runs, steady CPU load
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",
+    "httpx>=0.28",
     "prometheus-client>=0.21",
     "uvicorn[standard]>=0.32",
 ]

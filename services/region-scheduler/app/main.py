@@ -57,6 +57,7 @@ def metrics() -> Response:
 def status() -> dict:
     """Last decision per Deployment and the settings in use, for humans."""
     decisions = scheduler.last_decisions if scheduler else {}
+    regions = scheduler.last_regions if scheduler else {}
     return {
         "settings": {
             "carbon_service_url": CARBON_SERVICE_URL,
@@ -66,6 +67,7 @@ def status() -> dict:
             "namespace": NAMESPACE,
         },
         "decisions": {
-            name: {"target": d.target, "reason": d.reason} for name, d in decisions.items()
+            name: {"region": regions.get(name), "target": d.target, "reason": d.reason}
+            for name, d in decisions.items()
         },
     }

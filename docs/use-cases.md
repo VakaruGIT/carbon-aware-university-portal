@@ -49,14 +49,17 @@ Admin, Sensor.
 
 ## UC4 — Demo override during the presentation
 
-- **Trigger:** operator runs `make demo-south` (or `POST /override`).
+- **Trigger:** operator presses a scenario button on the showcase page
+  (`http://demo.localhost:8080`), or runs `POST /override` on carbon-service.
 - **Flow:** carbon-service returns forced values (south = clean and cheap, others
   dirty); scheduler (demo mode, 60 s minimum stay) moves workloads within about a
-  minute; `make demo-live` clears the override.
+  minute; the page shows the move on the map and in the history; "Back to live" clears
+  the override.
 - **Why significant:** live grid data changes slowly (15 min resolution, 2 h lag), so
   the presentation needs a controllable trigger without changing any code path except
   the data input.
-- **Decision:** [005](decisions/005-energy-charts-data-source.md).
+- **Decisions:** [005](decisions/005-energy-charts-data-source.md),
+  [016](decisions/016-showcase-ui.md).
 
 ## UC5 — Developer merges to main, change is deployed automatically
 

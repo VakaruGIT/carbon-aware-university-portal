@@ -58,6 +58,7 @@ class Scheduler:
         self._min_stay = min_stay
         self._clock = clock
         self.last_decisions: dict[str, Decision] = {}  # for GET /status
+        self.last_regions: dict[str, Region | None] = {}  # region after the last round
 
     def run_once(self) -> dict[str, Decision]:
         now = self._clock()
@@ -71,6 +72,7 @@ class Scheduler:
         CARBON_UP.set(1)
 
         decisions: dict[str, Decision] = {}
+        regions: dict[str, Region | None] = {}
         for workload in self._cluster.carbon_aware():
             decision = decide(
                 workload.region,
@@ -97,8 +99,10 @@ class Scheduler:
             for r in Region:
                 WORKLOAD_REGION.labels(workload.name, r).set(1 if r == region else 0)
             decisions[workload.name] = decision
+            regions[workload.name] = region
 
         self.last_decisions = decisions
+        self.last_regions = regions
         return decisions
 
     def run_forever(self, interval: float, stop: threading.Event) -> None:

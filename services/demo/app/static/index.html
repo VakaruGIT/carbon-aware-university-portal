@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Carbon-aware portal — showcase</title>
+    <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="/static/showcase.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Carbon-aware portal</h1>
+      <p>The demo workload follows clean and cheap electricity across 3 regions.</p>
+    </header>
+
+    <main>
+      <section class="map-panel">
+        <div id="map" aria-label="Map of the three regions"></div>
+        <p id="reason" class="reason">Waiting for data…</p>
+      </section>
+
+      <aside class="side">
+        <section>
+          <h2>Regions</h2>
+          <div id="regions" class="regions"></div>
+        </section>
+
+        <section>
+          <h2>Scenarios</h2>
+          <div class="buttons">
+            <button data-scenario="south-clean">South clean</button>
+            <button data-scenario="west-clean">West clean</button>
+            <button data-scenario="central-clean">Central clean</button>
+            <button data-scenario="price-spike">Price spike here</button>
+            <button data-scenario="close-call">Close call</button>
+            <button data-scenario="live" class="secondary">Back to live</button>
+          </div>
+          <p id="toast" class="toast" role="status"></p>
+        </section>
+
+        <section>
+          <h2>History</h2>
+          <ol id="history" class="history"></ol>
+        </section>
+      </aside>
+    </main>
+
+    <footer>
+      <span id="served-by"></span>
+      <span id="attribution"></span>
+    </footer>
+
+    <script src="/static/vendor/leaflet/leaflet.js"></script>
+    <script src="/static/showcase.js"></script>
+  </body>
+</html>
