@@ -33,12 +33,13 @@ grafana:
   defaultDashboardsEnabled: false
 
   nodeSelector: *platform
+  # Measured: the Grafana container alone uses about 250Mi, so 256Mi would be OOM-killed.
   resources:
     requests:
       cpu: 50m
-      memory: 128Mi
-    limits:
       memory: 256Mi
+    limits:
+      memory: 512Mi
 
   # Password comes from a Secret created by `make monitoring-up` (CLAUDE.md rule 8).
   admin:
@@ -56,6 +57,12 @@ grafana:
 
   # Step 9 ships its dashboard as a ConfigMap with this label; the sidecar loads it.
   sidecar:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 96Mi
+      limits:
+        memory: 192Mi
     dashboards:
       enabled: true
       label: grafana_dashboard
@@ -92,7 +99,7 @@ prometheus:
         cpu: 200m
         memory: 400Mi
       limits:
-        memory: 768Mi
+        memory: 1Gi
 
 prometheusOperator:
   nodeSelector: *platform

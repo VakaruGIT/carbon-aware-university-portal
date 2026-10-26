@@ -56,8 +56,9 @@ monitoring-up: ## Install or upgrade Prometheus + Grafana (needs internet once, 
 	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
 	kubectl --context $(KUBE_CONTEXT) create namespace $(MONITORING_NAMESPACE) --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
 	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin >/dev/null 2>&1 || \
-		kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) create secret generic grafana-admin \
-			--from-literal=admin-user=admin --from-literal=admin-password=$$(openssl rand -hex 12)
+		openssl rand -hex 12 | tr -d '\n' | kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) \
+			create secret generic grafana-admin --from-literal=admin-user=admin \
+			--from-file=admin-password=/dev/stdin
 	helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version $(KPS_VERSION) \
 		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) \
 		--values deploy/monitoring/values.yaml --wait --timeout 8m
