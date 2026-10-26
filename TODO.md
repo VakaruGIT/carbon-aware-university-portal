@@ -30,11 +30,12 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 - [x] **PostgreSQL** (home region, Helm chart, not carbon-aware)
   - [x] confirm [decision 013](docs/decisions/013-postgres-one-instance-db-per-service.md): separate Postgres container, one database per service
   - [x] persistent volume on the platform node
-- [~] **people-service** — students and teachers
-  - [ ] tables: `students` (id, name, email, group), `teachers` (id, name, email, department)
-  - [ ] REST API: create / list / get / update / delete
-  - [ ] migrations (Alembic), small seed data for the demo
-  - [ ] vital tests: create + read, unique email
+- [x] **people-service** — students and teachers
+  - [x] tables: `students` (id, name, email, group), `teachers` (id, name, email, department)
+  - [x] REST API: create / list / get / update / delete
+  - [x] migrations (Alembic), small seed data for the demo
+  - [x] vital tests: create + read, unique email
+  - [x] chart (carbon-aware, migration hook Job), CI, live test: region move west → south with 0 of 1433 requests failed, database outage → `503` without restarts
 - [ ] **class-service** — classes and rooms
   - [ ] tables: `rooms` (id, name, building, capacity), `classes` (id, name, teacher_id, room_id, weekday, start, end)
   - [ ] REST API: create / list / get / update / delete

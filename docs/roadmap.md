@@ -33,16 +33,16 @@ for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 2+ — portal services (order to be decided)
 
-| #   | Step              | Notes                                                 | Status      |
-| --- | ----------------- | ----------------------------------------------------- | ----------- |
-| 13  | PostgreSQL        | separate container, one database per service (Andrei) | done        |
-| 14  | auth-service      | JWT, roles student/teacher/admin (Dima)               | todo        |
-| 15  | people-service    | students, teachers (Andrei)                           | in progress |
-| 16  | Ingress / gateway | single HTTPS entry point (Dima)                       | todo        |
-| 17  | class-service     | classes, rooms (Andrei)                               | todo        |
-| 18  | Teacher UI        | minimal: login, logout (Andrei)                       | todo        |
-| 19  | Student UI        | minimal: login, logout (Dima)                         | todo        |
-| 20  | Admin UI          | minimal: login, logout (Dima)                         | todo        |
+| #   | Step              | Notes                                                 | Status |
+| --- | ----------------- | ----------------------------------------------------- | ------ |
+| 13  | PostgreSQL        | separate container, one database per service (Andrei) | done   |
+| 14  | auth-service      | JWT, roles student/teacher/admin (Dima)               | todo   |
+| 15  | people-service    | students, teachers (Andrei)                           | done   |
+| 16  | Ingress / gateway | single HTTPS entry point (Dima)                       | todo   |
+| 17  | class-service     | classes, rooms (Andrei)                               | todo   |
+| 18  | Teacher UI        | minimal: login, logout (Andrei)                       | todo   |
+| 19  | Student UI        | minimal: login, logout (Dima)                         | todo   |
+| 20  | Admin UI          | minimal: login, logout (Dima)                         | todo   |
 
 Later (not planned yet): attendance-service (QR check-in, **critical**), richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,
