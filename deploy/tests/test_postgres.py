@@ -13,6 +13,7 @@ from helm import (
     pod_spec,
     render,
     secret_like_keys,
+    secret_refs,
 )
 
 
@@ -34,17 +35,6 @@ def statefulset(objects) -> dict:
 def init_job(objects) -> dict:
     (job,) = of_kind(objects, "Job")
     return job
-
-
-def secret_refs(workload: dict) -> set[str]:
-    """Names of all Secrets a workload reads through secretKeyRef."""
-    refs = set()
-    for container in pod_spec(workload)["containers"]:
-        for env in container.get("env", []):
-            ref = env.get("valueFrom", {}).get("secretKeyRef")
-            if ref:
-                refs.add(ref["name"])
-    return refs
 
 
 def test_database_names_are_plain(values):
