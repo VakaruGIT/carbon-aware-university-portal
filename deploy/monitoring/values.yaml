@@ -1,0 +1,120 @@
+# Settings for kube-prometheus-stack. Docs: README.md in this folder.
+# Chart version is pinned in the Makefile (KPS_VERSION).
+
+# Everything runs on the platform node and never moves (decision 007).
+# Anchors only avoid repeating the same two lines; Helm sees plain values.
+x-platform: &platform
+  role: platform
+
+# --- Not needed in the MVP (README -> What gets installed) ---------------------------------
+alertmanager:
+  enabled: false
+nodeExporter:
+  enabled: false
+# k3s does not expose these, so their targets would be permanently down.
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
+# Not part of the energy formula.
+kubeApiServer:
+  enabled: false
+coreDns:
+  enabled: false
+# The stock alert/recording rules and dashboards are for operating a cluster, not for
+# this project. Our own rules and dashboard arrive in step 9.
+defaultRules:
+  create: false
+grafana:
+  defaultDashboardsEnabled: false
+
+  nodeSelector: *platform
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+  # Password comes from a Secret created by `make monitoring-up` (CLAUDE.md rule 8).
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+
+  # http://grafana.localhost:8080 through the Traefik ingress of k3s (deploy/k3d/README.md).
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - grafana.localhost
+    path: /
+
+  # Step 9 ships its dashboard as a ConfigMap with this label; the sidecar loads it.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+
+prometheus:
+  prometheusSpec:
+    nodeSelector: *platform
+    retention: 3d
+    retentionSize: 4GB # stay below the 5Gi volume
+    scrapeInterval: 30s
+
+    # Metrics survive pod restarts. local-path is the k3s default storage class; the
+    # volume is created on the node where the pod is scheduled (the platform node).
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 5Gi
+
+    # Pick up ServiceMonitors/rules from every namespace and without a "release" label.
+    # Our services live in carbon-portal, the stack in monitoring.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+
+    resources:
+      requests:
+        cpu: 200m
+        memory: 400Mi
+      limits:
+        memory: 768Mi
+
+prometheusOperator:
+  nodeSelector: *platform
+  admissionWebhooks:
+    patch:
+      nodeSelector: *platform
+  resources:
+    requests:
+      cpu: 20m
+      memory: 48Mi
+    limits:
+      memory: 128Mi
+
+kube-state-metrics:
+  nodeSelector: *platform
+  # Node labels are not exported by default. Decision 008 maps node -> region with
+  # kube_node_labels{label_region}, so allow exactly these two labels.
+  metricLabelsAllowlist:
+    - nodes=[region,role]
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 96Mi
