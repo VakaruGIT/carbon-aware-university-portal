@@ -1,0 +1,5 @@
+# Settings for the carbon-dashboard chart. Docs: README.md in this folder.
+
+# Energy estimate, decision 008 (Cloud Carbon Footprint style averages).
+wattsPerCore: 3.5
+wattsPerGb: 0.392

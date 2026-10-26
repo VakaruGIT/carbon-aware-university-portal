@@ -1,0 +1,36 @@
+{{- /* Only where Prometheus Operator is installed (monitoring stack, roadmap step 8);
+       without its CRDs the chart installs and lints as usual. */}}
+{{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule" }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: carbon-portal
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  groups:
+    - name: carbon-portal.energy
+      interval: 30s
+      rules:
+        # Estimated power of a pod (decision 008). Containers only: cAdvisor also emits a
+        # pod-level series with an empty container label, which would count twice.
+        - record: pod:power_watts
+          expr: |
+            sum by (namespace, pod, node) (rate(container_cpu_usage_seconds_total{container!="", pod!=""}[2m])) * {{ .Values.wattsPerCore }}
+            + sum by (namespace, pod, node) (container_memory_working_set_bytes{container!="", pod!=""}) / 1e9 * {{ .Values.wattsPerGb }}
+        # Same, with the region of the pod's node. Platform pods have no region and drop out here.
+        - record: pod:power_watts:region
+          expr: |
+            label_replace(
+              pod:power_watts * on (node) group_left (label_region) max by (node, label_region) (kube_node_labels{label_region!=""}),
+              "region", "$1", "label_region", "(.*)")
+        - record: region:power_watts
+          expr: sum by (region) (pod:power_watts:region)
+        # kWh = W / 1000 * h, so W / 1000 * gCO2/kWh = gCO2 per hour.
+        - record: pod:emissions_gco2_per_hour
+          expr: |
+            pod:power_watts:region / 1000 * on (region) group_left () max by (region) (region_carbon_gco2_kwh)
+        - record: region:emissions_gco2_per_hour
+          expr: sum by (region) (pod:emissions_gco2_per_hour)
+{{- end }}
