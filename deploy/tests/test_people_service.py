@@ -66,3 +66,15 @@ def test_demo_data_can_be_switched_off():
     script = container(job)["command"][2]
     assert "alembic upgrade head" in script
     assert "app.seed" not in script
+
+
+def test_pods_do_not_get_a_kubernetes_api_token(objects):
+    """Nothing here talks to the Kubernetes API, so the pods get no token (least privilege)."""
+    for workload in (deployment(objects), migrate_job(objects)):
+        assert pod_spec(workload)["automountServiceAccountToken"] is False
+
+
+def test_migration_job_cannot_hang_a_release(objects):
+    job = migrate_job(objects)
+    assert 0 < job["spec"]["activeDeadlineSeconds"] <= 900
+    assert container(job)["resources"]["limits"]["memory"]

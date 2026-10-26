@@ -75,6 +75,11 @@ def test_database_is_stateful_pinned_and_never_moves(objects):
     assert claim["resources"]["requests"]["storage"] == "2Gi"
 
 
+def test_database_pods_get_no_kubernetes_api_token(objects):
+    for workload in (statefulset(objects), init_job(objects)):
+        assert pod_spec(workload)["automountServiceAccountToken"] is False
+
+
 def test_pods_run_unprivileged(objects):
     for workload in (statefulset(objects), init_job(objects)):
         pod = pod_spec(workload)
