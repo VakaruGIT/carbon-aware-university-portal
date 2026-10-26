@@ -21,7 +21,7 @@ Built in small commits. Done so far:
 - [x] skeleton: `/health`, `/ready`, `/metrics`, tables `users` and `refresh_tokens`
 - [x] `POST /login`, `/refresh`, `/logout`, `GET /me`, `GET /.well-known/jwks.json`
 - [x] admin routes `/users`
-- [ ] Helm chart, signing key Secret, first admin, `make auth-up`
+- [x] Helm chart, signing key Secret, first admin, `make auth-up`
 
 ## API
 
@@ -123,6 +123,38 @@ A rising `failed` count is someone guessing passwords (there is no rate limit ye
 | `ACCESS_TTL_SECONDS`  | `900`    | access token lifetime (15 min)                                        |
 | `REFRESH_TTL_SECONDS` | `604800` | refresh token lifetime (7 days)                                       |
 
+## Deploy
+
+```bash
+make postgres-up          # once: PostgreSQL and the Secret postgres-auth
+make auth-up              # Secrets auth-signing-key + auth-admin (once), then build and deploy
+make auth-admin-password  # e-mail and password of the first admin
+```
+
+Chart: [`deploy/helm/auth-service`](../../deploy/helm/auth-service/). `make auth-up` creates
+each Secret only if it is missing, so running it again keeps the key and the password; after
+the first time `make deploy SERVICE=auth-service` is enough.
+
+| Piece              | Where                                                                                  | Who can read it                |
+| ------------------ | -------------------------------------------------------------------------------------- | ------------------------------ |
+| `auth-signing-key` | RSA 2048 key from `openssl genpkey`, file `/keys/private.pem` (mode `0440`, read-only) | the service pods only          |
+| `auth-admin`       | `email` (`AUTH_ADMIN_EMAIL`, default `admin@uni.example`) and a random `password`      | the migration Job only         |
+| `postgres-auth`    | database password (Postgres chart)                                                     | service pods and migration Job |
+
+The migration hook Job runs `alembic upgrade head` and then `python -m app.bootstrap`, which
+creates the first admin **only if there is no admin yet**. It never changes an existing
+account, so a password changed later is not reset by an upgrade.
+
+The key file is written to the current folder for a moment by `make auth-up` (with
+`umask 077`) and deleted right after the Secret is created; `*.pem` is in `.gitignore`.
+
+No Ingress yet: the service is reachable inside the cluster only, until the gateway (roadmap
+16). To try it: `kubectl -n carbon-portal port-forward svc/auth-service 18000:8000`, then
+`http://127.0.0.1:18000/docs`.
+
+**Memory:** argon2id uses about 64 MiB per password check (that is what makes guessing
+expensive), so the pod limit is 384 MiB, more than people-service.
+
 ## Run the tests
 
 ```bash
@@ -136,4 +168,7 @@ apply the real migrations (decision 018), so **Docker must be running**. The RSA
 is generated for each test run; no key is stored in the repo. No cluster and no
 internet needed after the first image pull.
 
-Checked on Windows (Docker Desktop + Git Bash). Linux and macOS: run by CI (Linux) only.
+Checked on Windows (Docker Desktop + Git Bash): unit tests, `make auth-up` and a live test in
+k3d (admin login, `/me`, wrong password `401`, admin creates a teacher, teacher gets `403` on
+`/users`, a refresh token works once, one token accepted by both pods, the region-scheduler
+moved both pods to one region). Linux: tests run by CI. macOS: untested.

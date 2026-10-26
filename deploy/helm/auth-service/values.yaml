@@ -1,0 +1,43 @@
+# Settings for the auth-service chart. Docs: services/auth-service/README.md
+
+image:
+  repository: auth-service # CD: ghcr.io/dumitrulunic/auth-service
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8000
+
+# 2 pods: one keeps answering while the other moves to a new region.
+replicas: 2
+
+# The database lives on the platform node (deploy/helm/postgres). The password is read from the
+# Secret postgres-auth, which `make postgres-up` creates; it is never in this file.
+database:
+  host: postgres
+  port: 5432
+  name: auth
+  user: auth
+  secret: postgres-auth
+
+# Secrets created once by `make auth-up` (decision 019); never in this file.
+# signingKey: RSA private key, mounted read-only into the service pods only.
+# admin: first admin's e-mail and password, read only by the migration Job.
+secrets:
+  signingKey: auth-signing-key
+  admin: auth-admin
+
+tokens:
+  accessTtlSeconds: 900 # 15 min
+  refreshTtlSeconds: 604800 # 7 days
+
+# No nodeSelector / affinity here on purpose: the region-scheduler owns placement
+# (CLAUDE.md rule 6).
+
+# argon2id uses about 64 MiB per password check (that is what makes guessing expensive),
+# so the limit leaves room for a few logins at the same time.
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 384Mi

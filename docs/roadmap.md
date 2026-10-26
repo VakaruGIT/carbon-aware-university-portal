@@ -36,7 +36,7 @@ for approval) → `approved` → `in progress` → `done`.
 | #   | Step              | Notes                                                 | Status |
 | --- | ----------------- | ----------------------------------------------------- | ------ |
 | 13  | PostgreSQL        | separate container, one database per service (Andrei) | done   |
-| 14  | auth-service      | JWT, roles student/teacher/admin (Dima), decision 019 | docs   |
+| 14  | auth-service      | JWT, roles student/teacher/admin (Dima), decision 019 | done   |
 | 15  | people-service    | students, teachers (Andrei)                           | done   |
 | 16  | Ingress / gateway | single HTTPS entry point (Dima)                       | todo   |
 | 17  | class-service     | classes, rooms (Andrei)                               | todo   |

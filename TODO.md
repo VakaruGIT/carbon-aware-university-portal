@@ -63,13 +63,13 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 
 ### Stage 2 — portal services
 
-- [ ] **auth-service** — login + role-based access
-  - [ ] decision file: JWT (access + refresh), roles `student`, `teacher`, `admin`
-  - [ ] table: `users` (id, email, password_hash, role, person_id → people-service id)
-  - [ ] endpoints: login, refresh, me, admin creates users / assigns roles
-  - [ ] password hashing (argon2/bcrypt), token signing key from a k8s Secret
-  - [ ] shared JWT check for other services (verify signature + role)
-  - [ ] vital tests: wrong password rejected, expired token rejected, role checks
+- [x] **auth-service** — login + role-based access
+  - [x] decision file: JWT (access + refresh), roles `student`, `teacher`, `admin`
+  - [x] table: `users` (id, email, password_hash, role, person_id → people-service id)
+  - [x] endpoints: login, refresh, me, admin creates users / assigns roles
+  - [x] password hashing (argon2/bcrypt), token signing key from a k8s Secret
+  - [ ] shared JWT check for other services (verify signature + role) — next step: `auth.py` in people-service, with Andrei
+  - [x] vital tests: wrong password rejected, expired token rejected, role checks
 - [ ] unify swager docs
 - [ ] CI: tests run only on the affected service
 - [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge
