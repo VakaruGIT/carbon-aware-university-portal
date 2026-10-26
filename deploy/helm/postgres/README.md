@@ -109,7 +109,13 @@ deploy/tests/test_postgres.py    tests below
   service never has the other services' passwords in its environment.
 - **Why create Secrets in the Makefile and not with Helm?** Helm would render the
   password into the release (stored in the cluster, visible in `helm get values` and in
-  the chart's history); a Secret created by `kubectl` keeps it out of both.
+  the chart's history); a Secret created by `kubectl` keeps it out of both. The Makefile
+  passes the random value with `--from-literal` and reads Secrets with a `kubectl`
+  template: no `/dev/stdin` path and no `base64` tool, which behave differently on Windows
+  and macOS (CLAUDE.md portability rule). The cost is that the password is visible in the
+  process list for a moment on the developer's own machine.
+- **Why a database list in the Makefile and in `values.yaml`?** `make` cannot read YAML.
+  A test fails if the two lists differ.
 - **Why `local-path` and a 2Gi volume?** It is the k3s default (no new component), the
   data is a few hundred rows of students and classes, and decision 014 made the same
   choice for Prometheus.

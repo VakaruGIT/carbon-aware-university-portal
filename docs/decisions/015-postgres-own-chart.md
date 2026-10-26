@@ -1,6 +1,6 @@
 # 015. PostgreSQL: our own small chart on the official image
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-26
 
 ## Context
