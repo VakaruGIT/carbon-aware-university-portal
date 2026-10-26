@@ -29,7 +29,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 9   | Carbon dashboard       | recording rules (energy, gCO2) + Grafana dashboard                                                                                                     | done        |
 | 10  | CI                     | `.github/workflows/ci.yml`: lint, tests, build, push to GHCR                                                                                           | done        |
 | 11  | CD                     | self-hosted runner setup doc + `.github/workflows/cd.yml`                                                                                              | todo        |
-| 12  | Demo                   | showcase page in demo (map, scenarios, history; decision 015), demo script                                                                             | in progress |
+| 12  | Demo                   | showcase page in demo (map, scenarios, history; decision 016), demo script                                                                             | in progress |
 
 ## Stage 2+ — portal services (order to be decided)
 

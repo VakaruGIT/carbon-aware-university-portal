@@ -1,4 +1,4 @@
-"""Showcase logic without I/O: scenarios, move history, map points. Decision 015."""
+"""Showcase logic without I/O: scenarios, move history, map points. Decision 016."""
 
 import json
 from enum import StrEnum

@@ -1,0 +1,33 @@
+import re
+
+import yaml
+
+from helm import MAKEFILE, POSTGRES_VALUES
+
+# Constructs that behave differently on Linux, macOS and Windows (Git Bash) - CLAUDE.md,
+# portability rule. Each has a portable replacement.
+NOT_PORTABLE = {
+    "/dev/stdin": "native programs such as kubectl.exe cannot open it; use --from-literal",
+    "/dev/fd": "same problem as /dev/stdin",
+    "base64 -d": "older macOS wants -D; read Secrets with a kubectl go-template",
+    "sed -i": "GNU and BSD sed differ; rewrite files with a tool that is the same everywhere",
+    "readlink -f": "not available on macOS",
+}
+
+
+def recipes() -> str:
+    return MAKEFILE.read_text(encoding="utf-8")
+
+
+def test_makefile_uses_only_portable_constructs():
+    text = recipes()
+    found = {pattern: why for pattern, why in NOT_PORTABLE.items() if pattern in text}
+    assert not found, found
+
+
+def test_make_database_list_matches_the_chart():
+    """`make` cannot read YAML, so the list exists twice; both must stay the same."""
+    line = re.search(r"^POSTGRES_DBS\s*:=\s*(.+)$", recipes(), re.M)
+    assert line, "POSTGRES_DBS is missing in the Makefile"
+    chart = yaml.safe_load(POSTGRES_VALUES.read_text(encoding="utf-8"))["databases"]
+    assert line.group(1).split() == chart

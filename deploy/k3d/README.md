@@ -7,12 +7,12 @@ nodes: one platform node and one node per abstract region.
 
 ## Nodes
 
-| Kubernetes node              | Docker container | Role                     | Labels           | Runs                                                                    |
-| ---------------------------- | ---------------- | ------------------------ | ---------------- | ----------------------------------------------------------------------- |
-| `k3d-carbon-portal-server-0` | `platform`       | control plane + platform | `role=platform`  | Prometheus, Grafana, carbon-service, region-scheduler, Postgres (later) |
-| `k3d-carbon-portal-agent-0`  | `west`           | region **west** (FR)     | `region=west`    | carbon-aware workloads, when west is best                               |
-| `k3d-carbon-portal-agent-1`  | `central`        | region **central** (DE)  | `region=central` | carbon-aware workloads, when central is best                            |
-| `k3d-carbon-portal-agent-2`  | `south`          | region **south** (ES)    | `region=south`   | carbon-aware workloads, when south is best                              |
+| Kubernetes node              | Docker container | Role                     | Labels           | Runs                                                            |
+| ---------------------------- | ---------------- | ------------------------ | ---------------- | --------------------------------------------------------------- |
+| `k3d-carbon-portal-server-0` | `platform`       | control plane + platform | `role=platform`  | Prometheus, Grafana, carbon-service, region-scheduler, Postgres |
+| `k3d-carbon-portal-agent-0`  | `west`           | region **west** (FR)     | `region=west`    | carbon-aware workloads, when west is best                       |
+| `k3d-carbon-portal-agent-1`  | `central`        | region **central** (DE)  | `region=central` | carbon-aware workloads, when central is best                    |
+| `k3d-carbon-portal-agent-2`  | `south`          | region **south** (ES)    | `region=south`   | carbon-aware workloads, when south is best                      |
 
 - `make cluster-up` renames the Docker containers (`docker rename`) so Docker Desktop shows
   `platform`, `west`, `central`, `south`. k3d finds its nodes by container labels, so

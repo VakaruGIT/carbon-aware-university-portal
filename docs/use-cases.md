@@ -59,7 +59,7 @@ Admin, Sensor.
   the presentation needs a controllable trigger without changing any code path except
   the data input.
 - **Decisions:** [005](decisions/005-energy-charts-data-source.md),
-  [015](decisions/015-showcase-ui.md).
+  [016](decisions/016-showcase-ui.md).
 
 ## UC5 — Developer merges to main, change is deployed automatically
 

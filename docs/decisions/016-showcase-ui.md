@@ -1,4 +1,4 @@
-# 015. Showcase page in the demo service
+# 016. Showcase page in the demo service
 
 - Status: Accepted
 - Date: 2026-10-26

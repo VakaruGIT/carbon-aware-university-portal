@@ -1,4 +1,4 @@
-// Showcase page: polls /api/showcase and draws map, regions, history. Decision 015.
+// Showcase page: polls /api/showcase and draws map, regions, history. Decision 016.
 "use strict";
 
 const REFRESH_MS = 3000;

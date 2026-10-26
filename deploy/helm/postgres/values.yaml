@@ -1,0 +1,30 @@
+# Settings for the postgres chart. Docs: README.md in this folder.
+
+image:
+  repository: postgres
+  tag: 17.11-alpine # official image; a major upgrade needs a dump and restore (README)
+  pullPolicy: IfNotPresent
+
+port: 5432
+
+# One database per service; the role and the Secret `postgres-<name>` share the name.
+# Keep in step with POSTGRES_DBS in the Makefile (a test checks it).
+databases:
+  - auth
+  - people
+  - classes
+
+storage:
+  size: 2Gi
+  storageClassName: local-path # k3s default
+
+# Stateful components stay on the platform node (decision 007).
+nodeSelector:
+  role: platform
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi

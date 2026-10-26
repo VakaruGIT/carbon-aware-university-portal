@@ -1,4 +1,4 @@
-"""Showcase backend: collects data for the page and applies scenarios. Decision 015."""
+"""Showcase backend: collects data for the page and applies scenarios. Decision 016."""
 
 import logging
 import os

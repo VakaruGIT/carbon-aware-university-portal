@@ -51,7 +51,7 @@ async def count_requests(request: Request, call_next):
 
 @app.get("/", include_in_schema=False)
 def page() -> FileResponse:
-    """The showcase page (decision 015)."""
+    """The showcase page (decision 016)."""
     return FileResponse(STATIC / "index.html")
 
 

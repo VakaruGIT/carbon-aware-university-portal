@@ -28,7 +28,7 @@ for the dashboard.
 
 ## Showcase page (roadmap step 12)
 
-Decision: [015 — showcase page in the demo service](../../docs/decisions/015-showcase-ui.md).
+Decision: [016 — showcase page in the demo service](../../docs/decisions/016-showcase-ui.md).
 Open `http://demo.localhost:8080` during the presentation.
 
 ```
