@@ -168,4 +168,20 @@ uv run uvicorn app.main:app --reload --port 8000
 uv run pytest
 ```
 
+## Docker
+
+Two-stage build: uv installs the locked dependencies, the final image has only Python,
+the virtualenv and the app (about 240 MB), and runs as non-root user `10001`.
+
+```sh
+make dev        # from the repo root: build + run, then open http://localhost:8000/docs
+```
+
+Same as:
+
+```sh
+docker build -t carbon-service:dev services/carbon-service
+docker run --rm -p 8000:8000 carbon-service:dev
+```
+
 Data: Energy-Charts.info (Fraunhofer ISE), prices: Bundesnetzagentur | SMARD.de, CC BY 4.0.
