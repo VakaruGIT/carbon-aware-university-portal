@@ -87,3 +87,14 @@ def workloads(objects: list[dict]) -> list[dict]:
 
 def pod_spec(workload: dict) -> dict:
     return workload["spec"]["template"]["spec"]
+
+
+def secret_refs(workload: dict) -> set[str]:
+    """Names of all Secrets a workload reads through secretKeyRef."""
+    refs = set()
+    for container in pod_spec(workload)["containers"]:
+        for env in container.get("env", []):
+            ref = env.get("valueFrom", {}).get("secretKeyRef")
+            if ref:
+                refs.add(ref["name"])
+    return refs

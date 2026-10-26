@@ -1,0 +1,34 @@
+# Settings for the people-service chart. Docs: services/people-service/README.md
+
+image:
+  repository: people-service # CD: ghcr.io/dumitrulunic/people-service
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8000
+
+# 2 pods: one keeps answering while the other moves to a new region.
+replicas: 2
+
+# The database lives on the platform node (deploy/helm/postgres). The password is read from the
+# Secret postgres-people, which `make postgres-up` creates; it is never in this file.
+database:
+  host: postgres
+  port: 5432
+  name: people
+  user: people
+  secret: postgres-people
+
+# The migration Job also inserts the demo data (6 students, 3 teachers); safe to run again.
+seed:
+  enabled: true
+
+# No nodeSelector / affinity here on purpose: the region-scheduler owns placement
+# (CLAUDE.md rule 6).
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi

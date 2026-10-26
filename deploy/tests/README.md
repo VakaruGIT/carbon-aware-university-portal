@@ -51,6 +51,20 @@ Step 13 adds PostgreSQL ([postgres](../helm/postgres/README.md)):
 The PostgreSQL tests start a throwaway container from the image tag in the chart, so they
 need Docker (and pull the image once).
 
+Step 15 adds people-service ([README](../../services/people-service/README.md)) and the least-privilege checks:
+
+| File                     | Test                                                             | What it protects                                           |
+| ------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------- |
+| `test_people_service.py` | carbon-aware, 2 replicas, no placement fields                    | the scheduler may move it with no downtime (rules 5, 6)    |
+|                          | reads only `postgres-people`                                     | a service never sees another service's password (rule 2)   |
+|                          | password only through `$(DB_PASSWORD)`                           | no secret in the URL or the repo (rule 8)                  |
+|                          | readiness `/ready`, liveness `/health`                           | a database outage stops traffic but does not restart pods  |
+|                          | migrations are a pre-install / pre-upgrade hook, with a deadline | a failed migration stops the release before new pods start |
+| `test_security.py`       | Services are ClusterIP only                                      | nothing is reachable from outside without the Ingress      |
+|                          | no privilege escalation, capabilities dropped, non-root          | least privilege for every container of every chart         |
+|                          | no ClusterRole in any chart                                      | permissions stay inside the namespace                      |
+|                          | scheduler Role is exactly get / list / patch on Deployments      | spec N13                                                   |
+
 New chart = it is picked up automatically (the tests walk `deploy/helm/*`).
 
 ## Run

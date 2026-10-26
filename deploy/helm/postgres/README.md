@@ -53,12 +53,16 @@ env:
     valueFrom:
       secretKeyRef: { name: postgres-people, key: password }
   - name: DATABASE_URL
-    value: postgresql://people:$(DB_PASSWORD)@postgres:5432/people
+    value: postgresql+psycopg://people:$(DB_PASSWORD)@postgres:5432/people
 ```
 
 - Host `postgres`, port `5432`, database = role = service name.
-- The pod restarts occasionally (single replica): services must retry the first
-  connection and reconnect on failure instead of crashing at start-up.
+- The password goes into the URL as it is, so Secrets must hold URL-safe characters only.
+  `make postgres-up` creates hex passwords; a Secret you create by hand must not contain `@`,
+  `/`, `:` or `%`.
+- The pod restarts occasionally (single replica): a service must not crash when the database is
+  briefly gone. It connects on demand, answers `503` until the database is back, and recovers by
+  itself (decision 018).
 
 ## Placement and behaviour
 
