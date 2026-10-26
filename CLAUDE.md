@@ -75,6 +75,12 @@ at a time.
   and third-party ones).
 - Messaging: **RabbitMQ** (not Kafka) when needed.
 - Images go to GHCR: `ghcr.io/dumitrulunic/<service>`.
+- **Everything must work on Linux, macOS and Windows.** The team uses different systems
+  (Windows means Docker Desktop + Git Bash). So: Makefile recipes and scripts use only
+  portable shell (no GNU-only flags, and no Unix-only paths such as `/dev/stdin` handed to
+  native programs like `kubectl` or `docker`); Python uses `pathlib` and no Unix-only calls
+  (`os.getuid` …); tests need no tool that exists on one system only. If a step is checked
+  on one system only, its README says which and what is still untested.
 
 ## Formatting rules
 
