@@ -1,0 +1,24 @@
+# Settings for the demo chart. Docs: services/demo/README.md
+
+image:
+  repository: demo # CD: ghcr.io/dumitrulunic/demo
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8000
+
+# 2 pods: one keeps answering while the other moves to a new region.
+replicas: 2
+
+env:
+  CPU_LOAD: "0.1" # fraction of one core kept busy per pod
+
+# No nodeSelector / affinity here on purpose: the region-scheduler owns placement
+# (CLAUDE.md rule 6). Until it runs (step 6), pods may land on any node.
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
