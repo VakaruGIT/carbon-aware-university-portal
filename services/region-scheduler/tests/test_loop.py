@@ -54,6 +54,15 @@ def test_moves_only_when_decide_says_so():
     assert decisions["near"].target is None
 
 
+def test_last_regions_show_where_each_workload_is_after_the_round():
+    cluster = FakeCluster(
+        [Workload("far", Region.CENTRAL, None), Workload("near", Region.SOUTH, None)]
+    )
+    s = scheduler(cluster)
+    s.run_once()
+    assert s.last_regions == {"far": Region.WEST, "near": Region.SOUTH}
+
+
 def test_failed_move_does_not_stop_the_others():
     cluster = FakeCluster(
         [Workload("broken", Region.CENTRAL, None), Workload("ok", Region.CENTRAL, None)],
