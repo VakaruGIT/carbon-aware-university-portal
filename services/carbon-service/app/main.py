@@ -6,10 +6,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import yaml
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
+from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 from pydantic import BaseModel
 
 from app.energy_fetch import EnergyChartsClient
+from app.metrics import RegionCollector
 from app.store import Region, Store
 
 # --- configuration (environment variables, defaults in README) ---
@@ -34,6 +36,7 @@ store = Store(
     CARBON_WEIGHT,
     PRICE_WEIGHT,
 )
+REGISTRY.register(RegionCollector(store.snapshot))
 
 
 @asynccontextmanager
@@ -62,6 +65,12 @@ class RegionValues(BaseModel):
 def health() -> dict[str, str]:
     """Liveness/readiness check for Kubernetes probes."""
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def metrics() -> Response:
+    """Prometheus scrape endpoint."""
+    return Response(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/regions")

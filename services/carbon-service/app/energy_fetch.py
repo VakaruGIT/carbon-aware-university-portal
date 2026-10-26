@@ -7,6 +7,8 @@ import time
 
 import httpx
 
+from app.metrics import ENERGY_CHARTS_REQUESTS
+
 
 class EnergyChartsError(Exception):
     """The API call failed (network error, timeout, bad status)."""
@@ -38,16 +40,23 @@ class EnergyChartsClient:
         return self._get("/price", {"bzn": zone})
 
     def _get(self, path: str, params: dict[str, str]) -> dict:
+        def count(status: str) -> None:
+            ENERGY_CHARTS_REQUESTS.labels(endpoint=path, status=status).inc()
+
         try:
             response = self._client.get(path, params=params)
         except httpx.HTTPError as exc:
+            count("error")
             raise EnergyChartsError(f"{path} {params}: {exc}") from exc
 
         if response.status_code == 429:
+            count("rate_limited")
             retry_after = response.headers.get("Retry-After")
             raise RateLimitedError(float(retry_after) if retry_after else None)
         if response.status_code != 200:
+            count("error")
             raise EnergyChartsError(f"{path} {params}: HTTP {response.status_code}")
+        count("ok")
         return response.json()
 
 
