@@ -25,7 +25,9 @@ The mapping lives in config only (CLAUDE.md rule 7) — no country names in the 
 1. **Poll** Energy-Charts every 15 min per region: generation mix and day-ahead price.
    Calls are spread out (API limit about 2 requests/min per endpoint).
 2. **Carbon:** `gCO2/kWh = Σ(MW_source × factor_source) / Σ(MW_source)`, using the latest
-   time slot with data. Factors: table in decision 005.
+   time slot where every counted source has a value. Factors: table in decision 005
+   (`app/carbon.py`). Series without a factor are not counted: load, trading, storage
+   consumption, battery, and Spain's small "Other renewables".
 3. **Price:** the latest 15-min slot that is not in the future (the API also returns
    future slots).
 4. **Score:** min-max normalise carbon and price across regions, then
