@@ -1,0 +1,6 @@
+apiVersion: v2
+name: carbon-dashboard
+description: Recording rules (power, gCO2/h) and the Grafana dashboard for the carbon-aware portal
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

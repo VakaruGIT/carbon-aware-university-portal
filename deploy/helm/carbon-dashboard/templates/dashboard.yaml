@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: carbon-dashboard
+  labels:
+    grafana_dashboard: "1" # the Grafana sidecar of the monitoring stack loads this
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  carbon-portal.json: |
+    {{- .Files.Get "files/carbon-portal.json" | nindent 4 }}
