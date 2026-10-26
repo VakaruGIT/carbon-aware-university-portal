@@ -71,6 +71,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [ ] shared JWT check for other services (verify signature + role)
   - [ ] vital tests: wrong password rejected, expired token rejected, role checks
 - [ ] unify swager docs
+- [ ] CI: tests run only on the affected service
 - [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge
 - [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
