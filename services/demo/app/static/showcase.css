@@ -1,0 +1,290 @@
+:root {
+  --bg: #0f1419;
+  --panel: #182028;
+  --line: #2a3540;
+  --text: #e6edf3;
+  --muted: #8b98a5;
+  --best: #2ea043;
+  --mid: #d29922;
+  --worst: #da3633;
+  --accent: #58a6ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    15px/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+header {
+  padding: 16px 24px 8px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 16px;
+  padding: 8px 24px 16px;
+}
+
+@media (max-width: 900px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+}
+
+.map-panel,
+.side section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.map-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#map {
+  flex: 1;
+  min-height: 460px;
+  background: #1d252d;
+}
+
+.reason {
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.reason strong {
+  color: var(--text);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.side section {
+  padding: 12px 14px;
+}
+
+h2 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.regions {
+  display: grid;
+  gap: 8px;
+}
+
+.region {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--muted);
+}
+
+.region .name {
+  font-weight: 600;
+}
+
+.region .values {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.region.here {
+  outline: 2px solid var(--accent);
+}
+
+.badge {
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.badge.override {
+  color: var(--mid);
+  border-color: var(--mid);
+}
+
+.badge.cache {
+  color: var(--worst);
+  border-color: var(--worst);
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+button {
+  background: #21303d;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+button.secondary {
+  background: transparent;
+}
+
+.toast {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.history li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.history time {
+  color: var(--muted);
+  margin-right: 8px;
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 24px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* service icons on the map */
+.service {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 40px;
+}
+
+.badge-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.badge-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* services that move with their region pulse, so the eye finds them */
+.service.moves .badge-icon {
+  animation: pulse 1.6s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(88, 166, 255, 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgba(88, 166, 255, 0);
+  }
+}
+
+.service-name {
+  margin-top: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(15, 20, 25, 0.85);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* dashed lines = who talks to whom; the dashes run from caller to callee */
+.flow {
+  stroke: #58a6ff;
+  stroke-dasharray: 8 8;
+  animation: flow 1.2s linear infinite;
+}
+
+.flow.faint {
+  stroke: #f778ba;
+  stroke-opacity: 0.35;
+  stroke-dasharray: 3 7;
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.leaflet-tooltip.region-label {
+  background: rgba(15, 20, 25, 0.85);
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}

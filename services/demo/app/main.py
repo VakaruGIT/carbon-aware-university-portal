@@ -4,8 +4,11 @@ import os
 import threading
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, generate_latest
 
 from app import load
@@ -21,7 +24,8 @@ REQUESTS = Counter("demo_requests_total", "HTTP requests served", ["path"])
 BUSY = Counter("demo_busy_seconds_total", "CPU time spent by the load loop")
 INFO.labels(pod=POD_NAME, node=NODE_NAME).set(1)
 
-KNOWN_PATHS = {"/", "/health", "/metrics", "/api/showcase"}
+KNOWN_PATHS = {"/", "/health", "/metrics", "/api/where", "/api/showcase"}
+STATIC = Path(__file__).parent / "static"
 
 
 @asynccontextmanager
@@ -35,6 +39,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="demo", lifespan=lifespan)
 app.include_router(showcase_router)
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 @app.middleware("http")
@@ -44,7 +49,13 @@ async def count_requests(request: Request, call_next):
     return await call_next(request)
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
+def page() -> FileResponse:
+    """The showcase page (decision 015)."""
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api/where")
 def where() -> dict:
     """Which pod and node answered. Curl this during a region move."""
     return {"pod": POD_NAME, "node": NODE_NAME, "uptime_seconds": round(time.time() - STARTED)}

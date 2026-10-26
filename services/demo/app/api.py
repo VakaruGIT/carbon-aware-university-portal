@@ -3,6 +3,7 @@
 import logging
 import os
 import time
+from dataclasses import asdict
 
 import httpx
 from fastapi import APIRouter, HTTPException
@@ -14,6 +15,7 @@ from app.showcase import (
     parse_map_points,
     scenario_override,
 )
+from app.topology import PLATFORM_HUB, build_links, build_services
 
 CARBON_SERVICE_URL = os.getenv("CARBON_SERVICE_URL", "http://carbon-service:8000")
 SCHEDULER_URL = os.getenv("SCHEDULER_URL", "http://region-scheduler:8000")
@@ -39,9 +41,14 @@ def _get_json(url: str, params: dict | None = None) -> dict | None:
         return None
 
 
-def _demo_status() -> dict:
+def _scheduler_decisions() -> dict:
+    """deployment -> {region, target, reason}; empty if the scheduler is down."""
     status = _get_json(f"{SCHEDULER_URL}/status") or {}
-    return (status.get("decisions") or {}).get("demo") or {}
+    return status.get("decisions") or {}
+
+
+def _demo_status() -> dict:
+    return _scheduler_decisions().get("demo") or {}
 
 
 def _history() -> list[dict] | None:
@@ -64,8 +71,14 @@ def _history() -> list[dict] | None:
 def showcase() -> dict:
     """Everything the page shows, in one answer."""
     regions = _get_json(f"{CARBON_SERVICE_URL}/regions")
-    demo = _demo_status()
+    decisions = _scheduler_decisions()
+    demo = decisions.get("demo") or {}
     history = _history()
+    carbon_aware = {
+        name: Region(d["region"]) if d.get("region") in Region else None
+        for name, d in decisions.items()
+    }
+    services = build_services(carbon_aware, MAP_POINTS, monitoring=history is not None)
 
     rows = []
     for region, point in MAP_POINTS.items():
@@ -78,6 +91,9 @@ def showcase() -> dict:
         "current_region": demo.get("region"),
         "last_reason": demo.get("reason"),
         "history": history,
+        "platform_hub": PLATFORM_HUB,
+        "services": [asdict(service) for service in services],
+        "links": build_links(services),
         "served_by": {
             "pod": os.getenv("POD_NAME", "local"),
             "node": os.getenv("NODE_NAME", "local"),

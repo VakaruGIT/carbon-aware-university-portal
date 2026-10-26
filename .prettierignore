@@ -12,3 +12,6 @@ deploy/helm/**/templates/
 *.lock
 uv.lock
 package-lock.json
+
+# Third-party files copied as-is (e.g. Leaflet)
+**/vendor/

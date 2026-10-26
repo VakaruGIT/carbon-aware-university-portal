@@ -14,11 +14,12 @@ A small stand-in for the future portal services (auth, people, class, UIs). It i
 
 ## API
 
-| Method | Path       | What it does                                          |
-| ------ | ---------- | ----------------------------------------------------- |
-| `GET`  | `/`        | `{"pod": "...", "node": "...", "uptime_seconds": 42}` |
-| `GET`  | `/health`  | `{"status": "ok"}` — Kubernetes probes                |
-| `GET`  | `/metrics` | Prometheus metrics                                    |
+| Method | Path         | What it does                                          |
+| ------ | ------------ | ----------------------------------------------------- |
+| `GET`  | `/`          | the showcase page (below)                             |
+| `GET`  | `/api/where` | `{"pod": "...", "node": "...", "uptime_seconds": 42}` |
+| `GET`  | `/health`    | `{"status": "ok"}` — Kubernetes probes                |
+| `GET`  | `/metrics`   | Prometheus metrics                                    |
 
 The **region** is not in the answer: Kubernetes does not give a pod its node's labels.
 The node name is enough (`k3d-carbon-portal-agent-2` = `south`, see
@@ -171,7 +172,7 @@ kubectl -n carbon-portal get pods -o wide # which node each pod is on
   ```
 
   New pods start on `k3d-carbon-portal-agent-2`, old pods stop only after the new ones
-  are Ready. A curl loop on `/` keeps answering during the move (zero downtime).
+  are Ready. A curl loop on `/api/where` keeps answering during the move (zero downtime).
 
 - Same for `west` and `central`.
 - `make deploy SERVICE=demo` after a move keeps the pods in the chosen region
