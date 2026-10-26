@@ -27,15 +27,15 @@ nodes: one platform node and one node per abstract region.
 
 ## Settings
 
-| Setting        | Value                                              | Why                                                           |
-| -------------- | -------------------------------------------------- | ------------------------------------------------------------- |
-| Cluster name   | `carbon-portal`                                    | used in node names and kube context `k3d-carbon-portal`       |
-| k3s version    | pinned in `cluster.yaml`                           | same version for both team members                            |
-| Ingress        | Traefik (built into k3s) kept                      | HTTPS entry point later (roadmap step 16)                     |
-| Host ports     | `8080 → 80`, `8443 → 443` on the k3d load balancer | open apps at `http://<name>.localhost:8080`                   |
-| Kubernetes API | `127.0.0.1:6550`                                   | fixed port, stable kubeconfig                                 |
-| Local images   | `k3d image import`                                 | no registry needed for local builds; CI images come from GHCR |
-| Config file    | `deploy/k3d/cluster.yaml`                          | one file, reviewed in PRs, no long CLI flags                  |
+| Setting        | Value                                                                  | Why                                                                                                           |
+| -------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Cluster name   | `carbon-portal`                                                        | used in node names and kube context `k3d-carbon-portal`                                                       |
+| k3s version    | pinned in `cluster.yaml`                                               | same version for both team members                                                                            |
+| Ingress        | Traefik (built into k3s) kept                                          | HTTPS entry point later (roadmap step 16)                                                                     |
+| Host ports     | `127.0.0.1:8080 → 80`, `127.0.0.1:8443 → 443` on the k3d load balancer | open apps at `http://<name>.localhost:8080`; reachable from this PC only, not from the network (decision 014) |
+| Kubernetes API | `127.0.0.1:6550`                                                       | fixed port, stable kubeconfig                                                                                 |
+| Local images   | `k3d image import`                                                     | no registry needed for local builds; CI images come from GHCR                                                 |
+| Config file    | `deploy/k3d/cluster.yaml`                                              | one file, reviewed in PRs, no long CLI flags                                                                  |
 
 Rough memory use: server ≈ 500 MB, each agent ≈ 200 MB → about 1.1 GB before any
 workloads.

@@ -13,8 +13,10 @@ say so and ask before breaking it.**
 The big goal is in [docs/roadmap.md](docs/roadmap.md). We reach it one small step
 at a time.
 
-1. **One step at a time.** Work only on the current step from the roadmap. A step is
-   small: one service, one chart, one workflow, one document — never several at once.
+1. **One step at a time per person.** Andrei and Dima work in parallel; each works
+   only on their own current step from the roadmap (owners in [TODO.md](TODO.md)). A
+   step is small: one service, one chart, one workflow, one document — never several
+   at once.
 2. **Docs first, then code.** A step starts with its documentation (decision file,
    spec/use-case update, service README). Code starts only after the user approves
    that documentation.

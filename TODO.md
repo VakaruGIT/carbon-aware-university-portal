@@ -20,7 +20,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ### Stage 1 — platform
 
-- [ ] Monitoring stack — kube-prometheus-stack values, scraping (roadmap 8)
+- [x] Monitoring stack — kube-prometheus-stack values, scraping (roadmap 8)
 - [ ] Carbon dashboard — recording rules (W, gCO2) + Grafana dashboard (roadmap 9)
 
 ### Stage 2 — portal services
@@ -50,12 +50,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 - [x] Local cluster — k3d config (platform node + 3 region nodes), Makefile (roadmap 2)
 - [x] carbon-service — live carbon + price per region, scores, override (roadmap 3–4)
 - [x] demo — dummy carbon-aware service + chart (roadmap 5)
-- [x] region-scheduler — move decision, nodeAffinity patch, RBAC, chart (roadmap 6–7)
-  - [x] service, tests, Dockerfile, CI, chart + RBAC; first live move central → west
-  - [x] demo scenario test: deploy with `values-demo.yaml` (60 s stay), start a curl loop,
-        `POST /override` on carbon-service (south clean) → demo moves to south with 0 failed
-        requests → `DELETE /override` → back to live data (passed: west → south, 0 of 422
-        requests failed)
+- [ ] region-scheduler — move decision, nodeAffinity patch, RBAC, chart (roadmap 6–7)
 - [x] CI — GitHub Actions: lint, tests, build, push to GHCR (roadmap 10)
 - [ ] CD — self-hosted runner + deploy workflow (roadmap 11)
 

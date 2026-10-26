@@ -9,8 +9,9 @@ anomaly detection) on top.
 
 ## How we work
 
-See **Rule 0** in [CLAUDE.md](../CLAUDE.md): one small step at a time, docs before code,
-user approval before the next step. Status: `todo` → `docs` (docs written, waiting
+See **Rule 0** in [CLAUDE.md](../CLAUDE.md): one small step at a time per person, docs
+before code, user approval before the next step. Andrei and Dima work in parallel, each
+on their own step. Status: `todo` → `docs` (docs written, waiting
 for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 1 — MVP platform
@@ -22,9 +23,9 @@ for approval) → `approved` → `in progress` → `done`.
 | 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done   |
 | 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done   |
 | 5   | demo                   | service + Dockerfile + chart (`carbon-aware: "true"`)                                                                                                  | done   |
-| 6   | region-scheduler       | service + vital tests + Dockerfile + README                                                                                                            | done   |
-| 7   | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments)                                                                                                         | done   |
-| 8   | Monitoring             | kube-prometheus-stack values, scrape configs                                                                                                           | todo   |
+| 6   | region-scheduler       | service + vital tests + Dockerfile + README                                                                                                            | todo   |
+| 7   | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments)                                                                                                         | todo   |
+| 8   | Monitoring             | kube-prometheus-stack values, scrape configs                                                                                                           | done   |
 | 9   | Carbon dashboard       | recording rules (energy, gCO2) + Grafana dashboard                                                                                                     | todo   |
 | 10  | CI                     | `.github/workflows/ci.yml`: lint, tests, build, push to GHCR                                                                                           | done   |
 | 11  | CD                     | self-hosted runner setup doc + `.github/workflows/cd.yml`                                                                                              | todo   |
@@ -48,6 +49,7 @@ RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-servi
 logs + traces.
 
 Order note: step 10 (CI) was done before step 5, so every later step is checked by CI.
+From step 6 on, two tracks run in parallel: Dima does 6–7 and 11, Andrei does 8–9.
 
 Each Stage 2 step starts with its own decision file and spec update.
 
