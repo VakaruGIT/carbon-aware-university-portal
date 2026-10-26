@@ -101,8 +101,19 @@ ADMIN_PASSWORD = "admin-pw"
 
 
 def docker(*args: str, stdin: str | None = None, check: bool = True):
-    return subprocess.run(
-        ["docker", *args], input=stdin, capture_output=True, text=True, check=check
+    # Bytes in and out: in text mode Windows turns "\n" into "\r\n", and `sh -s` then
+    # fails on the CRLF script ("set: illegal option -"). CLAUDE.md portability rule.
+    done = subprocess.run(
+        ["docker", *args],
+        input=stdin.encode("utf-8") if stdin is not None else None,
+        capture_output=True,
+        check=check,
+    )
+    return subprocess.CompletedProcess(
+        done.args,
+        done.returncode,
+        done.stdout.decode("utf-8", errors="replace"),
+        done.stderr.decode("utf-8", errors="replace"),
     )
 
 
@@ -202,3 +213,19 @@ def test_init_script_can_run_again_and_applies_a_new_password(database, values, 
     for name in names:
         assert connect(database, name, new[name], name).stdout.strip() == "ok"
         assert connect(database, name, old[name], name).returncode != 0  # old password is gone
+
+
+def test_docker_helper_sends_the_script_as_bytes(monkeypatch):
+    """Linux cannot show the Windows CRLF problem, so pin the cause: input must be bytes."""
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(command, 0, b"out", b"err")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    result = docker("exec", "x", stdin="set -eu\nexit 0\n")
+
+    assert seen["input"] == b"set -eu\nexit 0\n"  # bytes, no "\r" added
+    assert "text" not in seen and "universal_newlines" not in seen
+    assert (result.stdout, result.stderr) == ("out", "err")
