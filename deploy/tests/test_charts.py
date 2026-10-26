@@ -1,6 +1,6 @@
 import pytest
 
-from helm import SERVICE_MONITOR_API, chart_names, of_kind, render
+from helm import SERVICE_MONITOR_API, chart_names, of_kind, pod_spec, render, workloads
 
 PLATFORM = {"role": "platform"}
 MONITORED = ["carbon-service", "demo"]  # charts that expose /metrics (CLAUDE.md rule 3)
@@ -29,10 +29,10 @@ def test_service_monitor_matches_service(chart):
 @pytest.mark.parametrize("chart", chart_names())
 def test_deployment_placement(chart):
     """Rules 4-6: carbon-aware Deployments leave placement to the region-scheduler,
-    every other Deployment stays on the platform node."""
-    for deployment in of_kind(render(chart), "Deployment"):
-        pod = deployment["spec"]["template"]["spec"]
-        carbon_aware = deployment["metadata"].get("labels", {}).get("carbon-aware") == "true"
+    everything else (StatefulSets, Jobs, other Deployments) stays on the platform node."""
+    for workload in workloads(render(chart)):
+        pod = pod_spec(workload)
+        carbon_aware = workload["metadata"].get("labels", {}).get("carbon-aware") == "true"
         if carbon_aware:
             assert "affinity" not in pod
             assert "nodeSelector" not in pod

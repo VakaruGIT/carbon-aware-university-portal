@@ -27,9 +27,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 Minimal MVP: students, teachers, classes, rooms stored in the database. No attendance yet.
 
-- [ ] **PostgreSQL** (home region, Helm chart, not carbon-aware)
+- [x] **PostgreSQL** (home region, Helm chart, not carbon-aware)
   - [x] confirm [decision 013](docs/decisions/013-postgres-one-instance-db-per-service.md): separate Postgres container, one database per service
-  - [ ] persistent volume on the platform node
+  - [x] persistent volume on the platform node
 - [ ] **people-service** — students and teachers
   - [ ] tables: `students` (id, name, email, group), `teachers` (id, name, email, department)
   - [ ] REST API: create / list / get / update / delete

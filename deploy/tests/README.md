@@ -38,6 +38,19 @@ Step 9 adds the energy rules and the dashboard ([carbon-dashboard](../helm/carbo
 `quay.io/prometheus/prometheus:v3.15.1` (same version as the cluster) through Docker. With
 neither, the test fails; it is never skipped. The first run pulls the image.
 
+Step 13 adds PostgreSQL ([postgres](../helm/postgres/README.md)):
+
+| File               | Test                                   | What it protects                                                         |
+| ------------------ | -------------------------------------- | ------------------------------------------------------------------------ |
+| `test_charts.py`   | placement covers StatefulSets and Jobs | stateful components stay on the platform node (decision 007)             |
+| `test_postgres.py` | no password, one Secret per database   | rule 8; a service never sees another service's password                  |
+|                    | init script is idempotent              | roles and databases are created only if missing; `PUBLIC` access revoked |
+|                    | **real PostgreSQL in Docker**          | each role reaches only its own database; a changed password takes effect |
+| `test_makefile.py` | database list, portable constructs     | `make` list equals the chart list; CLAUDE.md portability rule            |
+
+The PostgreSQL tests start a throwaway container from the image tag in the chart, so they
+need Docker (and pull the image once).
+
 New chart = it is picked up automatically (the tests walk `deploy/helm/*`).
 
 ## Run

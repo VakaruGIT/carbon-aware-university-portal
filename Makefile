@@ -5,6 +5,8 @@ SERVICE ?= carbon-service
 PORT ?= 8000
 NAMESPACE := carbon-portal
 MONITORING_NAMESPACE := monitoring
+# Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
+POSTGRES_DBS := auth people classes
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
@@ -12,7 +14,7 @@ TAG := dev-$(shell date +%Y%m%d%H%M%S)
 # Extra helm options, e.g. HELM_ARGS="-f deploy/helm/region-scheduler/values-demo.yaml"
 HELM_ARGS ?=
 
-.PHONY: help cluster-up cluster-rename cluster-status cluster-down dev deploy undeploy monitoring-up monitoring-down grafana-password dashboard-up dashboard-down
+.PHONY: help cluster-up cluster-rename cluster-status cluster-down dev deploy undeploy monitoring-up monitoring-down grafana-password dashboard-up dashboard-down postgres-up postgres-down
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -58,9 +60,8 @@ monitoring-up: ## Install or upgrade Prometheus + Grafana (needs internet once, 
 	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
 	kubectl --context $(KUBE_CONTEXT) create namespace $(MONITORING_NAMESPACE) --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
 	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin >/dev/null 2>&1 || \
-		openssl rand -hex 12 | tr -d '\n' | kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) \
-			create secret generic grafana-admin --from-literal=admin-user=admin \
-			--from-file=admin-password=/dev/stdin
+		kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) create secret generic grafana-admin \
+			--from-literal=admin-user=admin --from-literal=admin-password=$$(openssl rand -hex 12)
 	helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version $(KPS_VERSION) \
 		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) \
 		--values deploy/monitoring/values.yaml --wait --timeout 8m
@@ -70,7 +71,7 @@ monitoring-down: ## Uninstall Prometheus + Grafana (metrics volume and Secret st
 	helm uninstall monitoring --kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE)
 
 grafana-password: ## Print the Grafana admin password
-	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
+	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
 
 dashboard-up: ## Install or upgrade the energy rules and Grafana dashboard (needs make monitoring-up first)
 	helm upgrade --install carbon-dashboard deploy/helm/carbon-dashboard \
@@ -79,3 +80,17 @@ dashboard-up: ## Install or upgrade the energy rules and Grafana dashboard (need
 
 dashboard-down: ## Uninstall the energy rules and the dashboard
 	helm uninstall carbon-dashboard --kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE)
+
+postgres-up: ## Install or upgrade PostgreSQL (creates its Secrets once; needs a running cluster)
+	kubectl --context $(KUBE_CONTEXT) create namespace $(NAMESPACE) --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
+	@for name in admin $(POSTGRES_DBS); do \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret postgres-$$name >/dev/null 2>&1 || \
+			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic postgres-$$name \
+				--from-literal=password=$$(openssl rand -hex 16); \
+	done
+	helm upgrade --install postgres deploy/helm/postgres \
+		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 5m
+	kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get pods,pvc -l app.kubernetes.io/name=postgres
+
+postgres-down: ## Uninstall PostgreSQL (the data volume and the Secrets stay)
+	helm uninstall postgres --kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE)
