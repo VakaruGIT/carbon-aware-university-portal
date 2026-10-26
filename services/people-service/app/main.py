@@ -3,10 +3,11 @@
 from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
+from starlette.middleware.base import RequestResponseEndpoint
 
 from app import errors, students, teachers
 from app.db import SessionDep
-from app.errors import ApiError
+from app.errors import ApiError, ErrorType
 from app.metrics import REQUESTS, UP
 
 app = FastAPI(title="people-service")
@@ -16,7 +17,7 @@ app.include_router(teachers.router)
 
 
 @app.middleware("http")
-async def count_requests(request: Request, call_next):
+async def count_requests(request: Request, call_next: RequestResponseEndpoint) -> Response:
     def count(status: int) -> None:
         route = request.scope.get("route")
         REQUESTS.labels(
@@ -45,7 +46,9 @@ def ready(session: SessionDep) -> dict:
         session.execute(text("select 1"))
     except Exception:
         UP.set(0)
-        raise ApiError("service_unavailable", 503, "The database is not reachable.") from None
+        raise ApiError(
+            ErrorType.SERVICE_UNAVAILABLE, 503, "The database is not reachable."
+        ) from None
     UP.set(1)
     return {"status": "ready"}
 

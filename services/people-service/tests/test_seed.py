@@ -41,3 +41,15 @@ def test_seed_data_is_served_by_the_api(client):
 
     assert client.get("/students").json()["total"] == 6
     assert client.get("/teachers?department=Physics").json()["total"] == 1
+
+
+def test_seed_survives_a_hand_made_row_with_capitals(client):
+    """A row typed into psql as ANA.POPESCU@EXAMPLE.ORG must not make the seed hook crash."""
+    with Session(get_engine()) as session:
+        session.add(Student(name="Typed by hand", email="ANA.POPESCU@EXAMPLE.ORG", group_name="Q1"))
+        session.commit()
+
+        added = seed.seed(session)
+
+        assert added["students"] == 5  # all but Ana, who already exists in capitals
+        assert counts(session)[0] == 6

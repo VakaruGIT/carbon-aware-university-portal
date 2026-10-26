@@ -1,7 +1,7 @@
 """Demo data: python -m app.seed. Inserts only the e-mails that are missing, so it can run on
 every upgrade and never overwrites edits. Invented people, @example.org addresses."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_engine
@@ -26,11 +26,11 @@ def seed(session: Session) -> dict[str, int]:
     """Add the missing demo rows; returns how many were added per table."""
     added = {"students": 0, "teachers": 0}
     for name, email, group in STUDENTS:
-        if session.scalar(select(Student.id).where(Student.email == email)) is None:
+        if session.scalar(select(Student.id).where(func.lower(Student.email) == email)) is None:
             session.add(Student(name=name, email=email, group_name=group))
             added["students"] += 1
     for name, email, department in TEACHERS:
-        if session.scalar(select(Teacher.id).where(Teacher.email == email)) is None:
+        if session.scalar(select(Teacher.id).where(func.lower(Teacher.email) == email)) is None:
             session.add(Teacher(name=name, email=email, department=department))
             added["teachers"] += 1
     session.commit()
