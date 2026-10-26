@@ -18,11 +18,6 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ## Andrei
 
-### Stage 1 — platform (proposed split)
-
-- [ ] carbon-service — live carbon + price per region, scores, override (roadmap 3–4)
-- [ ] demo-workload — dummy carbon-aware service + chart (roadmap 5)
-- [ ] Carbon dashboard — recording rules (W, gCO2) + Grafana dashboard (roadmap 9)
 
 ### Stage 2 — portal services
 
@@ -49,6 +44,9 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 ### Stage 1 — platform (proposed split)
 
 - [x] Local cluster — k3d config (platform node + 3 region nodes), Makefile (roadmap 2)
+- [ ] carbon-service — live carbon + price per region, scores, override (roadmap 3–4)
+- [ ] demo-workload — dummy carbon-aware service + chart (roadmap 5)
+- [ ] Carbon dashboard — recording rules (W, gCO2) + Grafana dashboard (roadmap 9)
 - [ ] region-scheduler — move decision, nodeAffinity patch, RBAC, chart (roadmap 6–7)
 - [ ] Monitoring stack — kube-prometheus-stack values, scraping (roadmap 8)
 - [ ] CI — GitHub Actions: lint, tests, build, push to GHCR (roadmap 10)
