@@ -3,7 +3,8 @@ import pytest
 from helm import SERVICE_MONITOR_API, chart_names, of_kind, render
 
 PLATFORM = {"role": "platform"}
-MONITORED = ["carbon-service", "demo"]  # charts that expose /metrics (CLAUDE.md rule 3)
+# charts that expose /metrics (CLAUDE.md rule 3)
+MONITORED = ["carbon-service", "demo", "region-scheduler"]
 
 
 @pytest.mark.parametrize("chart", MONITORED)
