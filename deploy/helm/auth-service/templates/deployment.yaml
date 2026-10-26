@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ .Values.image.tag | quote }}
+    carbon-aware: "true" # the region-scheduler moves Deployments with this label
+spec:
+  replicas: {{ .Values.replicas }}
+  strategy:
+    type: RollingUpdate # region move: new pods Ready before old ones stop
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      # No nodeSelector / affinity: set only by the region-scheduler (rule 6).
+      automountServiceAccountToken: false # this service never talks to the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001 # the key file belongs to this group, so the app user can read it
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          env:
+            - name: PORT
+              value: {{ .Values.port | quote }}
+            {{- include "auth-service.databaseEnv" . | nindent 12 }}
+            - name: SIGNING_KEY_FILE
+              value: /keys/private.pem
+            - name: ACCESS_TTL_SECONDS
+              value: {{ .Values.tokens.accessTtlSeconds | quote }}
+            - name: REFRESH_TTL_SECONDS
+              value: {{ .Values.tokens.refreshTtlSeconds | quote }}
+          volumeMounts:
+            - name: signing-key
+              mountPath: /keys
+              readOnly: true
+          # Keep serving 5 s after "stop" while Service routing drops this pod,
+          # otherwise requests in flight fail during a region move.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # Ready only while the database answers; a database outage stops traffic
+          # but does not restart the pod (liveness ignores the database).
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        # The RSA private key (decision 019): a file only this container can read, never an
+        # environment variable (those show up in `kubectl describe` and crash dumps).
+        - name: signing-key
+          secret:
+            secretName: {{ .Values.secrets.signingKey }}
+            defaultMode: 0440 # owner and group read, nobody else
+            items:
+              - key: private.pem
+                path: private.pem
