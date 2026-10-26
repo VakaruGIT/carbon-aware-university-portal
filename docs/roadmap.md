@@ -15,20 +15,20 @@ for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 1 — MVP platform
 
-| #   | Step                   | Output                                                                                                                                                 | Status |
-| --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions 001–013, diagrams, roadmap, repo config files                                                                    | done   |
-| 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done   |
-| 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done   |
-| 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done   |
-| 5   | demo-workload          | service + Dockerfile + chart (`carbon-aware: "true"`)                                                                                                  | todo   |
-| 6   | region-scheduler       | service + vital tests + Dockerfile + README                                                                                                            | todo   |
-| 7   | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments)                                                                                                         | todo   |
-| 8   | Monitoring             | kube-prometheus-stack values, scrape configs                                                                                                           | todo   |
-| 9   | Carbon dashboard       | recording rules (energy, gCO2) + Grafana dashboard                                                                                                     | todo   |
-| 10  | CI                     | `.github/workflows/ci.yml`: lint, tests, build, push to GHCR                                                                                           | done   |
-| 11  | CD                     | self-hosted runner setup doc + `.github/workflows/cd.yml`                                                                                              | todo   |
-| 12  | Demo                   | Makefile demo targets, demo script in docs                                                                                                             | todo   |
+| #   | Step                   | Output                                                                                                                                                 | Status   |
+| --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions 001–013, diagrams, roadmap, repo config files                                                                    | done     |
+| 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done     |
+| 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done     |
+| 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done     |
+| 5   | demo-workload          | service + Dockerfile + chart (`carbon-aware: "true"`)                                                                                                  | approved |
+| 6   | region-scheduler       | service + vital tests + Dockerfile + README                                                                                                            | todo     |
+| 7   | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments)                                                                                                         | todo     |
+| 8   | Monitoring             | kube-prometheus-stack values, scrape configs                                                                                                           | todo     |
+| 9   | Carbon dashboard       | recording rules (energy, gCO2) + Grafana dashboard                                                                                                     | todo     |
+| 10  | CI                     | `.github/workflows/ci.yml`: lint, tests, build, push to GHCR                                                                                           | done     |
+| 11  | CD                     | self-hosted runner setup doc + `.github/workflows/cd.yml`                                                                                              | todo     |
+| 12  | Demo                   | Makefile demo targets, demo script in docs                                                                                                             | todo     |
 
 ## Stage 2+ — portal services (order to be decided)
 
