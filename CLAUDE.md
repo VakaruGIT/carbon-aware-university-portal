@@ -102,7 +102,7 @@ service's `pyproject.toml` (ruff). Editors and formatters must follow them.
 ## Workflow rules
 
 - **Never push to `main`.** Not even small fixes or docs. `main` changes only by
-  merging a pull request.
+  merging a pull request. And never co-author yourself -- the user is the only author of commits.
 - **New feature = new branch** from up-to-date `main`, named `<type>/<short-name>`,
   e.g. `feat/carbon-service`, `docs/initial-docs`, `ci/github-actions`.
 - **Big feature = multiple commits.** Split work into small, logical commits (e.g.
