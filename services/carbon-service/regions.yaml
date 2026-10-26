@@ -1,0 +1,11 @@
+# Abstract region -> Energy-Charts codes (CLAUDE.md rule 7: countries only here).
+# country: /public_power?country=   zone: /price?bzn=
+west:
+  country: fr
+  zone: FR
+central:
+  country: de
+  zone: DE-LU
+south:
+  country: es
+  zone: ES

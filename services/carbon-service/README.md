@@ -10,6 +10,10 @@ serves the result over HTTP. The region-scheduler reads it; Prometheus scrapes i
 
 Runs on the platform node. Not carbon-aware itself (it is never moved).
 
+**1 replica on purpose.** Values live in memory (a few numbers); after a restart the poller
+refills them in about 2 minutes, and the scheduler makes no move while data is missing.
+More replicas would each poll the API (rate limit) and need a shared cache — not worth it.
+
 ## Regions
 
 | Region    | Grid    | `public_power?country=` | `price?bzn=` |
@@ -110,14 +114,16 @@ The override has no login in Stage 1: the service is only reachable inside the c
 
 ## Configuration (environment variables)
 
-| Variable                | Default                          | Meaning                         |
-| ----------------------- | -------------------------------- | ------------------------------- |
-| `ENERGY_CHARTS_URL`     | `https://api.energy-charts.info` | API base URL                    |
-| `POLL_INTERVAL_SECONDS` | `900`                            | how often each region is polled |
-| `CARBON_WEIGHT`         | `0.7`                            | score weight for carbon         |
-| `PRICE_WEIGHT`          | `0.3`                            | score weight for price          |
-| `HTTP_TIMEOUT_SECONDS`  | `20`                             | timeout per API call            |
-| `PORT`                  | `8000`                           | HTTP port                       |
+| Variable                | Default                          | Meaning                                |
+| ----------------------- | -------------------------------- | -------------------------------------- |
+| `ENERGY_CHARTS_URL`     | `https://api.energy-charts.info` | API base URL                           |
+| `POLL_INTERVAL_SECONDS` | `900`                            | how often each region is polled        |
+| `POLL_STAGGER_SECONDS`  | `40`                             | pause between regions (API rate limit) |
+| `CARBON_WEIGHT`         | `0.7`                            | score weight for carbon                |
+| `PRICE_WEIGHT`          | `0.3`                            | score weight for price                 |
+| `HTTP_TIMEOUT_SECONDS`  | `20`                             | timeout per API call                   |
+| `PORT`                  | `8000`                           | HTTP port                              |
+| `REGIONS_FILE`          | `regions.yaml`                   | region → country / price zone file     |
 
 Region-to-country mapping is in `regions.yaml` (part of the service, overridable by a
 ConfigMap later). No secrets: Energy-Charts needs no key.
