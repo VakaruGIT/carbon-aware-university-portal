@@ -53,6 +53,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 - [ ] region-scheduler — move decision, nodeAffinity patch, RBAC, chart (roadmap 6–7)
 - [x] CI — GitHub Actions: lint, tests, build, push to GHCR (roadmap 10)
 - [ ] CD — self-hosted runner + deploy workflow (roadmap 11)
+- [~] Showcase page in demo — map, scenario buttons, history (roadmap 12, decision 015)
 
 ### Stage 2 — portal services
 

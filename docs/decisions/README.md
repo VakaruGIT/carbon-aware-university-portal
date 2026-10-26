@@ -20,6 +20,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 012 | [HTTP/REST (JSON) between services, not gRPC](012-http-rest-between-services.md)                | Accepted |
 | 013 | [One Postgres container, one database per service](013-postgres-one-instance-db-per-service.md) | Accepted |
 | 014 | [Monitoring: kube-prometheus-stack, persistent Prometheus](014-monitoring-stack.md)             | Accepted |
+| 015 | [Showcase page in the demo service](015-showcase-ui.md)                                         | Accepted |
 
 ## Template
 

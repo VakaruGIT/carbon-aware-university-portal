@@ -25,6 +25,68 @@ The node name is enough (`k3d-carbon-portal-agent-2` = `south`, see
 [deploy/k3d/README.md](../../deploy/k3d/README.md)); Prometheus maps node → region
 for the dashboard.
 
+## Showcase page (roadmap step 12)
+
+Decision: [015 — showcase page in the demo service](../../docs/decisions/015-showcase-ui.md).
+Open `http://demo.localhost:8080` during the presentation.
+
+```
++--------------------------------------------------------------+
+|  real map (Leaflet + OpenStreetMap)                          |
+|     ( west )  France        ( central ) Germany              |
+|     28 g · 130 € · 0.30     238 g · 85 € · 0.72              |
+|                 ( south ) Spain   <- demo is HERE   BEST     |
+|                 77 g · 91 € · 0.21                           |
+|  last decision: "south better by 0.51 >= 0.15"               |
+|  [South clean] [West clean] [Central clean]                  |
+|  [Price spike here] [Close call] [Back to live]              |
+|  History: 17:59 west → south · 17:53 central → west …        |
+|  Served by pod demo-xyz on node k3d-carbon-portal-agent-2    |
++--------------------------------------------------------------+
+```
+
+The page polls `GET /api/showcase` every 3 s. After a button, demo moves within about a
+minute (scheduler in demo mode, `values-demo.yaml`).
+
+### Showcase API
+
+| Method | Path                   | What it does                                                                                                |
+| ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/`                    | the page (static HTML + JS + Leaflet, all inside the image)                                                 |
+| `GET`  | `/api/showcase`        | regions (carbon, price, score, source, map point), current region, last decision, history, serving pod/node |
+| `POST` | `/api/scenario/{name}` | apply a scenario (table below)                                                                              |
+
+### Scenarios (buttons)
+
+| Button           | Override sent to carbon-service                                         | Expected result                                 |
+| ---------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
+| South clean      | south 10 g / 10 €; west, central 500 g / 150 €                          | demo moves to south                             |
+| West clean       | same, west clean                                                        | demo moves to west                              |
+| Central clean    | same, central clean                                                     | demo moves to central                           |
+| Price spike here | demo's current region: live carbon, price 400 €; others live            | shows the 30% price weight; moves if gap ≥ 0.15 |
+| Close call       | current region 100 g / 80 €, one other 90 g / 78 €, third 300 g / 150 € | **no move** (gap 0.04 < 0.15): anti-flapping    |
+| Back to live     | `DELETE /override`                                                      | live Energy-Charts data again                   |
+
+### Where the data comes from
+
+| On the page            | Source                                                               |
+| ---------------------- | -------------------------------------------------------------------- |
+| carbon, price, score   | carbon-service `GET /regions`                                        |
+| current region, reason | region-scheduler `GET /status`                                       |
+| history of moves       | Prometheus: `scheduler_workload_region{deployment="demo"}`, last 6 h |
+| served by pod / node   | this pod (Downward API)                                              |
+
+If one source is down, only its part of the page shows "not available".
+
+### Extra configuration
+
+| Variable             | Default                                                        | Meaning                                         |
+| -------------------- | -------------------------------------------------------------- | ----------------------------------------------- |
+| `CARBON_SERVICE_URL` | `http://carbon-service:8000`                                   | regions + override                              |
+| `SCHEDULER_URL`      | `http://region-scheduler:8000`                                 | current region + reason                         |
+| `PROMETHEUS_URL`     | `http://monitoring-kube-prometheus-prometheus.monitoring:9090` | history (check name after `make monitoring-up`) |
+| `MAP_POINTS`         | west 48.86,2.35 · central 50.11,8.68 · south 40.42,-3.70       | circle position per region                      |
+
 ## CPU load
 
 A background thread works in short slices: busy for `CPU_LOAD × 100 ms`, then sleeps for
