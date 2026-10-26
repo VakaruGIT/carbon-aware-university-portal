@@ -27,11 +27,11 @@ alt best ≠ current AND gap ≥ 0.15 AND last move ≥ MIN_STAY
   K8S -> DW : rolling update (maxUnavailable 0)
   DW -> DW : new pods start on region=best node
   DW -> DW : old pods stop after new ones are Ready
-  RS -> RS : region_moves_total++
+  RS -> RS : scheduler_moves_total++
 else no move
   RS -> RS : keep placement
 end
 
 P -> CS : scrape region_* metrics
-P -> RS : scrape workload_region, moves
+P -> RS : scrape scheduler_* metrics (workload_region, moves)
 @enduml

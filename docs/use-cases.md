@@ -21,7 +21,7 @@ Admin, Sensor.
   4. Scheduler patches `nodeAffinity` of every `carbon-aware=true` Deployment.
   5. Kubernetes rolls pods onto the new region's node; old pods stop only after new
      ones are ready.
-  6. Metrics: `region_moves_total` increments, dashboard shows the move.
+  6. Metrics: `scheduler_moves_total` increments, dashboard shows the move.
 - **Quality attributes:** sustainability (N1), zero downtime (N3), stability (N5).
 - **Decisions:** [003](decisions/003-k3d-regions-as-node-labels.md),
   [006](decisions/006-region-score-anti-flapping.md),

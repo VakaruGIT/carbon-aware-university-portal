@@ -73,10 +73,10 @@ Bundesnetzagentur | SMARD.de, CC BY 4.0` (CLAUDE.md rule 9) and the sentence
 - **Placement is derived from Kubernetes metrics** (`kube_pod_info` joined with
   `kube_node_labels`), not from the region-scheduler. So the dashboard works and shows moves
   made by hand today, and it needs no change when the scheduler arrives (step 6). The
-  scheduler's own metrics (`scheduler_workload_region`, `scheduler_last_move_timestamp_seconds`,
-  and the moves counter once it is renamed to `region_moves_total`, see decision 011) get a
-  panel after the scheduler chart has a `ServiceMonitor` — a one-panel follow-up, not part
-  of this step.
+  scheduler's own metrics (`scheduler_workload_region`, `scheduler_moves_total`,
+  `scheduler_last_move_timestamp_seconds`, see decision 011 and the region-scheduler README)
+  could get a panel now that its chart has a `ServiceMonitor` — a one-panel follow-up, not
+  part of this step.
 - The dashboard is code: it is changed in the repo (`files/carbon-portal.json`), not by hand
   in the Grafana UI (decision 014). To edit it visually: change it in Grafana, export the
   JSON, replace the file, commit.
