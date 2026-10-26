@@ -120,10 +120,18 @@ line in `docs/decisions/README.md`, roadmap and `TODO.md` (status).
 
 ## Tests
 
-No automated tests: this step is configuration, like the k3d cluster. The only logic is
-the `Has` guard around the `ServiceMonitor`; CI covers it indirectly (`helm lint` on every
-chart and `prettier` on `values.yaml`), and the manual checks below cover it for real. The
-manual checks are the vital test of this step.
+Automated, in [`deploy/tests/`](../tests/README.md) (pytest, run by CI). No cluster and no
+internet: they run `helm template` on our own charts and read `values.yaml`.
+
+| Test                     | Checks                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| ServiceMonitor guard     | without the Operator CRDs no `ServiceMonitor` is rendered; with them exactly one, matching the Service and its port   |
+| placement (rules 4–6)    | a Deployment is either `carbon-aware` with no `affinity` / `nodeSelector`, or pinned to `role=platform`               |
+| monitoring `values.yaml` | everything pinned to the platform node; node labels allowed for kube-state-metrics; Prometheus selects all namespaces |
+| storage and secrets      | 5Gi volume, size cap below it, Grafana password only from a Secret (rule 8)                                           |
+
+The cluster behaviour (targets up, queries, persistence) cannot run in CI. It is the
+manual check below.
 
 ## Done when (tested locally before merge)
 
