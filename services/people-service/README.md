@@ -46,6 +46,9 @@ Student:
 
 Teacher: the same, with `department` instead of `group`.
 
+Timestamps are ISO 8601 in UTC with `Z`; fractional seconds are included when the database
+stores them (`2026-10-26T18:30:00.123456Z`), which keeps `updated_at` moving on quick edits.
+
 | Field                            | Rules                                                                                          |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `name`                           | required, 1–200 characters after trimming                                                      |
@@ -104,8 +107,9 @@ that no longer exists (it asks `GET /teachers/{id}` and gets `404`).
 | `DATABASE_URL` | —       | `postgresql+psycopg://people:<password>@postgres:5432/people`, built by the chart from the Secret `postgres-people` |
 | `PORT`         | `8000`  | HTTP port                                                                                                           |
 
-No password is in the repo or the image. The service retries its first connection, because
-the Postgres pod can be restarting.
+No password is in the repo or the image. The service starts even when PostgreSQL is not
+reachable: it connects on demand, `/ready` and data calls answer `503` until the database is
+back, and it recovers without a restart.
 
 ## Metrics
 

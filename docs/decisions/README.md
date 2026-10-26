@@ -23,7 +23,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 015 | [PostgreSQL: own chart on the official image](015-postgres-own-chart.md)                        | Accepted |
 | 016 | [Showcase page in the demo service](016-showcase-ui.md)                                         | Accepted |
 | 017 | [API conventions for the portal services](017-api-conventions.md)                               | Accepted |
-| 018 | [Data access: SQLAlchemy 2, psycopg 3, Alembic](018-data-access-sqlalchemy-alembic.md)          | Proposed |
+| 018 | [Data access: SQLAlchemy 2, psycopg 3, Alembic](018-data-access-sqlalchemy-alembic.md)          | Accepted |
 
 ## Template
 

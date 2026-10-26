@@ -1,6 +1,6 @@
 # 018. Data access: SQLAlchemy 2, psycopg 3, Alembic; tests on a real PostgreSQL
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-26
 
 ## Context
@@ -28,8 +28,9 @@ Rules that follow:
   release; remove or rename in a later one.
 - **Each service has its own migration history** and its own `alembic_version` table,
   inside its own database (rule 2).
-- The first connection retries (the database pod may be restarting), as the Postgres
-  chart README requires.
+- A database outage must not crash the service. Connections are made on demand, so the
+  service starts without a database, answers `503` until it is back, and then recovers
+  by itself (as the Postgres chart README requires).
 
 ## Why
 
