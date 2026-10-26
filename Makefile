@@ -7,7 +7,7 @@ NAMESPACE := carbon-portal
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
 TAG := dev-$(shell date +%Y%m%d%H%M%S)
 
-.PHONY: help cluster-up cluster-status cluster-down dev deploy undeploy
+.PHONY: help cluster-up cluster-rename cluster-status cluster-down dev deploy undeploy
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -17,8 +17,15 @@ cluster-up: ## Create the local k3d cluster (skips if it exists)
 		echo "Cluster $(CLUSTER_NAME) already exists."; \
 		kubectl config use-context $(KUBE_CONTEXT); \
 	else \
-		k3d cluster create --config $(CLUSTER_CONFIG) --wait; \
+		k3d cluster create --config $(CLUSTER_CONFIG) --wait && "$(MAKE)" --no-print-directory cluster-rename; \
 	fi
+
+cluster-rename: ## Give the node containers readable names in Docker (platform, west, central, south)
+	@docker rename k3d-$(CLUSTER_NAME)-server-0 platform
+	@docker rename k3d-$(CLUSTER_NAME)-agent-0 west
+	@docker rename k3d-$(CLUSTER_NAME)-agent-1 central
+	@docker rename k3d-$(CLUSTER_NAME)-agent-2 south
+	@echo "Docker containers renamed: platform, west, central, south"
 
 cluster-status: ## Show nodes with their role and region labels
 	kubectl --context $(KUBE_CONTEXT) get nodes -L role -L region
