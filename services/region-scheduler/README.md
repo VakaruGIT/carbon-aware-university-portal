@@ -46,6 +46,34 @@ Deployment itself, so a scheduler restart changes nothing.
 the scheduler, Prometheus, databases — rule 5). Critical services (rule 4, attendance and
 alarm, later) will get their own rule when they exist.
 
+## Why a loop and not a Kubernetes CronJob
+
+A CronJob (a new pod every minute that runs once and exits) would also work: the
+scheduler keeps no state, so every run could start fresh. We use one always-running pod
+with a loop ([decision 011](../../docs/decisions/011-plain-scheduler-loop.md)) because:
+
+| Topic     | Loop (chosen)                                           | CronJob                                                              |
+| --------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| decisions | same code                                               | same code                                                            |
+| metrics   | Prometheus pulls `/metrics` from the running pod        | pod lives seconds, Prometheus misses it → needs an extra Pushgateway |
+| cost      | 1 pod always on (~50 MB)                                | 1,440 new pods a day (start, Python + client import, cleanup)        |
+| debugging | one log (`kubectl logs -f`), `GET /status` with reasons | logs spread over many short pods, no `/status`                       |
+| interval  | any (60 s; shorter in demo if needed)                   | at least 1 minute, start time can drift                              |
+
+**When a CronJob is the better choice:** rare or heavy jobs, e.g. nightly backups,
+reports, or the nightly attendance anomaly scan (UC10).
+
+## Only stateless workloads move
+
+The scheduler moves only Deployments labeled `carbon-aware: "true"`, and only
+**stateless** services get that label ([decision 007](../../docs/decisions/007-stateless-moves-stateful-home.md)):
+
+|                     | Stateless (moved)                                    | Stateful (never moved)                              |
+| ------------------- | ---------------------------------------------------- | --------------------------------------------------- |
+| keeps data on disk? | no — everything comes from requests / other services | yes                                                 |
+| examples            | `demo`, later auth, people, class, UIs               | Postgres, RabbitMQ                                  |
+| moving it           | start a new copy on another node, stop the old one   | data is on the old node's disk → copy, risk of loss |
+
 ## API
 
 | Method | Path       | What it does                                              |

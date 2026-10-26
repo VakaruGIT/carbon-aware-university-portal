@@ -116,6 +116,10 @@ service's `pyproject.toml` (ruff). Editors and formatters must follow them.
 - CI runs on PRs and on merges to `main`; CD (deploy to local k3d) runs on `main`
   via the self-hosted runner.
 - Conventional commits: `feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor:`.
+- **Write down the "why".** When the user asks why we chose X and not Y (e.g. "why a
+  loop and not a CronJob?") and the answer explains a design choice, add it to the docs
+  in the same PR: a "Why …" section in the service README, or a new decision file if
+  it changes a decision. Answers in chat get lost; the docs are what we present.
 - **Docs change in the same PR as the code** (spec, use cases, decisions, diagrams,
   service README).
 - All documentation is Markdown; diagrams are PlantUML (`.puml`).
