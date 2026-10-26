@@ -127,18 +127,22 @@ deploy/tests/test_postgres.py    tests below
 Automated, in [`deploy/tests/`](../../tests/README.md), run by the existing CI job. They
 never skip.
 
-| Test                      | Checks                                                                                                                                                                                                                                        |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| placement (extended)      | every `StatefulSet` and `Job` is pinned to `role=platform` too, not only `Deployment`s (decision 007)                                                                                                                                         |
-| no passwords in the repo  | `values.yaml` has no password; the chart renders no `Secret` (rule 8)                                                                                                                                                                         |
-| one Secret per database   | each database reads only `postgres-<its name>`; the admin Secret is used only by the init Job                                                                                                                                                 |
-| access rule in the script | for every database the rendered SQL revokes `PUBLIC` and creates the role and the database idempotently                                                                                                                                       |
-| security context          | non-root, no privilege escalation, capabilities dropped                                                                                                                                                                                       |
-| **isolation with Docker** | starts a throwaway `postgres:17-alpine` container, runs the real init script for `auth`, `people`, `classes`, then checks: `people` can use `people`, and **cannot connect to `auth` or `classes`**; running the script twice changes nothing |
+| Test                                   | Checks                                                                                                                                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| placement (`test_charts.py`, extended) | every `StatefulSet` and `Job` is pinned to `role=platform` too, not only `Deployment`s (decision 007)                                                                        |
+| no passwords in the repo               | `values.yaml` has no password key; the chart renders no `Secret` (rule 8)                                                                                                    |
+| one Secret per database                | the init Job reads exactly `postgres-<db>` for each database plus `postgres-admin`; the server reads only `postgres-admin`                                                   |
+| init script                            | for every database: role and database are created only if missing, and `REVOKE ALL … FROM PUBLIC` is there                                                                   |
+| stateful, unprivileged                 | not `carbon-aware`; 2Gi volume; non-root, no privilege escalation, capabilities dropped                                                                                      |
+| database names                         | plain lowercase names (they become role, Secret and variable names)                                                                                                          |
+| Makefile (`test_makefile.py`)          | `POSTGRES_DBS` equals the `databases` list in `values.yaml`; the Makefile uses no Linux-only construct (`/dev/stdin`, `base64 -d`, `sed -i` …)                               |
+| **isolation with Docker**              | a throwaway `postgres` container (same image tag as the chart) runs the real init script; each role connects to its own database and gets `permission denied` on every other |
+| **re-run and password change**         | running the script again succeeds and applies a new password; the old one stops working                                                                                      |
 
-The last test is the one that proves rule 2 in the database itself, so it uses a real
-PostgreSQL (the Docker image we already need for `promtool`). It needs Docker, no cluster
-and no internet beyond pulling the image.
+The last two use a real PostgreSQL, because rule 2 ("each service owns its data") must
+hold inside the database. They need Docker, no cluster. Logins go over the container's own
+address and not `127.0.0.1`: the official image trusts loopback without a password, so
+only other addresses (like the Service the services use) enforce it.
 
 ## Done when (tested locally before merge)
 
@@ -147,8 +151,9 @@ With `make cluster-up` done, then `make postgres-up`:
 1. `postgres-0` is `Running` on the `platform` node; the PVC is `Bound`; the init Job
    completed.
 2. `\l` shows `auth`, `people`, `classes`, each owned by the role of the same name.
-3. **Isolation:** connected as `people`, `\c people` works and `\c classes` fails with a
-   permission error (same for the other pairs).
+3. **Isolation:** over the pod IP (not `127.0.0.1`, which is trusted), `people` with its own
+   password reaches `people`, gets `permission denied for database "classes"` on the others,
+   and a wrong password or another role's password is rejected.
 4. **Persistence:** create a table and a row in `people`, delete the pod
    (`kubectl delete pod postgres-0`), wait for `Running`: the row is still there.
 5. `make postgres-down` then `make postgres-up`: same row, passwords unchanged (the Secrets
