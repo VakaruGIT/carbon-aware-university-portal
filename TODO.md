@@ -58,7 +58,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
         requests failed)
 - [x] CI — GitHub Actions: lint, tests, build, push to GHCR (roadmap 10)
 - [ ] CD — self-hosted runner + deploy workflow (roadmap 11)
-- [~] Showcase page in demo — map, scenario buttons, history (roadmap 12, decision 015)
+- [x] Showcase page in demo — map, scenario buttons, history (roadmap 12, decision 015)
 
 ### Stage 2 — portal services
 
