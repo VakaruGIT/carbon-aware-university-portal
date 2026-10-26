@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, generate_latest
 
 from app import load
+from app.api import router as showcase_router
 
 CPU_LOAD = float(os.getenv("CPU_LOAD", "0.1"))
 POD_NAME = os.getenv("POD_NAME", "local")  # set by Kubernetes (Downward API)
@@ -20,7 +21,7 @@ REQUESTS = Counter("demo_requests_total", "HTTP requests served", ["path"])
 BUSY = Counter("demo_busy_seconds_total", "CPU time spent by the load loop")
 INFO.labels(pod=POD_NAME, node=NODE_NAME).set(1)
 
-KNOWN_PATHS = {"/", "/health", "/metrics"}
+KNOWN_PATHS = {"/", "/health", "/metrics", "/api/showcase"}
 
 
 @asynccontextmanager
@@ -33,6 +34,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="demo", lifespan=lifespan)
+app.include_router(showcase_router)
 
 
 @app.middleware("http")
