@@ -20,6 +20,8 @@ class ErrorType(StrEnum):
     METHOD_NOT_ALLOWED = "method_not_allowed"
     MALFORMED_REQUEST = "malformed_request"
     VALIDATION_ERROR = "validation_error"
+    UNAUTHORIZED = "unauthorized"
+    FORBIDDEN = "forbidden"
     EMAIL_TAKEN = "email_taken"
     SERVICE_UNAVAILABLE = "service_unavailable"
     INTERNAL_ERROR = "internal_error"
@@ -31,6 +33,8 @@ TITLES = {
     ErrorType.METHOD_NOT_ALLOWED: "Method not allowed",
     ErrorType.MALFORMED_REQUEST: "Malformed request",
     ErrorType.VALIDATION_ERROR: "Invalid request",
+    ErrorType.UNAUTHORIZED: "Not logged in",
+    ErrorType.FORBIDDEN: "Not allowed",
     ErrorType.EMAIL_TAKEN: "Email already used",
     ErrorType.SERVICE_UNAVAILABLE: "Service unavailable",
     ErrorType.INTERNAL_ERROR: "Internal error",
@@ -42,10 +46,16 @@ class ApiError(Exception):
     """Raise in a route to answer with a problem+json body."""
 
     def __init__(
-        self, type: ErrorType, status: int, detail: str, errors: list[dict] | None = None
+        self,
+        type: ErrorType,
+        status: int,
+        detail: str,
+        errors: list[dict] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(detail)
         self.type, self.status, self.detail, self.errors = type, status, detail, errors
+        self.headers = headers
 
 
 def problem(error: ApiError) -> JSONResponse:
@@ -57,7 +67,12 @@ def problem(error: ApiError) -> JSONResponse:
     }
     if error.errors:
         body["errors"] = error.errors
-    return JSONResponse(body, status_code=error.status, media_type="application/problem+json")
+    return JSONResponse(
+        body,
+        status_code=error.status,
+        media_type="application/problem+json",
+        headers=error.headers,
+    )
 
 
 def install(app: FastAPI) -> None:

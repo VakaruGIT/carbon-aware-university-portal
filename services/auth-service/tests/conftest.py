@@ -78,16 +78,41 @@ def database_url(server) -> str:
     return url
 
 
+def write_rsa_key(path: Path) -> Path:
+    """A fresh RSA private key as PEM, like the Secret `auth-signing-key` holds."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    path.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    return path
+
+
+@pytest.fixture(scope="session")
+def signing_key_file(tmp_path_factory) -> Path:
+    """Generated for the test run: no key is ever stored in the repo (CLAUDE.md rule 8)."""
+    return write_rsa_key(tmp_path_factory.mktemp("keys") / "private.pem")
+
+
 @pytest.fixture
-def client(database_url, monkeypatch):
-    """The real app on the test database, with empty tables."""
+def client(database_url, signing_key_file, monkeypatch):
+    """The real app on the test database, with empty tables and a test signing key."""
     from fastapi.testclient import TestClient
 
-    from app import db
+    from app import db, tokens
     from app.main import app
 
     monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("SIGNING_KEY_FILE", str(signing_key_file))
     db.get_engine.cache_clear()
+    tokens.private_key.cache_clear()
+    tokens.key_id.cache_clear()
     with db.get_engine().begin() as connection:
         connection.exec_driver_sql("truncate users, refresh_tokens")
     yield TestClient(app, raise_server_exceptions=False)
