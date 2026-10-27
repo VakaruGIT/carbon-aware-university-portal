@@ -5,7 +5,7 @@
 
 ## Context
 
-Roadmap step 18a, a small step before the Teacher UI (step 18, decision 022). CI (decisions 009
+Roadmap step 18a, a small step before the Teacher UI (step 18). CI (decisions 009
 and 020) treats every folder in `services/` that contains a `pyproject.toml` as a Python
 service: it runs `uv sync`, `ruff` and `pytest`, then builds the image. A UI is a Node project
 (`package.json`, `npm`), so as things stand CI would skip it, or fail on it. The rule "every
@@ -34,13 +34,14 @@ services/<ui>/package-lock.json`), then in `services/<ui>`: `npm ci`, `npm run t
   otherwise free to choose its tools. Prettier is still checked once for the whole repository by
   the `format` job.
 - **Job `image (<name>)`:** matrix over the `services` list; builds `services/<name>/Dockerfile`
-  and, on `main`, pushes `ghcr.io/dumitrulunic/<name>` as before. It needs `changes`, `python`
+  (every project, Python or Node, must have one) and, on `main`, pushes `ghcr.io/dumitrulunic/<name>` as before. It needs `changes`, `python`
   and `node`. GitHub skips a job whose needed job was skipped, so `image` has its own guard:
   `!cancelled()`, `changes` succeeded, the `services` list is not empty, and neither `python`
   nor `node` ended with `failure`. A skipped `python` or `node` therefore does not stop the
   images.
 - **`cancel-in-progress` only for pull requests.** A newer push to `main` no longer cancels a
-  run that may be in the middle of a `docker push`.
+  run that is already running, and may be in the middle of a `docker push`. A run still
+  queued is replaced by the next push; that run checks and builds everything too.
 - If both files exist in one folder, both jobs run for it.
 
 ## Why
@@ -62,9 +63,9 @@ services/<ui>/package-lock.json`), then in `services/<ui>`: `npm ci`, `npm run t
 ## Trade-offs
 
 - With no UI in the repository yet, the `node` job is skipped. It runs for the first time on the
-  Teacher UI's pull request. Before merging this change, the `changes` job's shell step is
-  tried locally against folders with `package.json` and `pyproject.toml`, and the YAML is
-  checked with `actionlint`-style review by the second agent.
+  Teacher UI's pull request. Until then the `changes` job's shell step was tried locally against
+  folders with `package.json` and `pyproject.toml` (nine scenarios) and the YAML checked with
+  `actionlint`.
 - The shared-file list is still short; a change to a UI's shared files (for example the root
   `.prettierrc.json`) is only caught by the `format` job and by the run on `main`.
 - One more job in the workflow to maintain; `ci.yml` grows by about thirty lines.

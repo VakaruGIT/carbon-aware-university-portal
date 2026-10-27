@@ -19,15 +19,15 @@ A new push to the same PR cancels the older, still-running check.
 
 ## Jobs (`ci.yml`)
 
-| Job                  | Steps                                                                           | Fails when                                                                  |
-| -------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `changes`            | `git diff` against the PR base → lists `python`, `node` and `services` to check | never (it only decides)                                                     |
-| `format`             | `npx prettier --check .`                                                        | Markdown / YAML / JSON not formatted                                        |
-| `helm`               | `helm lint` every chart in `deploy/helm/`                                       | a chart is broken                                                           |
-| `deploy-tests`       | `uv sync` → `ruff check` → `ruff format --check` → `pytest` in `deploy/tests/`  | a chart or `values.yaml` breaks a rule (placement, ServiceMonitor, secrets) |
-| `python (<service>)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest`                     | lint error, unformatted code, failing test                                  |
-| `node (<ui>)`        | `npm ci` → `npm run typecheck` → `npm test` in `services/<ui>`                  | type error, failing test (a UI must define both scripts)                    |
-| `image (<service>)`  | `docker build`; on `main` also push to GHCR                                     | Dockerfile does not build                                                   |
+| Job                  | Steps                                                                                                             | Fails when                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `changes`            | `git diff` against the PR base → lists `python`, `node` and `services` to check                                   | never (it only decides)                                                     |
+| `format`             | `npx prettier --check .`                                                                                          | Markdown / YAML / JSON not formatted                                        |
+| `helm`               | `helm lint` every chart in `deploy/helm/`                                                                         | a chart is broken                                                           |
+| `deploy-tests`       | `uv sync` → `ruff check` → `ruff format --check` → `pytest` in `deploy/tests/`                                    | a chart or `values.yaml` breaks a rule (placement, ServiceMonitor, secrets) |
+| `python (<service>)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest`                                                       | lint error, unformatted code, failing test                                  |
+| `node (<ui>)`        | `npm ci` → `npm run typecheck` → `npm test` in `services/<ui>`                                                    | type error, failing test (a UI must define both scripts)                    |
+| `image (<service>)`  | `docker build` of `services/<name>/Dockerfile` (needed for Python and Node projects); on `main` also push to GHCR | Dockerfile does not build                                                   |
 
 `python`, `node` and `image` run once per project (a matrix). The matrix is not written in
 `ci.yml`: a folder in `services/` with a `pyproject.toml` is a Python service, one with a
@@ -47,8 +47,9 @@ empty matrix would fail). `image` builds every checked project and starts unless
 | push to `main` (a merged PR)                                                | everything                |
 
 `format`, `helm` and `deploy-tests` run on every PR. The `changes` job prints its choice in
-the log (`services: [...]`). Why `main` still checks everything: decision 020 (kept in 023). A newer push cancels a
-running PR check, but never a run on `main` (it may be pushing images).
+the log (`python`, `node`, `services`). Why `main` still checks everything: decision 020 (kept
+in 023). A newer push cancels a running PR check, but not a run on `main` that is already
+running (it may be pushing images); a queued one is replaced by the next push.
 
 ## Images (GHCR)
 
