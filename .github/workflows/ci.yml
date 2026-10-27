@@ -88,7 +88,8 @@ jobs:
           # Prints the names from the list in $1 that have a changed file in $changed.
           changed_only() {
             for s in $1; do
-              if echo "$changed" | awk -v p="services/$s/" 'index($0, p) == 1 { f = 1 } END { exit !f }'
+              # literal prefix match (index), not a regex, so odd folder names are safe
+              if echo "$changed" | awk -v p="services/$s/" 'index($0, p) == 1 {f=1} END {exit !f}'
               then echo "$s"; fi; done
           }
           if [ "$EVENT" != "pull_request" ]; then
