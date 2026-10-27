@@ -1,6 +1,6 @@
 # 023. CI: check and build web UIs next to the Python services
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-27
 
 ## Context
