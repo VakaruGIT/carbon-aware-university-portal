@@ -98,6 +98,8 @@ def test_security_headers_are_sent_on_every_answer_including_errors():
 
     text = NGINX_CONF.read_text(encoding="utf-8")
     assert "server_tokens off" in text
+    # the server-level include covers index.html and the 404 answers
+    assert "security-headers.conf" in text[: text.index("location")]
     for location, body in nginx_locations().items():
         if "add_header" in body:
             assert "security-headers.conf" in body, f"{location} would lose the security headers"
