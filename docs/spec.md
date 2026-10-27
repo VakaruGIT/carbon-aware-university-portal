@@ -47,13 +47,13 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 
 **Stage 2 — minimal portal**
 
-| ID  | Feature                                                                    | Service        |
-| --- | -------------------------------------------------------------------------- | -------------- |
-| P1  | Login / logout with roles: student, teacher, admin (JWT)                   | auth-service   |
-| P2  | Store and manage students and teachers                                     | people-service |
-| P3  | Store and manage classes and rooms                                         | class-service  |
-| P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as" | web            |
-| P5  | PostgreSQL in its own container, one database per service                  | postgres       |
+| ID  | Feature                                                                                                             | Service        |
+| --- | ------------------------------------------------------------------------------------------------------------------- | -------------- |
+| P1  | Login / logout with roles: student, teacher, admin (JWT)                                                            | auth-service   |
+| P2  | Store and manage students and teachers                                                                              | people-service |
+| P3  | Store and manage classes and rooms (weekly class: teacher, room, weekday, times; teacher checked in people-service) | class-service  |
+| P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as"                                          | web            |
+| P5  | PostgreSQL in its own container, one database per service                                                           | postgres       |
 
 **Later (maybe)**
 

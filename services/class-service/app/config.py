@@ -1,0 +1,19 @@
+"""Settings from environment variables. Docs: services/class-service/README.md."""
+
+import os
+
+
+def database_url() -> str:
+    """postgresql+psycopg://classes:<password>@postgres:5432/classes (built by the chart)."""
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL is not set")
+    return url
+
+
+def people_service_url() -> str:
+    return os.getenv("PEOPLE_SERVICE_URL", "http://people-service:8000").rstrip("/")
+
+
+def people_timeout() -> float:
+    return float(os.getenv("PEOPLE_TIMEOUT", "2"))
