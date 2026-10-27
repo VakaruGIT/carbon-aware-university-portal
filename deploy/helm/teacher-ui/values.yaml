@@ -1,0 +1,28 @@
+# Settings for the teacher-ui chart. Docs: services/teacher-ui/README.md
+
+image:
+  repository: teacher-ui # CD: ghcr.io/dumitrulunic/teacher-ui
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8080 # nginx-unprivileged listens here
+
+# 2 pods: one keeps answering while the other moves to a new region.
+replicas: 2
+
+# http://teacher.localhost:8080 through the k3s Traefik (the k3d host port is bound to 127.0.0.1).
+ingress:
+  enabled: true
+  className: traefik
+  host: teacher.localhost
+
+# No nodeSelector / affinity here on purpose: the region-scheduler owns placement
+# (CLAUDE.md rule 6).
+# The address of auth-service (auth-service:8000) is in the image's nginx.conf, not here.
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 32Mi
+  limits:
+    memory: 128Mi

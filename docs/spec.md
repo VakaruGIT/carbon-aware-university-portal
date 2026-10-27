@@ -47,13 +47,13 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 
 **Stage 2 — minimal portal**
 
-| ID  | Feature                                                                                                             | Service        |
-| --- | ------------------------------------------------------------------------------------------------------------------- | -------------- |
-| P1  | Login / logout with roles: student, teacher, admin (JWT)                                                            | auth-service   |
-| P2  | Store and manage students and teachers                                                                              | people-service |
-| P3  | Store and manage classes and rooms (weekly class: teacher, room, weekday, times; teacher checked in people-service) | class-service  |
-| P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as"                                          | web            |
-| P5  | PostgreSQL in its own container, one database per service                                                           | postgres       |
+| ID  | Feature                                                                                                                                                                          | Service        |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| P1  | Login / logout with roles: student, teacher, admin (JWT)                                                                                                                         | auth-service   |
+| P2  | Store and manage students and teachers                                                                                                                                           | people-service |
+| P3  | Store and manage classes and rooms (weekly class: teacher, room, weekday, times; teacher checked in people-service)                                                              | class-service  |
+| P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as" (teacher UI first: nginx proxy to auth-service, refresh token in sessionStorage, other roles refused) | web            |
+| P5  | PostgreSQL in its own container, one database per service                                                                                                                        | postgres       |
 
 **Later (maybe)**
 
@@ -79,7 +79,7 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 | N8  | Resilience     | If the carbon-service is down, the scheduler keeps the current placement (no blind moves).                          |
 | N9  | Delivery       | A merge to main is deployed to the local cluster within 15 min without manual steps (runner online).                |
 | N10 | Quality        | Vital-path tests run in CI; a failing test blocks the merge.                                                        |
-| N11 | Observability  | Every service exposes `/health` and Prometheus `/metrics`.                                                          |
+| N11 | Observability  | Every service exposes `/health` and Prometheus `/metrics` (web UIs: `/health` only, decision 022).                  |
 | N12 | Portability    | Runs fully locally on one PC with 16 GB RAM (Docker Desktop + k3d). No paid services.                               |
 | N13 | Security       | No secrets in the repo; scheduler RBAC limited to get/list/patch Deployments.                                       |
 | N14 | Licensing      | Energy-Charts attribution (CC BY 4.0) shown in docs and dashboard.                                                  |
