@@ -31,5 +31,5 @@ if __name__ == "__main__":
     admin_email = os.environ["ADMIN_EMAIL"]
     with Session(get_engine()) as db:
         created = bootstrap(db, admin_email, os.environ["ADMIN_PASSWORD"])
-    # The password is never printed; `make auth-admin-password` reads it from the Secret.
+    # The password is never printed; `make passwords` reads it from the Secret.
     print(f"first admin {admin_email}: {'created' if created else 'an admin exists, unchanged'}")

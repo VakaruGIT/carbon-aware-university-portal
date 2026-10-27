@@ -86,7 +86,7 @@ make deploy SERVICE=teacher-ui        # builds the image, loads it into k3d, ins
 
 **A teacher login does not exist yet.** An admin creates it in the auth-service Swagger
 (`kubectl -n carbon-portal port-forward svc/auth-service 8003:8000`, then
-`http://localhost:8003/docs`): log in as the first admin (`make auth-admin-password` prints the
+`http://localhost:8003/docs`): log in as the first admin (`make passwords` prints the
 password), authorize with the access token, then `POST /users` with
 `{"email": "...", "password": "at least 10 characters", "role": "teacher", "person_id": "<id of a teacher in people-service>"}`.
 

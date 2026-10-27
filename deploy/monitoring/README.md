@@ -75,15 +75,15 @@ kube-state-metrics exports **no** node labels by default. `values.yaml` sets
 
 ## Settings
 
-| Setting                | Value                                                                                             | Why                                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Namespace              | `monitoring`                                                                                      | separate from the portal services in `carbon-portal`                                                                             |
-| Retention              | 3 days, at most 4 GB (`retentionSize`)                                                            | the demo needs hours, not weeks; the size cap keeps Prometheus below the 5Gi volume                                              |
-| Prometheus storage     | PersistentVolumeClaim `5Gi`, k3s `local-path` storage class                                       | metrics survive pod restarts, `helm upgrade` and `make monitoring-down`; pinned to the platform node by the pod's `nodeSelector` |
-| Grafana dashboards     | sidecar loads `ConfigMap`s labelled `grafana_dashboard: "1"` from every namespace                 | step 9 ships the dashboard as a ConfigMap in the repo; the setting is the chart default, written down so step 9 can rely on it   |
-| Grafana URL            | `http://grafana.localhost:8080` (Traefik ingress of k3s, host port 8080 from `cluster.yaml`)      | no port-forward needed                                                                                                           |
-| Grafana admin password | Kubernetes Secret `grafana-admin`, created by `make monitoring-up` with a random value if missing | CLAUDE.md rule 8: no secrets in the repo                                                                                         |
-| Resources              | requests and limits set for every container (Prometheus limit 1Gi, Grafana 512Mi)                 | the whole stack stays under about 1 GB on a 16 GB laptop; the Grafana container alone measured about 250Mi                       |
+| Setting                | Value                                                                                             | Why                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Namespace              | `monitoring`                                                                                      | separate from the portal services in `carbon-portal`                                                                                  |
+| Retention              | 3 days, at most 4 GB (`retentionSize`)                                                            | the demo needs hours, not weeks; the size cap keeps Prometheus below the 5Gi volume                                                   |
+| Prometheus storage     | PersistentVolumeClaim `5Gi`, k3s `local-path` storage class                                       | metrics survive pod restarts, `helm upgrade` and `helm uninstall monitoring`; pinned to the platform node by the pod's `nodeSelector` |
+| Grafana dashboards     | sidecar loads `ConfigMap`s labelled `grafana_dashboard: "1"` from every namespace                 | step 9 ships the dashboard as a ConfigMap in the repo; the setting is the chart default, written down so step 9 can rely on it        |
+| Grafana URL            | `http://grafana.localhost:8080` (Traefik ingress of k3s, host port 8080 from `cluster.yaml`)      | no port-forward needed                                                                                                                |
+| Grafana admin password | Kubernetes Secret `grafana-admin`, created by `make monitoring-up` with a random value if missing | CLAUDE.md rule 8: no secrets in the repo                                                                                              |
+| Resources              | requests and limits set for every container (Prometheus limit 1Gi, Grafana 512Mi)                 | the whole stack stays under about 1 GB on a 16 GB laptop; the Grafana container alone measured about 250Mi                            |
 
 Measured memory use (a few minutes after install): Prometheus ≈ 220 MB and growing with
 retention, the Grafana pod ≈ 400 MB (Grafana 250 MB + two sidecars of 75 MB each),
@@ -93,15 +93,15 @@ Disk: at most 5 GB for the metrics volume (3 days of retention is far below that
 
 **What persists:** Prometheus data only. Grafana keeps nothing: its dashboards come from
 `ConfigMap`s in the repo (step 9), so there is nothing to lose. The volume lives inside
-the k3d node container, so `make cluster-down` deletes it with the cluster.
+the k3d node container, so `make down` deletes it with the cluster.
 
 ## Commands (Makefile)
 
-| Command                 | What it does                                                                                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `make monitoring-up`    | add the Helm repo, create the namespace and the `grafana-admin` Secret if missing, `helm upgrade --install` with `values.yaml`, wait until ready |
-| `make monitoring-down`  | uninstall the release; the namespace, the metrics volume and the Secret stay (CRDs stay)                                                         |
-| `make grafana-password` | print the Grafana admin password from the Secret                                                                                                 |
+| Command                                   | What it does                                                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `make monitoring-up`                      | add the Helm repo, create the namespace and the `grafana-admin` Secret if missing, `helm upgrade --install` with `values.yaml`, wait until ready |
+| `helm uninstall monitoring -n monitoring` | uninstall the release; the namespace, the metrics volume and the Secret stay (CRDs stay)                                                         |
+| `make passwords`                          | print the Grafana admin password from the Secret (and the portal's first admin)                                                                  |
 
 ## Files
 
@@ -150,12 +150,12 @@ only created once the Operator CRDs exist.)
      → a few hundredths of a core per pod, up to 0.1 (the demo's `CPU_LOAD`); the
      `container!=""` filter drops the extra pod-level series cAdvisor also emits
    - `kube_pod_info{namespace="carbon-portal", pod=~"demo.*"}` → shows the node of each pod
-4. `http://grafana.localhost:8080` opens; login works with `make grafana-password`.
+4. `http://grafana.localhost:8080` opens; login works with `make passwords`.
 5. `make deploy SERVICE=demo` a second time still works (the `ServiceMonitor` does not
    break the chart), and `kubectl get servicemonitor -A` lists `carbon-service` and `demo`.
 6. **Persistence:** note a metric value from an hour ago, then delete the Prometheus pod
    (`kubectl -n monitoring delete pod prometheus-monitoring-kube-prometheus-prometheus-0`)
-   and run `make monitoring-down` + `make monitoring-up`. The same old value is still
+   and run `helm uninstall monitoring -n monitoring` + `make monitoring-up`. The same old value is still
    there, the PVC is `Bound`, and the volume is on the `platform` node.
 
 ## Trade-offs

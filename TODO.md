@@ -83,7 +83,6 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] password hashing (argon2/bcrypt), token signing key from a k8s Secret
   - [x] shared JWT check for other services (verify signature + role) — Andrei does it in roadmap step 21 (people-service and class-service, [decision 024](docs/decisions/024-shared-jwt-check.md))
   - [x] vital tests: wrong password rejected, expired token rejected, role checks
-- [ ] unify swager docs
 - [x] CI: tests run only on the affected service ([decision 020](docs/decisions/020-ci-affected-services-only.md))
 - [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge
 - [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page

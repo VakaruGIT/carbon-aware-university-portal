@@ -128,7 +128,7 @@ A rising `failed` count is someone guessing passwords (there is no rate limit ye
 ```bash
 make postgres-up          # once: PostgreSQL and the Secret postgres-auth
 make auth-up              # Secrets auth-signing-key + auth-admin (once), then build and deploy
-make auth-admin-password  # e-mail and password of the first admin
+make passwords            # e-mail and password of the first admin (and Grafana's)
 ```
 
 Chart: [`deploy/helm/auth-service`](../../deploy/helm/auth-service/). `make auth-up` creates
