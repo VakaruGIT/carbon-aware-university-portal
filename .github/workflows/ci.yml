@@ -7,8 +7,9 @@ on:
   push:
     branches: [main]
 
-# A new push to the same PR cancels the older, still-running run. Runs on main are never
-# cancelled: one may be in the middle of pushing images.
+# A new push to the same PR cancels the older, still-running run. A run on main that is
+# already running is never cancelled (it may be pushing images); a queued one is replaced by
+# the next push, whose run checks and builds everything too.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -57,7 +58,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
-  # Which services to check (decisions 020, 023): on a PR only those with changed files, on main all.
+  # Which projects to check (decisions 020, 023): on a PR only those with changed files,
+  # on main all.
   changes:
     name: changed services
     runs-on: ubuntu-latest
@@ -86,7 +88,8 @@ jobs:
           # Prints the names from the list in $1 that have a changed file in $changed.
           changed_only() {
             for s in $1; do
-              if echo "$changed" | grep -q "^services/$s/"; then echo "$s"; fi; done
+              if echo "$changed" | awk -v p="services/$s/" 'index($0, p) == 1 { f = 1 } END { exit !f }'
+              then echo "$s"; fi; done
           }
           if [ "$EVENT" != "pull_request" ]; then
             python="$all_python"
@@ -105,13 +108,18 @@ jobs:
               node=$(changed_only "$all_node")
             fi
           fi
+          # The lists hold plain folder names; splitting them on spaces is intended.
+          # shellcheck disable=SC2086
           services=$(printf '%s\n' $python $node | sort -u)
+          # shellcheck disable=SC2086
           to_json() { printf '%s\n' $1 | jq -Rnc '[inputs | select(length > 0)]'; }
           echo "python: $(to_json "$python")"
           echo "node: $(to_json "$node")"
-          echo "python=$(to_json "$python")" >> "$GITHUB_OUTPUT"
-          echo "node=$(to_json "$node")" >> "$GITHUB_OUTPUT"
-          echo "services=$(to_json "$services")" >> "$GITHUB_OUTPUT"
+          {
+            echo "python=$(to_json "$python")"
+            echo "node=$(to_json "$node")"
+            echo "services=$(to_json "$services")"
+          } >> "$GITHUB_OUTPUT"
 
   python:
     name: python (${{ matrix.service }})
