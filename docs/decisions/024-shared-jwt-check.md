@@ -1,0 +1,130 @@
+# 024. Shared JWT check: `auth.py` in people-service and class-service
+
+- Status: Proposed
+- Date: 2026-10-27
+
+## Context
+
+Roadmap step 21. Decision 019 describes how other services verify the access token of
+auth-service (`auth.py`, JWKS, RS256, `require_role`), but leaves open what each route needs.
+Today people-service and class-service have no login: anyone inside the cluster can write
+(decisions 021 and the people-service README). Open points that 019 does not answer:
+
+- which role may call which route;
+- how class-service calls people-service (`GET /teachers/{id}` on every class write) once
+  people-service needs a token;
+- what the Swagger UI (`/docs`) does;
+- how the seed Jobs work (the class-service seed lists the teachers of people-service).
+
+## Decision
+
+**Both services get the same `auth.py`** (copied, not a shared package, as decisions 017 and
+019 say) and protect every data route with it. Only `/health`, `/ready` and `/metrics` stay
+open (Kubernetes and Prometheus send no token; decision 017, CLAUDE.md rule 3).
+
+### What `auth.py` does
+
+- Reads `Authorization: Bearer <token>`. Dependency `require_role(Role.TEACHER, Role.ADMIN)`
+  returns the caller (`Principal`: `user_id`, `role`, `person_id`); `require_login()` accepts
+  any role.
+- Gets the public key from `GET /.well-known/jwks.json` of auth-service (`AUTH_SERVICE_URL`,
+  default `http://auth-service:8000`, timeout 2 s) with `PyJWKClient`, picked by the `kid`
+  in the token header. Keys are cached, so a token is checked without a network call. A
+  `kid` that is not cached triggers one new fetch (key rotation, decision 019).
+- Accepts only `RS256`, whatever the token header says. Checks signature, `exp`, `iss`
+  (`auth-service`), `aud` (`carbon-portal`) and the presence of `sub`, `role`, `exp`. An
+  unknown `role` value is a bad token.
+- Answers: no header, malformed or expired token, bad signature, wrong `iss` or `aud` →
+  `401 unauthorized` with `WWW-Authenticate: Bearer`; valid token, role not allowed →
+  `403 forbidden`; the public key cannot be fetched (auth-service down, key not cached) →
+  `503 service_unavailable`. Errors use the `problem+json` body of decision 017. No
+  response says _why_ a token was bad beyond that status.
+- The `Role` enum is a copy of the one in auth-service (decision 017: known categories get a
+  type).
+
+### Who may do what
+
+| Service        | Routes                   | `student` | `teacher` | `admin` |
+| -------------- | ------------------------ | --------- | --------- | ------- |
+| people-service | `GET` students, teachers | yes       | yes       | yes     |
+| people-service | `POST/PATCH/DELETE`      | no        | yes       | yes     |
+| class-service  | `GET` rooms, classes     | yes       | yes       | yes     |
+| class-service  | `POST/PATCH/DELETE`      | no        | yes       | yes     |
+
+Reads need any valid login; writes need `teacher` or `admin`. This is the rule the
+people-service README already promised. Finer rules (a teacher changes only their own
+classes, a student reads only their own record) need `person_id` and are a later decision.
+
+### class-service calls people-service with the caller's token
+
+`check_teacher` copies the `Authorization` header of the request that triggered it. No
+service account, no extra secret, no token-refresh code. The check then runs with the rights
+of the caller, who is already a teacher or admin (the write route requires it) and may read
+people-service. The 2 s timeout and the `422` / `503` mapping of decision 021 stay.
+
+### Seed Jobs
+
+- **people-service seed** talks only to its own database: unchanged.
+- **class-service seed** needs the teacher list of people-service, which now needs a token.
+  The Job logs in to auth-service (`POST /login`) as the first admin, using the Secret
+  `auth-admin` (created by `make auth-up`, decision 019), and sends that access token to
+  people-service. If auth-service or people-service is not reachable, or the Secret is
+  missing, the classes are skipped (rooms are still seeded), as when people-service is down
+  today. The chart mounts the Secret as environment variables
+  (`AUTH_ADMIN_EMAIL`, `AUTH_ADMIN_PASSWORD`) in the Job only, never in the service pods.
+
+### Swagger UI
+
+The OpenAPI schema declares an HTTP bearer scheme (`HTTPBearer`), so `/docs` shows the
+**Authorize** button: paste an access token from `POST /login` of auth-service and "Try it
+out" works. No password form (that needs the OAuth2 password flow against a token URL on
+another service, which the gateway of roadmap 16 can offer later). `/docs` itself stays
+open; it contains no data.
+
+### Tests (vital paths only)
+
+Per service: no token → `401`; expired token → `401`; wrong `aud`, wrong `iss` → `401`; a
+token signed with another key → `401`; a token with `alg` `none` or `HS256` → `401`; student
+on a write route → `403`; teacher on a write route → success; auth-service down while the key
+is not cached → `503`; key cached, auth-service then down → still works; `/health` and
+`/metrics` need no token. class-service: the token is forwarded to people-service; seed with
+a login failure skips the classes. The tests create their own RSA key pair and serve it
+as a JWKS through a mock transport: no cluster, no internet (testing rules).
+
+## Why
+
+- **Copy `auth.py`, not a shared package.** Same reason as `errors.py` (017, 019): a package
+  needs a registry or a path dependency in every Docker build, for ~80 lines that change
+  rarely.
+- **Reads for every login, writes for teacher and admin.** It is the simplest rule that
+  closes the hole (anonymous writes) and keeps the Student UI (roadmap 19) free to show
+  timetables and people. Stricter read rules can be added per route later without changing
+  `auth.py`.
+- **Forward the caller's token, not a service account.** A service account is a new user,
+  a new secret and refresh logic, to solve a problem that does not exist: the caller of
+  every route that triggers the check is already allowed to read teachers. If a background
+  job without a caller ever needs people-service, it gets a service account then (new
+  decision).
+- **The seed logs in as admin, not an open `GET /teachers`.** Leaving one read route open
+  just for the seed would be a hole for everyone in the cluster. The `auth-admin` Secret
+  already exists, and the seed is a one-shot Job, so one login is cheap.
+- **Bearer scheme in Swagger, not a login form.** A form would need `/docs` of one service
+  to call another service's login route (CORS, proxying). Pasting a token is enough for
+  testing, and the UIs do the real login.
+- **`503` when the key is missing, not `401`.** The caller did nothing wrong; a `401` would
+  make a UI log the user out and send them to the login page while auth-service is down.
+
+## Trade-offs
+
+- A token of a deleted or logged-out user works until it expires (at most 15 min); a role
+  change shows up in the next token (decision 019).
+- A `teacher` can change any class and any person, not only their own. Accepted for the MVP.
+- Forwarding the token means class-service sees and passes on the caller's credentials;
+  the traffic is plain HTTP inside the cluster until the gateway adds TLS (decision 012).
+- Two copies of `auth.py` can drift. The tests of both services check the same cases, and
+  the attendance and alarm services will copy the same file.
+- The class-service Job holds the admin password in its environment while it runs.
+- Without auth-service, the Swagger "Authorize" button has no token to paste; it gives no
+  way to log in from `/docs` itself.
+- Seeded classes depend on auth-service being up when the Job runs; otherwise they appear
+  after the next `helm upgrade`.

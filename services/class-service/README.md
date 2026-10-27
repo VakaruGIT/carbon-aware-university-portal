@@ -165,9 +165,13 @@ kubectl -n carbon-portal port-forward svc/class-service 8002:8000   # then http:
   without a room. A second service would only add a network call.
 - **Why no overlap check?** A timetable without clashes is the job of the later
   scheduling-service. Without it two classes can use one room at the same time.
-- **Why no login in this version?** `auth.py` (decision 019) is not written yet. It will be
-  added to people-service and class-service in one later step; until then the service has no
+- **Why no login in this version?** `auth.py` (decision 019) is not written yet. It is added
+  to people-service and class-service in roadmap step 21 ([decision 024](../../docs/decisions/024-shared-jwt-check.md)):
+  reads need any login, writes need `teacher` or `admin`; until then the service has no
   Ingress.
+- **Why forward the caller's token to people-service?** (step 21) The caller of every write is
+  already a teacher or admin and may read teachers, so no service account or extra secret is
+  needed. The seed Job, which has no caller, logs in as the first admin (Secret `auth-admin`).
 - **Why PATCH only and not PUT?** Decision 017.
 
 ## Tests
@@ -206,7 +210,7 @@ the platform node, only `postgres-classes` is read, `ServiceMonitor` guard).
 
 ## Trade-offs
 
-- No login: anyone inside the cluster can write until `auth.py` lands.
+- No login until step 21 (`auth.py`): anyone inside the cluster can write.
 - A teacher deleted in people-service leaves a dangling `teacher_id`; the UIs must handle it.
 - Two classes may share a room at the same time (scheduling-service later).
 - Creating or changing a class needs people-service to be up.

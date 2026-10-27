@@ -69,10 +69,19 @@ Errors (examples; the full list is in decision 017):
 
 No response ever contains SQL or driver text.
 
-**No login yet.** The first version has no authentication: the service is reachable only
-inside the cluster (no Ingress), like the override of carbon-service. Role checks (only
-teachers and admins may write) arrive after auth-service (roadmap 14) issues tokens; they
-will be a new step with their own docs.
+**Login (planned, roadmap step 21, [decision 024](../../docs/decisions/024-shared-jwt-check.md)).**
+Until that step is merged the service has no authentication and is reachable only inside the
+cluster (no Ingress). After it, every route except `/health`, `/ready` and `/metrics` needs
+`Authorization: Bearer <access token>` from auth-service, checked by `app/auth.py`:
+
+| Call                      | `student` | `teacher` | `admin` |
+| ------------------------- | --------- | --------- | ------- |
+| `GET` (list, read)        | yes       | yes       | yes     |
+| `POST`, `PATCH`, `DELETE` | `403`     | yes       | yes     |
+
+No or a bad token → `401 unauthorized`; a valid token with the wrong role → `403 forbidden`;
+public key not fetchable yet (auth-service down at start) → `503`. `/docs` shows an
+**Authorize** button (paste an access token).
 
 ## Data
 
@@ -228,7 +237,7 @@ platform node, the service reads only `postgres-people`, and the `ServiceMonitor
 
 ## Trade-offs
 
-- No login: anyone inside the cluster can write. Acceptable until auth-service exists; the
+- No login until step 21: anyone inside the cluster can write. Acceptable until then; the
   service has no Ingress.
 - Deleting a person that other services still refer to leaves their ids dangling; each
   service handles a `404` from this one.
