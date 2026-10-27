@@ -3,8 +3,9 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 
+from app.auth import WRITERS, require_login
 from app.crud import commit, get_or_404, page
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
@@ -14,7 +15,7 @@ from app.schemas import Page, RoomIn, RoomOut, RoomPatch, room_out
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
 
-@router.get("", response_model=Page[RoomOut])
+@router.get("", response_model=Page[RoomOut], dependencies=[Depends(require_login)])
 def list_rooms(
     session: SessionDep,
     building: str | None = None,
@@ -26,7 +27,7 @@ def list_rooms(
     return Page(items=[room_out(row) for row in rows], total=total, limit=limit, offset=offset)
 
 
-@router.post("", response_model=RoomOut, status_code=201)
+@router.post("", response_model=RoomOut, status_code=201, dependencies=[Depends(WRITERS)])
 def create_room(body: RoomIn, response: Response, session: SessionDep):
     room = Room(name=body.name, building=body.building, capacity=body.capacity)
     session.add(room)
@@ -35,12 +36,12 @@ def create_room(body: RoomIn, response: Response, session: SessionDep):
     return room_out(room)
 
 
-@router.get("/{room_id}", response_model=RoomOut)
+@router.get("/{room_id}", response_model=RoomOut, dependencies=[Depends(require_login)])
 def read_room(room_id: uuid.UUID, session: SessionDep):
     return room_out(get_or_404(session, Room, room_id, "room"))
 
 
-@router.patch("/{room_id}", response_model=RoomOut)
+@router.patch("/{room_id}", response_model=RoomOut, dependencies=[Depends(WRITERS)])
 def change_room(room_id: uuid.UUID, body: RoomPatch, session: SessionDep):
     room = get_or_404(session, Room, room_id, "room")
     for field, value in body.model_dump(exclude_unset=True).items():
@@ -50,7 +51,7 @@ def change_room(room_id: uuid.UUID, body: RoomPatch, session: SessionDep):
     return room_out(room)
 
 
-@router.delete("/{room_id}", status_code=204)
+@router.delete("/{room_id}", status_code=204, dependencies=[Depends(WRITERS)])
 def delete_room(room_id: uuid.UUID, session: SessionDep):
     room = get_or_404(session, Room, room_id, "room")
     session.delete(room)

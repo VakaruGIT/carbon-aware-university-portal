@@ -17,3 +17,11 @@ def people_service_url() -> str:
 
 def people_timeout() -> float:
     return float(os.getenv("PEOPLE_TIMEOUT", "2"))
+
+
+def auth_service_url() -> str:
+    return os.getenv("AUTH_SERVICE_URL", "http://auth-service:8000").rstrip("/")
+
+
+def auth_timeout() -> float:
+    return float(os.getenv("AUTH_TIMEOUT", "2"))
