@@ -50,6 +50,8 @@ nginx. It is the first of three role UIs; the Student and Admin UIs (steps 19–
   plain string. If a valid login **or a restored session** (`/refresh`) returns a role other
   than `teacher`, the UI calls `/logout`, drops the tokens and shows "This portal is for
   teachers." The check in the UI is only a convenience; every API still checks the role itself.
+- **Checked by CI** through decision 023: the folder commits `package-lock.json` and defines the
+  npm scripts `typecheck` and `test`; the `Dockerfile` is built by the `image` job.
 - **Placement:** stateless, `carbon-aware: "true"`, 2 replicas, no `affinity` (rules 5 and 6).
 - **UIs and `/metrics`:** a UI serves `GET /health` but not `/metrics`. This is an exception
   to rule 3 for static web servers and applies to the Student and Admin UIs too (accepted by

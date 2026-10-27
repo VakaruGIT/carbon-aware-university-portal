@@ -89,7 +89,8 @@ Local development without Kubernetes: `npm ci && npm run dev` in this folder; Vi
 
 ```text
 services/teacher-ui/
-  Dockerfile  .dockerignore  nginx.conf  package.json  tsconfig.json  vite.config.ts  index.html
+  Dockerfile  .dockerignore  nginx.conf  package.json  package-lock.json  tsconfig.json
+  vite.config.ts  index.html
   src/
     main.tsx  App.tsx            # picks the screen from the session state
     auth/api.ts                  # fetch calls to /api/auth, problem+json errors
@@ -122,6 +123,10 @@ network and no cluster.
 | one refresh at a time | two parallel `401`s trigger one `/refresh` call; `/login` and `/refresh` are not retried                            |
 | refresh fails         | the Login screen is shown and the stored token is removed                                                           |
 | logout                | calls `/logout`, clears `sessionStorage` and memory, even if the call fails                                         |
+
+CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this folder, so
+`package.json` must define the scripts `typecheck` (`tsc --noEmit`) and `test` (Vitest), and
+`package-lock.json` is committed. The image is built from the `Dockerfile` here.
 
 `deploy/tests` checks the chart: carbon-aware without placement fields, the proxy target is
 `auth-service`, only `/login`, `/refresh`, `/logout`, `/me` are proxied, the security headers
