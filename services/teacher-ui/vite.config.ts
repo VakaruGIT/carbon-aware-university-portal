@@ -8,12 +8,13 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   server: {
-    proxy: {
-      "/api/auth": {
-        target: "http://localhost:8003",
-        rewrite: (path) => path.replace(/^\/api\/auth/, ""),
-      },
-    },
+    // Only the four routes nginx forwards, so dev cannot reach what the image blocks.
+    proxy: Object.fromEntries(
+      ["login", "refresh", "logout", "me"].map((name) => [
+        `/api/auth/${name}`,
+        { target: "http://localhost:8003", rewrite: () => `/${name}` },
+      ]),
+    ),
   },
   test: {
     environment: "jsdom",

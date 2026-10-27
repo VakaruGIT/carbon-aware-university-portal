@@ -6,6 +6,7 @@ from helm import DEPLOY, SERVICE_MONITOR_API, of_kind, pod_spec, render
 
 CHART = "teacher-ui"
 NGINX_CONF = DEPLOY.parent / "services" / "teacher-ui" / "nginx.conf"
+HEADERS_CONF = DEPLOY.parent / "services" / "teacher-ui" / "security-headers.conf"
 
 
 @pytest.fixture(scope="module")
@@ -85,9 +86,32 @@ def test_nginx_forwards_only_the_four_auth_routes_to_auth_service():
     assert "return 404" in nginx_locations()["/api/auth/"]
 
 
-def test_nginx_sends_the_security_headers_and_hides_its_version():
+def test_security_headers_are_sent_on_every_answer_including_errors():
+    """`always` keeps them on 404 and 502 answers; the file is included in the server and in each
+    location that has its own add_header (a location's add_header replaces the server's)."""
+    headers = HEADERS_CONF.read_text(encoding="utf-8")
+    for name in ("Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options"):
+        line = next(row for row in headers.splitlines() if row.startswith(f"add_header {name} "))
+        assert line.rstrip().endswith("always;"), line
+    assert "frame-ancestors 'none'" in headers and "default-src 'self'" in headers
+    assert 'X-Frame-Options "DENY"' in headers and 'X-Content-Type-Options "nosniff"' in headers
+
     text = NGINX_CONF.read_text(encoding="utf-8")
-    assert "Content-Security-Policy \"default-src 'self'\"" in text
-    assert 'X-Content-Type-Options "nosniff"' in text
     assert "server_tokens off" in text
-    assert "= /health" in nginx_locations()
+    for location, body in nginx_locations().items():
+        if "add_header" in body:
+            assert "security-headers.conf" in body, f"{location} would lose the security headers"
+
+
+def test_answers_with_tokens_are_not_cached():
+    for name in ("login", "refresh", "logout", "me"):
+        body = nginx_locations()[f"= /api/auth/{name}"]
+        assert 'add_header Cache-Control "no-store" always' in body
+
+
+def test_unknown_auth_paths_and_missing_assets_are_404():
+    locations = nginx_locations()
+    assert "return 404" in locations["= /api/auth"]
+    assert "return 404" in locations["/api/auth/"]
+    assert "=404" in locations["/assets/"]
+    assert "= /health" in locations
