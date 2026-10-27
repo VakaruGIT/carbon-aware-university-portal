@@ -13,7 +13,7 @@ three role UIs; the Student UI and Admin UI (steps 19–20) copy its structure.
 A static React app served by nginx, so it is stateless: **carbon-aware**, moved between
 regions by the region-scheduler, 2 replicas.
 
-> Status: documentation only. Code follows after the docs are approved (Rule 0).
+> Status: implemented; automated tests pass. The live checks in "Done when" are still to be run in k3d.
 
 ## Screens and flow
 
@@ -61,12 +61,17 @@ No `/metrics`: UIs are exempt from rule 3's metrics endpoint (decision 022). Whe
 
 ## Configuration
 
-| Setting           | Where               | Default                    | Meaning                         |
-| ----------------- | ------------------- | -------------------------- | ------------------------------- |
-| `authService.url` | chart `values.yaml` | `http://auth-service:8000` | proxy target for `/api/auth/`   |
-| `ingress.host`    | chart `values.yaml` | `teacher.localhost`        | `http://teacher.localhost:8080` |
+The image has no runtime settings. The address of auth-service (`http://auth-service:8000`) is
+written in `nginx.conf`; changing it means rebuilding the image. The chart has these values:
 
-No secrets in the image or the chart: the UI holds no password or key.
+| Setting        | Default             | Meaning                                           |
+| -------------- | ------------------- | ------------------------------------------------- |
+| `ingress.host` | `teacher.localhost` | `http://teacher.localhost:8080` (Traefik ingress) |
+| `replicas`     | `2`                 | one pod can move while the other serves           |
+| `resources`    | 20m CPU / 32Mi      | small; limit 128Mi                                |
+
+No secrets in the image or the chart: the UI holds no password or key. The pods run as the
+nginx user (uid 101) with a read-only filesystem; only `/tmp` is writable (pid and temp files).
 
 ## Run it
 
@@ -128,7 +133,7 @@ CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this fold
 `package.json` must define the scripts `typecheck` (`tsc --noEmit`) and `test` (Vitest), and
 `package-lock.json` is committed. The image is built from the `Dockerfile` here.
 
-`deploy/tests` checks the chart: carbon-aware without placement fields, the proxy target is
+`deploy/tests/test_teacher_ui.py` also reads `nginx.conf` and checks the chart: carbon-aware without placement fields, the proxy target is
 `auth-service`, only `/login`, `/refresh`, `/logout`, `/me` are proxied, the security headers
 are set, no secrets, non-root. `npm run typecheck` (`tsc --noEmit`) and
 `npx prettier --check .` must be clean.
