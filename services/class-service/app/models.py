@@ -7,6 +7,7 @@ from enum import StrEnum
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
+    Enum,
     ForeignKey,
     Index,
     Integer,
@@ -69,7 +70,16 @@ class Class(Base):
     name: Mapped[str] = mapped_column(String(200))
     teacher_id: Mapped[uuid.UUID] = mapped_column(Uuid)  # lives in people-service: no foreign key
     room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id", ondelete="RESTRICT"))
-    weekday: Mapped[str] = mapped_column(String(9))
+    weekday: Mapped[Weekday] = mapped_column(
+        # Stored as text; the CHECK above is the database-side guard (migration 0001).
+        Enum(
+            Weekday,
+            native_enum=False,
+            length=9,
+            create_constraint=False,
+            values_callable=lambda days: [day.value for day in days],
+        )
+    )
     start_time: Mapped[time] = mapped_column(Time)
     end_time: Mapped[time] = mapped_column(Time)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

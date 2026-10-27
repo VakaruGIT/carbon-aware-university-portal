@@ -34,21 +34,22 @@ def list_classes(
     if room_id is not None:
         conditions.append(Class.room_id == room_id)
     if weekday is not None:
-        conditions.append(Class.weekday == weekday.value)
+        conditions.append(Class.weekday == weekday)
     rows, total = page(session, Class, limit, offset, *conditions)
     return Page(items=[class_out(row) for row in rows], total=total, limit=limit, offset=offset)
 
 
 @router.post("", response_model=ClassOut, status_code=201)
 def create_class(body: ClassIn, response: Response, session: SessionDep):
+    # Teacher first: no database connection is held while we wait for people-service.
+    check_teacher(body.teacher_id)
     if session.get(Room, body.room_id) is None:
         raise unknown_room(body.room_id)
-    check_teacher(body.teacher_id)
     row = Class(
         name=body.name,
         teacher_id=body.teacher_id,
         room_id=body.room_id,
-        weekday=body.weekday.value,
+        weekday=body.weekday,
         start_time=body.start_time,
         end_time=body.end_time,
     )
@@ -65,11 +66,11 @@ def read_class(class_id: uuid.UUID, session: SessionDep):
 
 @router.patch("/{class_id}", response_model=ClassOut)
 def change_class(class_id: uuid.UUID, body: ClassPatch, session: SessionDep):
-    row = get_or_404(session, Class, class_id, "class")
     # not model_dump(): it would turn the times into "HH:MM" strings
     changes = {field: getattr(body, field) for field in body.model_fields_set}
-    if "weekday" in changes:
-        changes["weekday"] = changes["weekday"].value
+    if "teacher_id" in changes:  # before any query: no connection held during the HTTP call
+        check_teacher(changes["teacher_id"])
+    row = get_or_404(session, Class, class_id, "class")
     start = changes.get("start_time", row.start_time)
     end = changes.get("end_time", row.end_time)
     if end <= start:
@@ -77,8 +78,6 @@ def change_class(class_id: uuid.UUID, body: ClassPatch, session: SessionDep):
         raise ApiError(ErrorType.VALIDATION_ERROR, 422, "One or more fields are invalid.", fields)
     if "room_id" in changes and session.get(Room, changes["room_id"]) is None:
         raise unknown_room(changes["room_id"])
-    if "teacher_id" in changes:
-        check_teacher(changes["teacher_id"])
     for field, value in changes.items():
         setattr(row, field, value)
     commit(session, on_foreign_key=unknown_room(changes.get("room_id", row.room_id)))

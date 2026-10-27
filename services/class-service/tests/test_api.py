@@ -121,6 +121,8 @@ def test_class_end_must_be_after_start_and_weekday_valid(client, people):
         {"start_time": "10:00", "end_time": "10:00"},
         {"weekday": "Monday"},
         {"start_time": "10:00:30"},
+        {"end_time": "11:00Z"},
+        {"start_time": "10:00+02:00", "end_time": "11:00+01:00"},
     ):
         response = client.post("/classes", json=class_body(r["id"], **fields))
         assert_problem(response, 422, "validation_error")
@@ -132,6 +134,41 @@ def test_unknown_teacher_is_422_and_nothing_is_saved(client, people):
     body = class_body(r["id"], teacher_id=str(uuid.uuid4()))
     assert_problem(client.post("/classes", json=body), 422, "unknown_teacher")
     assert client.get("/classes").json()["total"] == 0
+
+
+def test_validation_errors_name_the_field(client, people):
+    r = room(client)
+    late = class_body(r["id"], start_time="11:00", end_time="10:00")
+    error = assert_problem(client.post("/classes", json=late), 422, "validation_error")
+    assert [e["field"] for e in error["errors"]] == ["end_time"]
+    created = make_class(client, r["id"])
+    error = assert_problem(
+        client.patch(f"/classes/{created['id']}", json={"name": None}), 422, "validation_error"
+    )
+    assert [e["field"] for e in error["errors"]] == ["name"]
+    error = assert_problem(
+        client.patch(f"/classes/{created['id']}", json={"start_time": "12:00"}),
+        422,
+        "validation_error",
+    )
+    assert error["errors"][0]["field"] == "end_time"
+
+
+def test_database_check_failure_is_422_not_500(client):
+    """Two PATCHes can race past the end-after-start check; the database CHECK then fires and
+    commit() must turn it into 422 (a room with capacity 0 trips the same path)."""
+    from sqlalchemy.orm import Session
+
+    from app.crud import commit
+    from app.db import get_engine
+    from app.errors import ApiError
+    from app.models import Room
+
+    with Session(get_engine()) as session:
+        session.add(Room(name="Broken", building="Main", capacity=0))
+        with pytest.raises(ApiError) as caught:
+            commit(session)
+    assert (caught.value.status, caught.value.type) == (422, "validation_error")
 
 
 @pytest.mark.parametrize(
@@ -245,6 +282,8 @@ def test_error_shape(client):
     bad = client.post("/rooms", content=b"{oops", headers={"content-type": "application/json"})
     assert_problem(bad, 400, "malformed_request")
     assert_problem(client.delete(f"/classes/{missing}"), 404, "not_found")
+    for response in (client.get("/rooms/not-a-uuid"), bad):
+        assert "select" not in response.text.lower() and "psycopg" not in response.text.lower()
 
 
 def test_ready_and_unexpected_error(client, monkeypatch):

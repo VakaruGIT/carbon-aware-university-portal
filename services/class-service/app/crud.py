@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Sequence
 
-from psycopg.errors import ForeignKeyViolation, UniqueViolation
+from psycopg.errors import CheckViolation, ForeignKeyViolation, UniqueViolation
 from sqlalchemy import ColumnElement, and_, func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -20,15 +20,19 @@ def get_or_404[T: Base](session: Session, model: type[T], item_id: uuid.UUID, wh
 
 
 def commit(session: Session, on_foreign_key: ApiError | None = None) -> None:
-    """Commit; a duplicate room name becomes 409 and a foreign-key failure becomes
-    `on_foreign_key`. Anything else is raised as it is."""
+    """Commit; a duplicate room name becomes 409, a failed CHECK (capacity, times) becomes 422
+    and a foreign-key failure becomes `on_foreign_key`. Anything else is raised as it is."""
     try:
         session.commit()
     except IntegrityError as error:
         session.rollback()
-        if isinstance(error.orig, UniqueViolation):
+        constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", "") or ""
+        if isinstance(error.orig, UniqueViolation) and constraint == "uq_rooms_name":
             detail = "A room with this name already exists."
             raise ApiError(ErrorType.ROOM_NAME_TAKEN, 409, detail) from error
+        if isinstance(error.orig, CheckViolation):
+            detail = "One or more fields are invalid."
+            raise ApiError(ErrorType.VALIDATION_ERROR, 422, detail) from error
         if isinstance(error.orig, ForeignKeyViolation) and on_foreign_key is not None:
             raise on_foreign_key from error
         raise

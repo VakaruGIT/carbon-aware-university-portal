@@ -10,7 +10,8 @@ from pydantic import (
     Field,
     PlainSerializer,
     StringConstraints,
-    model_validator,
+    ValidationInfo,
+    field_validator,
 )
 
 from app.models import Class, Room, Weekday
@@ -23,8 +24,8 @@ def text(max_length: int):
 
 
 def whole_minutes(value: time) -> time:
-    if value.second or value.microsecond:
-        raise ValueError("use HH:MM")
+    if value.tzinfo is not None or value.second or value.microsecond:
+        raise ValueError("use HH:MM, without seconds or time zone")
     return value
 
 
@@ -41,12 +42,13 @@ ClockTime = Annotated[
 class _Patch(BaseModel):
     """PATCH body: send only what changes; a sent field must not be null."""
 
-    @model_validator(mode="after")
-    def sent_fields_are_not_null(self):
-        for field in self.model_fields_set:
-            if getattr(self, field) is None:
-                raise ValueError(f"{field} cannot be null")
-        return self
+    @field_validator("*", mode="before")
+    @classmethod
+    def sent_fields_are_not_null(cls, value, info: ValidationInfo):
+        # Runs only for fields that are sent, so the error names the field.
+        if value is None:
+            raise ValueError(f"{info.field_name} cannot be null")
+        return value
 
 
 class RoomIn(BaseModel):
@@ -78,11 +80,13 @@ class ClassIn(BaseModel):
     start_time: ClockTime
     end_time: ClockTime
 
-    @model_validator(mode="after")
-    def end_after_start(self):
-        if self.end_time <= self.start_time:
+    @field_validator("end_time")
+    @classmethod
+    def end_after_start(cls, value: time, info: ValidationInfo) -> time:
+        start = info.data.get("start_time")  # missing when start_time was invalid itself
+        if start is not None and value <= start:
             raise ValueError("end_time must be after start_time")
-        return self
+        return value
 
 
 class ClassPatch(_Patch):

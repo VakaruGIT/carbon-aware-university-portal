@@ -63,7 +63,7 @@ def seed(session: Session, teachers: dict[str, uuid.UUID] | None) -> dict[str, i
                 name=name,
                 teacher_id=teacher_id,
                 room_id=room_id,
-                weekday=weekday.value,
+                weekday=weekday,
                 start_time=time(*start),
                 end_time=time(*end),
             )
