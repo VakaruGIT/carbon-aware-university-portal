@@ -15,7 +15,7 @@ time) and serves them over REST. A class refers to its teacher by id; class-serv
 Stateless, so it is **carbon-aware** and the region-scheduler moves it between regions; its
 data lives in PostgreSQL on the platform node (database `classes`, role `classes`).
 
-> Status: documentation only. Code follows after the docs are approved (Rule 0).
+> Status: implemented; automated tests pass. The live checks in "Done when" (region move, outages) are still to be run in k3d.
 
 ## API
 
@@ -63,31 +63,31 @@ Class:
 }
 ```
 
-| Field                            | Rules                                                                                   |
-| -------------------------------- | --------------------------------------------------------------------------------------- |
-| room `name`                      | required, 1–100 characters after trimming, unique ignoring case (`409 room_name_taken`) |
-| room `building`                  | required, 1–100 characters                                                              |
-| room `capacity`                  | required, integer **greater than 0**                                                    |
-| class `name`                     | required, 1–200 characters after trimming                                               |
-| class `teacher_id`               | required UUID; must exist in people-service (checked on create and when changed)        |
-| class `room_id`                  | required UUID of an existing room (`422 unknown_room` otherwise)                        |
-| class `weekday`                  | required, `Weekday` enum: `monday` … `sunday`                                           |
-| class `start_time`, `end_time`   | required `HH:MM` (24 h, campus local time); `end_time` after `start_time`               |
-| `id`, `created_at`, `updated_at` | set by the service; never accepted from the client                                      |
+| Field                            | Rules                                                                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| room `name`                      | required, 1–100 characters after trimming, unique ignoring case (`409 room_name_taken`)             |
+| room `building`                  | required, 1–100 characters                                                                          |
+| room `capacity`                  | required, integer **greater than 0**                                                                |
+| class `name`                     | required, 1–200 characters after trimming                                                           |
+| class `teacher_id`               | required UUID; must exist in people-service (checked on create and when changed)                    |
+| class `room_id`                  | required UUID of an existing room (`422 unknown_room` otherwise)                                    |
+| class `weekday`                  | required, `Weekday` enum: `monday` … `sunday`                                                       |
+| class `start_time`, `end_time`   | required `HH:MM` (24 h, campus local time, no seconds, no time zone); `end_time` after `start_time` |
+| `id`, `created_at`, `updated_at` | set by the service; never accepted from the client                                                  |
 
 Errors (examples; the full list is in decision 017):
 
-| Case                                                            | Status | `type`                             |
-| --------------------------------------------------------------- | ------ | ---------------------------------- |
-| unknown id                                                      | `404`  | `not_found`                        |
-| id is not a UUID, capacity ≤ 0, end before start, bad weekday   | `422`  | `validation_error` (with `errors`) |
-| `teacher_id` not found in people-service                        | `422`  | `unknown_teacher`                  |
-| `room_id` not found                                             | `422`  | `unknown_room`                     |
-| room name already used                                          | `409`  | `room_name_taken`                  |
-| delete a room that a class uses                                 | `409`  | `room_in_use`                      |
-| body is not valid JSON                                          | `400`  | `malformed_request`                |
-| database not reachable (`/ready`, any call)                     | `503`  | `service_unavailable`              |
-| people-service unreachable, slow or `5xx` (write to `/classes`) | `503`  | `service_unavailable`              |
+| Case                                                                                      | Status | `type`                             |
+| ----------------------------------------------------------------------------------------- | ------ | ---------------------------------- |
+| unknown id                                                                                | `404`  | `not_found`                        |
+| id is not a UUID, capacity ≤ 0, end before start, bad weekday                             | `422`  | `validation_error` (with `errors`) |
+| `teacher_id` not found in people-service                                                  | `422`  | `unknown_teacher`                  |
+| `room_id` not found                                                                       | `422`  | `unknown_room`                     |
+| room name already used                                                                    | `409`  | `room_name_taken`                  |
+| delete a room that a class uses                                                           | `409`  | `room_in_use`                      |
+| body is not valid JSON                                                                    | `400`  | `malformed_request`                |
+| database not reachable (`/ready`, any call)                                               | `503`  | `service_unavailable`              |
+| people-service unreachable, slow or any answer except `200` / `404` (write to `/classes`) | `503`  | `service_unavailable`              |
 
 No response ever contains SQL, driver text or people-service internals.
 

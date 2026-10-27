@@ -26,7 +26,7 @@ people-service.
 - **`teacher_id` has no database foreign key** (it lives in another database). On
   `POST /classes` and on `PATCH /classes/{id}` when `teacher_id` changes, class-service calls
   `GET /teachers/{id}` on people-service. `404` there → `422 unknown_teacher`; people-service
-  unreachable, slow (timeout 2 s) or answering any `5xx` → `503 service_unavailable`. Reading classes never calls
+  unreachable, slow (timeout 2 s) or answering anything except `200` / `404` → `503 service_unavailable`. Reading classes never calls
   people-service.
 - **A room used by a class cannot be deleted**: `409 room_in_use`.
 - **Same-room overlaps are not checked.** Building a timetable without clashes is the job of

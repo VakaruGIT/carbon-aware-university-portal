@@ -36,11 +36,11 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] migrations (Alembic), small seed data for the demo
   - [x] vital tests: create + read, unique email
   - [x] chart (carbon-aware, migration hook Job), CI, live test: region move west → south with 0 of 1433 requests failed, database outage → `503` without restarts
-- [ ] **class-service** — classes and rooms
-  - [ ] tables: `rooms` (id, name, building, capacity, created_at, updated_at), `classes` (id, name, teacher_id, room_id, weekday, start_time, end_time, created_at, updated_at)
-  - [ ] `teacher_id` checked against people-service on create / change ([decision 021](docs/decisions/021-class-service.md))
-  - [ ] REST API: create / list / get / update / delete
-  - [ ] vital tests: create + read, capacity > 0, end after start, unknown teacher → 422, people-service down → 503, room in use → 409, migrations, seed
+- [~] **class-service** — classes and rooms
+  - [x] tables: `rooms` (id, name, building, capacity, created_at, updated_at), `classes` (id, name, teacher_id, room_id, weekday, start_time, end_time, created_at, updated_at)
+  - [x] `teacher_id` checked against people-service on create / change ([decision 021](docs/decisions/021-class-service.md))
+  - [x] REST API: create / list / get / update / delete
+  - [x] vital tests: create + read, capacity > 0, end after start, unknown teacher → 422, people-service down → 503, room in use → 409, migrations, seed
   - [ ] chart (carbon-aware, migration hook Job), CI, live test: region move, database outage
 - [ ] **Teacher UI** (React) — minimal: login, logout, "logged in as …" page
 
