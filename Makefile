@@ -6,7 +6,7 @@ PORT ?= 8000
 NAMESPACE := carbon-portal
 MONITORING_NAMESPACE := monitoring
 # Our services, in deploy order (each has services/<name>/ and deploy/helm/<name>/).
-SERVICES := carbon-service region-scheduler demo people-service auth-service
+SERVICES := carbon-service region-scheduler demo people-service auth-service class-service teacher-ui
 # Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
 POSTGRES_DBS := auth people classes
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
@@ -56,7 +56,7 @@ up: ## Start everything that is not running yet (cluster, Postgres, monitoring, 
 		$(M) deploy SERVICE=$$s HELM_ARGS="$$args" || exit 1; \
 	done
 	@$(M) status
-	@echo "Ready. Showcase: http://demo.localhost:8080  Grafana: http://grafana.localhost:8080  Logins: make passwords"
+	@echo "Ready. Showcase: http://demo.localhost:8080  Teacher UI: http://teacher.localhost:8080  Grafana: http://grafana.localhost:8080  Logins: make passwords"
 
 down: ## Delete the cluster (all data in it is lost)
 	k3d cluster delete $(CLUSTER_NAME)
