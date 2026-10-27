@@ -15,7 +15,7 @@ time) and serves them over REST. A class refers to its teacher by id; class-serv
 Stateless, so it is **carbon-aware** and the region-scheduler moves it between regions; its
 data lives in PostgreSQL on the platform node (database `classes`, role `classes`).
 
-> Status: implemented; automated tests pass. The live checks in "Done when" (region move, outages) are still to be run in k3d.
+> Status: implemented. Automated tests pass; live-tested on Linux in k3d on 2026-10-27: south → west move with 0 of 1421 requests failed, people-service at 0 replicas → `POST /classes` gives `503` while reads stay `200`, `postgres-0` deleted → `/ready` `503`, no restarts, data kept. macOS and Windows are untested.
 
 ## API
 
