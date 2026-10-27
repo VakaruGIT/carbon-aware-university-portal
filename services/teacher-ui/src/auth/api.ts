@@ -35,6 +35,10 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
       body?.detail ?? response.statusText,
     );
   }
+  if (body === null || typeof body !== "object") {
+    // A 2xx that is not JSON (a proxy error page, an empty answer) is not an auth-service answer.
+    throw new ApiError(response.status, "bad_response", "The server sent an unexpected answer.");
+  }
   return body as T;
 }
 

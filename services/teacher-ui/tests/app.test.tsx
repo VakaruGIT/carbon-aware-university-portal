@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { vi } from "vitest";
 
 import App from "../src/App";
@@ -47,19 +48,22 @@ test("a wrong password shows an error and keeps the login form", async () => {
   expect(sessionStorage.length).toBe(0);
 });
 
-test("a student is told the portal is for teachers", async () => {
-  const calls = fakeAuthService({
-    "POST /login": () => json(200, pair("student")),
-    "POST /logout": () => new Response(null, { status: 204 }),
-  });
-  render(<App session={createSession()} />);
+test.each(["student", "admin"] as const)(
+  "a %s is told the portal is for teachers",
+  async (role) => {
+    const calls = fakeAuthService({
+      "POST /login": () => json(200, pair(role)),
+      "POST /logout": () => new Response(null, { status: 204 }),
+    });
+    render(<App session={createSession()} />);
 
-  await logIn("stud@uni.example");
+    await logIn("stud@uni.example");
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("This portal is for teachers.");
-  expect(screen.queryByText(/Logged in as/)).not.toBeInTheDocument();
-  expect(count(calls, "POST", "/logout")).toBe(1);
-});
+    expect(await screen.findByRole("alert")).toHaveTextContent("This portal is for teachers.");
+    expect(screen.queryByText(/Logged in as/)).not.toBeInTheDocument();
+    expect(count(calls, "POST", "/logout")).toBe(1);
+  },
+);
 
 test("after a reload the stored session is restored without asking for a password", async () => {
   sessionStorage.setItem(REFRESH_KEY, "refresh-old");
@@ -83,4 +87,21 @@ test("after a reload an expired session shows the login form", async () => {
   expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+});
+
+test("React's double effect in development restores the session with one refresh", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  const calls = fakeAuthService({
+    "POST /refresh": () => json(200, pair("teacher", 2)),
+    "GET /me": () => json(200, me()),
+  });
+
+  render(
+    <StrictMode>
+      <App session={createSession()} />
+    </StrictMode>,
+  );
+
+  expect(await screen.findByText("ana@uni.example")).toBeInTheDocument();
+  expect(count(calls, "POST", "/refresh")).toBe(1);
 });

@@ -11,6 +11,29 @@ import type { Me, Role, TokenPair } from "./types";
 
 export const REFRESH_KEY = "teacher-ui.refresh_token";
 
+/** What the session needs from a storage; sessionStorage fits. */
+export interface TokenStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+/** sessionStorage, or a plain in-memory store when the browser blocks site storage (the
+ * session then lasts until the page is reloaded instead of crashing the app). */
+export function browserStore(): TokenStore {
+  try {
+    sessionStorage.getItem(REFRESH_KEY);
+    return sessionStorage;
+  } catch {
+    const memory = new Map<string, string>();
+    return {
+      getItem: (key) => memory.get(key) ?? null,
+      setItem: (key, value) => void memory.set(key, value),
+      removeItem: (key) => void memory.delete(key),
+    };
+  }
+}
+
 const ALLOWED_ROLE: Role = "teacher";
 
 /** The credentials are valid, but the account is not a teacher's. */
@@ -21,7 +44,7 @@ export class WrongRoleError extends Error {
   }
 }
 
-export function createSession(storage: Storage = sessionStorage) {
+export function createSession(storage: TokenStore = browserStore()) {
   let accessToken: string | null = null;
   let refreshing: Promise<TokenPair> | null = null;
 
@@ -77,7 +100,14 @@ export function createSession(storage: Storage = sessionStorage) {
       const pair = await api.login(email, password);
       await acceptOnlyTeachers(pair);
       remember(pair);
-      return api.me(pair.access_token);
+      try {
+        return await api.me(pair.access_token);
+      } catch {
+        // Logged in but the profile cannot be read: do not leave a half session behind.
+        forget();
+        await api.logout(pair.refresh_token).catch(() => undefined);
+        throw new api.ApiError(502, "profile_unavailable", "The profile could not be loaded.");
+      }
     },
 
     /** The logged-in teacher, restoring the session after a reload when there is a
@@ -86,14 +116,19 @@ export function createSession(storage: Storage = sessionStorage) {
       if (accessToken === null) {
         await refreshTokens();
       }
+      const used = accessToken!;
       try {
-        return await api.me(accessToken!);
+        return await api.me(used);
       } catch (error) {
         if (!(error instanceof api.ApiError) || error.status !== 401) {
           throw error;
         }
       }
-      await refreshTokens();
+      // Another call may have refreshed while this one was in flight: then its new token is
+      // simply used; refreshing again would waste a rotation.
+      if (accessToken === used) {
+        await refreshTokens();
+      }
       return api.me(accessToken!);
     },
 
@@ -104,6 +139,8 @@ export function createSession(storage: Storage = sessionStorage) {
 
     /** Log out. The local state is cleared even if the server cannot be reached. */
     async signOut(): Promise<void> {
+      // A refresh still running would store a new token after the logout.
+      await refreshing?.catch(() => undefined);
       const stored = storage.getItem(REFRESH_KEY);
       forget();
       if (stored !== null) {

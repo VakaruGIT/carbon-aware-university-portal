@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 
 import { ApiError } from "../src/auth/api";
-import { REFRESH_KEY, WrongRoleError, createSession } from "../src/auth/session";
+import { REFRESH_KEY, WrongRoleError, browserStore, createSession } from "../src/auth/session";
 import { count, fakeAuthService, json, me, pair, problem } from "./helpers";
 
 afterEach(() => {
@@ -142,4 +142,91 @@ test("logout sends the stored refresh token", async () => {
 
   expect(calls[0].body).toEqual({ refresh_token: "refresh-1" });
   expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+});
+
+test("logging out while a refresh is running does not bring the session back", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+  const calls = fakeAuthService({
+    "POST /refresh": async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return json(200, pair("teacher", 2));
+    },
+    "GET /me": () => json(200, me()),
+    "POST /logout": () => new Response(null, { status: 204 }),
+  });
+  const session = createSession();
+
+  const restoring = session.currentUser().catch(() => null);
+  await session.signOut();
+  await restoring;
+
+  expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+  // the token the refresh issued is the one that is revoked
+  expect(calls.find((c) => c.path === "/logout")?.body).toEqual({ refresh_token: "refresh-2" });
+});
+
+test("a late 401 after another call already refreshed does not rotate the token again", async () => {
+  let expired = false;
+  let stale = 0; // calls that were sent with the expired access token
+  const calls = fakeAuthService({
+    "POST /login": () => json(200, pair("teacher", 1)),
+    "POST /refresh": () => json(200, pair("teacher", 2)),
+    "GET /me": async (call) => {
+      if (expired && call.authorization === "Bearer access-1") {
+        stale += 1;
+        // the first call is rejected at once, the second one only after the refresh is done
+        await new Promise((resolve) => setTimeout(resolve, stale === 1 ? 5 : 80));
+        return problem(401);
+      }
+      return json(200, me());
+    },
+  });
+  const session = createSession();
+  await session.signIn("ana@uni.example", "password-123");
+  expired = true;
+
+  const [a, b] = await Promise.all([session.currentUser(), session.currentUser()]);
+
+  expect(a.email).toBe(b.email);
+  expect(stale).toBe(2);
+  expect(count(calls, "POST", "/refresh")).toBe(1);
+});
+
+test("a 200 that is not JSON is an error, not a null user", async () => {
+  fakeAuthService({
+    "POST /login": () => new Response("<html>proxy error</html>", { status: 200 }),
+  });
+
+  await expect(createSession().signIn("ana@uni.example", "password-123")).rejects.toMatchObject({
+    type: "bad_response",
+  });
+  expect(sessionStorage.length).toBe(0);
+});
+
+test("if the profile cannot be loaded after login, no half session is left", async () => {
+  const calls = fakeAuthService({
+    "POST /login": () => json(200, pair("teacher")),
+    "GET /me": () => problem(500, "internal_error"),
+    "POST /logout": () => new Response(null, { status: 204 }),
+  });
+
+  await expect(createSession().signIn("ana@uni.example", "password-123")).rejects.toMatchObject({
+    status: 502,
+  });
+  expect(sessionStorage.length).toBe(0);
+  expect(count(calls, "POST", "/logout")).toBe(1);
+});
+
+test("blocked browser storage falls back to memory instead of crashing", () => {
+  vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+
+  const store = browserStore();
+  store.setItem(REFRESH_KEY, "refresh-1");
+
+  expect(store.getItem(REFRESH_KEY)).toBe("refresh-1");
+  store.removeItem(REFRESH_KEY);
+  expect(store.getItem(REFRESH_KEY)).toBeNull();
+  vi.restoreAllMocks();
 });
