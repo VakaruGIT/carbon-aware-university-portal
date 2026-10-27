@@ -2,7 +2,8 @@
 
 Roadmap step 10 (done early, before step 5). Decision:
 [009 — CI/CD with GitHub Actions](../../docs/decisions/009-ci-cd-github-actions.md),
-[020 — on PRs only changed services](../../docs/decisions/020-ci-affected-services-only.md).
+[023 — web UIs next to the Python services](../../docs/decisions/023-ci-node-uis.md)
+(replaces [020](../../docs/decisions/020-ci-affected-services-only.md), whose rules it keeps).
 
 CI checks every change automatically on GitHub's servers. Nothing runs on our PCs.
 CD (deploy to the local k3d cluster through a self-hosted runner) is step 11, later.
@@ -18,31 +19,37 @@ A new push to the same PR cancels the older, still-running check.
 
 ## Jobs (`ci.yml`)
 
-| Job                  | Steps                                                                          | Fails when                                                                  |
-| -------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `changes`            | `git diff` against the PR base → list of services to check                     | never (it only decides)                                                     |
-| `format`             | `npx prettier --check .`                                                       | Markdown / YAML / JSON not formatted                                        |
-| `helm`               | `helm lint` every chart in `deploy/helm/`                                      | a chart is broken                                                           |
-| `deploy-tests`       | `uv sync` → `ruff check` → `ruff format --check` → `pytest` in `deploy/tests/` | a chart or `values.yaml` breaks a rule (placement, ServiceMonitor, secrets) |
-| `python (<service>)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest`                    | lint error, unformatted code, failing test                                  |
-| `image (<service>)`  | `docker build`; on `main` also push to GHCR                                    | Dockerfile does not build                                                   |
+| Job                  | Steps                                                                                                             | Fails when                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `changes`            | `git diff` against the PR base → lists `python`, `node` and `services` to check                                   | never (it only decides)                                                     |
+| `format`             | `npx prettier --check .`                                                                                          | Markdown / YAML / JSON not formatted                                        |
+| `helm`               | `helm lint` every chart in `deploy/helm/`                                                                         | a chart is broken                                                           |
+| `deploy-tests`       | `uv sync` → `ruff check` → `ruff format --check` → `pytest` in `deploy/tests/`                                    | a chart or `values.yaml` breaks a rule (placement, ServiceMonitor, secrets) |
+| `python (<service>)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest`                                                       | lint error, unformatted code, failing test                                  |
+| `node (<ui>)`        | `npm ci` → `npm run typecheck` → `npm test` in `services/<ui>`                                                    | type error, failing test (a UI must define both scripts)                    |
+| `image (<service>)`  | `docker build` of `services/<name>/Dockerfile` (needed for Python and Node projects); on `main` also push to GHCR | Dockerfile does not build                                                   |
 
-`python` and `image` run once per service (a matrix). `image` starts only after `python`
-passed for that service. The matrix is not written in `ci.yml`: every folder in `services/`
-with a `pyproject.toml` is a service, so a new service is checked without editing the
-workflow.
+`python`, `node` and `image` run once per project (a matrix). The matrix is not written in
+`ci.yml`: a folder in `services/` with a `pyproject.toml` is a Python service, one with a
+`package.json` is a Node UI (it commits its `package-lock.json`), so a new one is checked
+without editing the workflow. `python` and `node` are skipped when their list is empty (an
+empty matrix would fail). `image` builds every checked project and starts unless `python` or
+`node` failed; a skipped one does not stop it.
 
-## Which services a run checks (decision 020)
+## Which projects a run checks (decisions 020, 023)
 
-| Change                                                                      | `python` / `image` run for |
-| --------------------------------------------------------------------------- | -------------------------- |
-| PR touches files in `services/auth-service/`                                | auth-service only          |
-| PR touches only docs, charts, the Makefile …                                | no service (skipped)       |
-| PR touches `.github/workflows/ci.yml` or `deploy/helm/postgres/values.yaml` | all services               |
-| push to `main` (a merged PR)                                                | all services               |
+| Change                                                                      | jobs run for              |
+| --------------------------------------------------------------------------- | ------------------------- |
+| PR touches files in `services/auth-service/`                                | auth-service only         |
+| PR touches files in a UI folder such as `services/teacher-ui/`              | that UI (`node`, `image`) |
+| PR touches only docs, charts, the Makefile …                                | no service (skipped)      |
+| PR touches `.github/workflows/ci.yml` or `deploy/helm/postgres/values.yaml` | everything                |
+| push to `main` (a merged PR)                                                | everything                |
 
 `format`, `helm` and `deploy-tests` run on every PR. The `changes` job prints its choice in
-the log (`services: [...]`). Why `main` still checks everything: decision 020.
+the log (`python`, `node`, `services`). Why `main` still checks everything: decision 020 (kept
+in 023). A newer push cancels a running PR check, but not a run on `main` that is already
+running (it may be pushing images); a queued one is replaced by the next push.
 
 ## Images (GHCR)
 
@@ -71,6 +78,8 @@ ghcr.io/dumitrulunic/<service>:latest
 | ruff check   | `uv run ruff check --fix .`                    |
 | ruff format  | `uv run ruff format .`                         |
 | pytest       | `uv run pytest`                                |
+| typecheck    | `npm run typecheck` (in the UI folder)         |
+| npm test     | `npm test` (in the UI folder)                  |
 | helm lint    | `helm lint deploy/helm/<service>`              |
 | deploy-tests | `uv run pytest` in `deploy/tests/`             |
 | docker build | `make dev SERVICE=<service>`                   |
