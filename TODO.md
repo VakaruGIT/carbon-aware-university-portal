@@ -45,10 +45,10 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 - [x] **CI for UIs** (roadmap 18a, before the Teacher UI code) — [decision 023](docs/decisions/023-ci-node-uis.md) (supersedes the service discovery of 020)
   - [x] `ci.yml`: `changes` outputs `python`, `node`, `services`; new `node (<ui>)` job; `image` builds both kinds
   - [x] try the `changes` job's shell step locally on folders with `package.json` / `pyproject.toml`; update `.github/workflows/README.md`
-- [ ] **Teacher UI** (React) — minimal: login, logout, "logged in as …" page ([decision 022](docs/decisions/022-teacher-ui.md))
-  - [ ] app: login, refresh on reload, logout, wrong role refused; Vitest tests
-  - [ ] image (node build → nginx, `/api/auth` proxy, `/health`), chart + Ingress `teacher.localhost`, chart tests
-  - [ ] live test: teacher login works, student refused, region move with 0 failed requests
+- [x] **Teacher UI** (React) — minimal: login, logout, "logged in as …" page ([decision 022](docs/decisions/022-teacher-ui.md))
+  - [x] app: login, refresh on reload, logout, wrong role refused; Vitest tests
+  - [x] image (node build → nginx, `/api/auth` proxy, `/health`), chart + Ingress `teacher.localhost`, chart tests
+  - [x] live test: teacher login works, student refused, region move with 0 failed requests
 
 ---
 

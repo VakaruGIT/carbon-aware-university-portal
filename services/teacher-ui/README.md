@@ -13,7 +13,7 @@ three role UIs; the Student UI and Admin UI (steps 19–20) copy its structure.
 A static React app served by nginx, so it is stateless: **carbon-aware**, moved between
 regions by the region-scheduler, 2 replicas.
 
-> Status: implemented; automated tests pass. The live checks in "Done when" are still to be run in k3d.
+> Status: implemented. Automated tests pass; live-tested on Linux in k3d and Chrome on 2026-10-27: teacher login, student refused, reload keeps the login, logout, proxy allow-list, security headers, and a west → south region move with 0 of 3328 requests failed. macOS and Windows are untested.
 
 ## Screens and flow
 
