@@ -1,0 +1,6 @@
+apiVersion: v2
+name: teacher-ui
+description: Teacher web UI (React + nginx), carbon-aware, reaches auth-service through its own proxy
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
