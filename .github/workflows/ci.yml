@@ -7,10 +7,11 @@ on:
   push:
     branches: [main]
 
-# A new push to the same branch cancels the older, still-running run.
+# A new push to the same PR cancels the older, still-running run. Runs on main are never
+# cancelled: one may be in the middle of pushing images.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Read-only by default; jobs that need more ask for it themselves.
 permissions:
@@ -56,11 +57,13 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
-  # Which services to check (decision 020): on a PR only those with changed files, on main all.
+  # Which services to check (decisions 020, 023): on a PR only those with changed files, on main all.
   changes:
     name: changed services
     runs-on: ubuntu-latest
     outputs:
+      python: ${{ steps.pick.outputs.python }}
+      node: ${{ steps.pick.outputs.node }}
       services: ${{ steps.pick.outputs.services }}
     steps:
       - uses: actions/checkout@v4
@@ -74,37 +77,51 @@ jobs:
         run: |
           # Runs with `bash -e`: loops use `if`, because a final `test && echo` that is false
           # would end the loop with status 1 and fail the job.
-          # Every folder in services/ with a pyproject.toml is a service.
-          all=$(for d in services/*/; do
+          # Decision 023: a folder in services/ with a pyproject.toml is a Python service,
+          # one with a package.json is a Node UI.
+          all_python=$(for d in services/*/; do
             if [ -f "$d/pyproject.toml" ]; then basename "$d"; fi; done)
+          all_node=$(for d in services/*/; do
+            if [ -f "$d/package.json" ]; then basename "$d"; fi; done)
+          # Prints the names from the list in $1 that have a changed file in $changed.
+          changed_only() {
+            for s in $1; do
+              if echo "$changed" | grep -q "^services/$s/"; then echo "$s"; fi; done
+          }
           if [ "$EVENT" != "pull_request" ]; then
-            picked="$all"
-            echo "push to main: all services"
+            python="$all_python"
+            node="$all_node"
+            echo "push to main: everything"
           else
             changed=$(git diff --name-only "$BASE...$HEAD")
-            # Files every service depends on: the workflow itself, and the Postgres image tag
+            # Files every project depends on: the workflow itself, and the Postgres image tag
             # the service tests start.
             if echo "$changed" | grep -qxE '\.github/workflows/ci\.yml|deploy/helm/postgres/values\.yaml'; then
-              picked="$all"
-              echo "a shared file changed: all services"
+              python="$all_python"
+              node="$all_node"
+              echo "a shared file changed: everything"
             else
-              picked=$(for s in $all; do
-                if echo "$changed" | grep -q "^services/$s/"; then echo "$s"; fi; done)
+              python=$(changed_only "$all_python")
+              node=$(changed_only "$all_node")
             fi
           fi
-          json=$(printf '%s\n' $picked | jq -Rnc '[inputs | select(length > 0)]')
-          echo "services: $json"
-          echo "services=$json" >> "$GITHUB_OUTPUT"
+          services=$(printf '%s\n' $python $node | sort -u)
+          to_json() { printf '%s\n' $1 | jq -Rnc '[inputs | select(length > 0)]'; }
+          echo "python: $(to_json "$python")"
+          echo "node: $(to_json "$node")"
+          echo "python=$(to_json "$python")" >> "$GITHUB_OUTPUT"
+          echo "node=$(to_json "$node")" >> "$GITHUB_OUTPUT"
+          echo "services=$(to_json "$services")" >> "$GITHUB_OUTPUT"
 
   python:
     name: python (${{ matrix.service }})
     needs: changes
-    if: needs.changes.outputs.services != '[]'
+    if: needs.changes.outputs.python != '[]' # an empty matrix would fail, not skip
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJSON(needs.changes.outputs.services) }}
+        service: ${{ fromJSON(needs.changes.outputs.python) }}
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
@@ -119,10 +136,38 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
+  node:
+    name: node (${{ matrix.ui }})
+    needs: changes
+    if: needs.changes.outputs.node != '[]' # an empty matrix would fail, not skip
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ui: ${{ fromJSON(needs.changes.outputs.node) }}
+    defaults:
+      run:
+        working-directory: services/${{ matrix.ui }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/${{ matrix.ui }}/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
   image:
     name: image (${{ matrix.service }})
-    needs: [changes, python] # build only if the service's checks passed
-    if: needs.changes.outputs.services != '[]'
+    needs: [changes, python, node] # build only if no check failed
+    # A job whose needed job was skipped is skipped too, so the guard is explicit: run unless
+    # cancelled, and unless python or node failed (skipped is fine).
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success'
+      && needs.changes.outputs.services != '[]'
+      && needs.python.result != 'failure' && needs.node.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
