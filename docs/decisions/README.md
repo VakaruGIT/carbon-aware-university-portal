@@ -27,6 +27,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 019 | [auth-service: RS256 JWT, stored refresh tokens, argon2id](019-auth-service-jwt.md)             | Accepted |
 | 020 | [CI: on PRs only changed services](020-ci-affected-services-only.md)                            | Accepted |
 | 021 | [class-service: rooms and classes, teacher checked in people-service](021-class-service.md)     | Accepted |
+| 022 | [Teacher UI: React + nginx, auth-service reached through the UI's own proxy](022-teacher-ui.md) | Proposed |
 
 ## Template
 
