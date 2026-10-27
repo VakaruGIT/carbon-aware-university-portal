@@ -24,8 +24,8 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   } catch {
     throw new ApiError(0, "network_error", "The server is not reachable.");
   }
-  if (response.status === 204) {
-    return undefined as T;
+  if (response.status === 204 && path === "/logout") {
+    return undefined as T; // the only route that answers without a body
   }
   const body = await response.json().catch(() => null);
   if (!response.ok) {

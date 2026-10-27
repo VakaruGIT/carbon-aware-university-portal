@@ -69,5 +69,5 @@ services/<ui>/package-lock.json`), then in `services/<ui>`: `npm ci`, `npm run t
 - The shared-file list is still short; a change to a UI's shared files (for example the root
   `.prettierrc.json`) is only caught by the `format` job and by the run on `main`.
 - One more job in the workflow to maintain; `ci.yml` grows by about thirty lines.
-- The Node version is pinned in the workflow's `node` job (`npm` is the one shipped with that
-  Node); it must be kept equal to the UI's Dockerfile by hand.
+- Node and `npm` versions are pinned in the workflow; they must be kept equal to the UI's
+  Dockerfile by hand (the UI's README says which versions).

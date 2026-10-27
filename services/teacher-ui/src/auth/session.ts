@@ -129,7 +129,10 @@ export function createSession(storage: TokenStore = browserStore()) {
       if (accessToken === used) {
         await refreshTokens();
       }
-      return api.me(accessToken!);
+      if (accessToken === null) {
+        throw new api.ApiError(401, "unauthorized", "Not logged in."); // logged out meanwhile
+      }
+      return api.me(accessToken);
     },
 
     /** True when a refresh token is stored, so a reload may restore the session. */

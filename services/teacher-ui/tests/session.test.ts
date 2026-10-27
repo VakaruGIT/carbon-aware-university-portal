@@ -230,3 +230,12 @@ test("blocked browser storage falls back to memory instead of crashing", () => {
   expect(store.getItem(REFRESH_KEY)).toBeNull();
   vi.restoreAllMocks();
 });
+
+test("a 204 without a body from a route that must answer with JSON is an error", async () => {
+  fakeAuthService({ "POST /login": () => new Response(null, { status: 204 }) });
+
+  await expect(createSession().signIn("ana@uni.example", "password-123")).rejects.toMatchObject({
+    type: "bad_response",
+  });
+  expect(sessionStorage.length).toBe(0);
+});
