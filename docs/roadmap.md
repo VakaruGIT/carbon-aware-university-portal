@@ -39,7 +39,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 14  | auth-service      | JWT, roles student/teacher/admin (Dima), decision 019 | done   |
 | 15  | people-service    | students, teachers (Andrei)                           | done   |
 | 16  | Ingress / gateway | single HTTPS entry point (Dima)                       | todo   |
-| 17  | class-service     | classes, rooms (Andrei)                               | todo   |
+| 17  | class-service     | classes, rooms (Andrei), decision 021                 | docs   |
 | 18  | Teacher UI        | minimal: login, logout (Andrei)                       | todo   |
 | 19  | Student UI        | minimal: login, logout (Dima)                         | todo   |
 | 20  | Admin UI          | minimal: login, logout (Dima)                         | todo   |
