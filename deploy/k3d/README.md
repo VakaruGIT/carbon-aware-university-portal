@@ -46,19 +46,23 @@ k3d, kubectl, make — see [root README → Prerequisites](../../README.md#prere
 
 ## Commands (Makefile)
 
-| Command               | What it does                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `make cluster-up`     | create the cluster from `cluster.yaml` (skips if it exists) and switch kubectl to it |
-| `make cluster-rename` | rename the node containers in Docker (run by `cluster-up`)                           |
-| `make cluster-status` | show nodes with their `role` and `region` labels                                     |
-| `make cluster-down`   | delete the cluster (all data in it is lost)                                          |
+| Command           | What it does                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `make up`         | creates the cluster first (step `cluster-up`), then everything else (root README → Quickstart)      |
+| `make cluster-up` | only the cluster: create it from `cluster.yaml`, or start it if it exists, and switch kubectl to it |
+| `make status`     | show nodes with their `role` and `region` labels, and the pods                                      |
+| `make down`       | delete the cluster (all data in it is lost)                                                         |
+
+`cluster-up` checks first that Docker is running: a stopped Docker would otherwise look like
+"no cluster" and k3d would try to create one. After creating, it renames the node containers
+in Docker to `platform`, `west`, `central`, `south` (step `cluster-rename`).
 
 ## Done when
 
 - `make cluster-up` works on a clean machine with only the prerequisites.
-- `make cluster-status` shows 4 nodes `Ready`: one `role=platform`, and one each of
+- `make status` shows 4 nodes `Ready`: one `role=platform`, and one each of
   `region=west`, `region=central`, `region=south`.
-- `make cluster-down` removes everything; `make cluster-up` again recreates it.
+- `make down` removes everything; `make cluster-up` again recreates it.
 - Works for both team members (Windows + Git Bash, macOS).
 
 No automated tests for this step: it is configuration, checked by the commands above.

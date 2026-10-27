@@ -35,6 +35,28 @@ detection) are built on top of it.
 | [Node.js](https://nodejs.org)                                     | `prettier` format check, React UIs                              | `winget install OpenJS.NodeJS.LTS`     | `brew install node`          |
 | openssl                                                           | random passwords in `make postgres-up` and `make monitoring-up` | included in Git for Windows (Git Bash) | built in                     |
 
+## Quickstart
+
+Docker Desktop must be running. All commands from the repo root; `make help` lists them.
+
+| Command                   | What it does                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `make up`                 | start everything that is not running yet: cluster, PostgreSQL, monitoring, all services (first run ~4 min) |
+| `make up DEMO=1`          | same, with the region-scheduler deciding every 60 s (presentation)                                         |
+| `make up FORCE=1`         | reinstall and rebuild everything, also what is already running                                             |
+| `make deploy SERVICE=<s>` | rebuild one service after a code change and roll it out                                                    |
+| `make status`             | nodes with their region and where every pod runs                                                           |
+| `make passwords`          | logins: Grafana admin and the portal's first admin                                                         |
+| `make dev SERVICE=<s>`    | run one service in plain Docker, no Kubernetes                                                             |
+| `make down`               | delete the cluster (all data in it is lost)                                                                |
+
+Then: showcase `http://demo.localhost:8080`, Teacher UI `http://teacher.localhost:8080`,
+Grafana `http://grafana.localhost:8080`.
+
+The steps of `make up` (`cluster-up`, `postgres-up`, `monitoring-up`, `dashboard-up`,
+`auth-up`) still exist and can be run alone, e.g. after changing a chart's values; they are
+not listed by `make help`. To remove one part: `helm uninstall <release> -n <namespace>`.
+
 ## Stack
 
 Docker · k3d (local Kubernetes) · Helm · GitHub Actions (CI) + self-hosted runner (CD) ·

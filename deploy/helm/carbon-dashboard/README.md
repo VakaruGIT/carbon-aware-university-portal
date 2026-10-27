@@ -106,7 +106,7 @@ Bundesnetzagentur | SMARD.de, CC BY 4.0` (CLAUDE.md rule 9) and the sentence
 
 ```sh
 make dashboard-up      # helm upgrade --install carbon-dashboard, namespace monitoring
-make dashboard-down    # helm uninstall
+helm uninstall carbon-dashboard -n monitoring   # remove it
 ```
 
 Requires `make monitoring-up` first. Open `http://grafana.localhost:8080` →

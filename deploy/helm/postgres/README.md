@@ -71,7 +71,7 @@ env:
 | `nodeSelector` | `role=platform`                                                       | stateful components stay in the home region (decision 007)                                        |
 | `carbon-aware` | not set                                                               | the region-scheduler must never move the database (rule 5)                                        |
 | `replicas`     | `1`                                                                   | one instance (decision 013); a second replica would need replication                              |
-| storage        | PVC `2Gi`, `local-path`                                               | data survives pod restarts and `make postgres-down`                                               |
+| storage        | PVC `2Gi`, `local-path`                                               | data survives pod restarts and `helm uninstall postgres`                                          |
 | probes         | `pg_isready` readiness and liveness                                   | traffic only to a database that accepts connections                                               |
 | resources      | requests `100m` CPU / `128Mi`, limit `512Mi`                          | one small instance on a 16 GB laptop                                                              |
 | security       | non-root user `70`, no privilege escalation, all capabilities dropped | least privilege                                                                                   |
@@ -79,10 +79,10 @@ env:
 
 ## Commands (Makefile)
 
-| Command              | What it does                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------- |
-| `make postgres-up`   | create the Secrets that are missing (random passwords), `helm upgrade --install`, wait until ready |
-| `make postgres-down` | uninstall the release; the volume and the Secrets stay, so `make postgres-up` brings the data back |
+| Command                                    | What it does                                                                                       |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `make postgres-up`                         | create the Secrets that are missing (random passwords), `helm upgrade --install`, wait until ready |
+| `helm uninstall postgres -n carbon-portal` | uninstall the release; the volume and the Secrets stay, so `make postgres-up` brings the data back |
 
 Look inside (admin shell) and take a backup by hand:
 
@@ -160,7 +160,7 @@ With `make cluster-up` done, then `make postgres-up`:
    and a wrong password or another role's password is rejected.
 4. **Persistence:** create a table and a row in `people`, delete the pod
    (`kubectl delete pod postgres-0`), wait for `Running`: the row is still there.
-5. `make postgres-down` then `make postgres-up`: same row, passwords unchanged (the Secrets
+5. `helm uninstall postgres -n carbon-portal` then `make postgres-up`: same row, passwords unchanged (the Secrets
    were reused).
 6. A second `make postgres-up` changes nothing (idempotent).
 7. `helm lint` passes and all `deploy/tests` pass.
@@ -168,7 +168,7 @@ With `make cluster-up` done, then `make postgres-up`:
 ## Trade-offs
 
 - One instance and a node-local volume: if the platform node is lost, the data is lost;
-  `make cluster-down` deletes it. Acceptable for the MVP (decision 013).
+  `make down` deletes it. Acceptable for the MVP (decision 013).
 - No automatic backup; the one-line `pg_dump` above is the manual way.
 - Major version upgrades (17 → 18) need a dump and restore.
 - Passwords are random per cluster, so each team member has different ones; services

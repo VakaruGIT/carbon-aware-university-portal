@@ -64,10 +64,10 @@ deploy/helm/carbon-service/
 
 ## Commands (Makefile)
 
-| Command         | What it does                                                               |
-| --------------- | -------------------------------------------------------------------------- |
-| `make deploy`   | build the image, `k3d image import` it, `helm upgrade --install` the chart |
-| `make undeploy` | `helm uninstall` carbon-service                                            |
+| Command                                          | What it does                                                               |
+| ------------------------------------------------ | -------------------------------------------------------------------------- |
+| `make deploy`                                    | build the image, `k3d image import` it, `helm upgrade --install` the chart |
+| `helm uninstall carbon-service -n carbon-portal` | remove it                                                                  |
 
 Prerequisites: a running cluster (`make cluster-up`), Docker, and **Helm**
 (`winget install Helm.Helm` / `brew install helm`).
