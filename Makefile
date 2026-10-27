@@ -5,85 +5,112 @@ SERVICE ?= carbon-service
 PORT ?= 8000
 NAMESPACE := carbon-portal
 MONITORING_NAMESPACE := monitoring
+# Our services, in deploy order (each has services/<name>/ and deploy/helm/<name>/).
+SERVICES := carbon-service region-scheduler demo people-service auth-service
 # Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
 POSTGRES_DBS := auth people classes
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
 TAG := dev-$(shell date +%Y%m%d%H%M%S)
-# First admin of auth-service; the password is random and lives only in the Secret auth-admin.
-AUTH_ADMIN_EMAIL ?= admin@uni.example
 # Extra helm options, e.g. HELM_ARGS="-f deploy/helm/region-scheduler/values-demo.yaml"
 HELM_ARGS ?=
+# make up DEMO=1: region-scheduler decides every 60 s instead of 10 min (presentation).
+DEMO ?=
+# make up FORCE=1: reinstall and rebuild everything, also what is already installed.
+FORCE ?=
+# First admin of auth-service; the password is random and lives only in the Secret auth-admin.
+AUTH_ADMIN_EMAIL ?= admin@uni.example
+M := "$(MAKE)" --no-print-directory
+# Shell test: is Helm release $(1) installed in namespace $(2)? Used by `make up` to skip it.
+installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2>&1
 
-.PHONY: help cluster-up cluster-rename cluster-status cluster-down dev deploy undeploy monitoring-up monitoring-down grafana-password dashboard-up dashboard-down postgres-up postgres-down auth-up auth-admin-password
+.PHONY: help up down status deploy dev passwords \
+	cluster-up cluster-rename postgres-up monitoring-up dashboard-up auth-secrets auth-up
 
-help: ## Show available commands
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
+# ---------------------------------------------------------------------------------------
+# Commands you use. `make help` lists only these (the lines with "## ").
+# ---------------------------------------------------------------------------------------
 
-cluster-up: ## Create the local k3d cluster (skips if it exists)
+help: ## Show the commands
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+
+up: ## Start everything that is not running yet (cluster, Postgres, monitoring, services). DEMO=1, FORCE=1
+	@$(M) cluster-up
+	@# Parts already installed are skipped (fast); FORCE=1 reinstalls them.
+	@if [ -n "$(FORCE)" ] || ! $(call installed,postgres,$(NAMESPACE)); then \
+		$(M) postgres-up; else echo "postgres: installed, skipped"; fi
+	@# monitoring before the services, so their ServiceMonitors are created
+	@if [ -n "$(FORCE)" ] || ! $(call installed,monitoring,$(MONITORING_NAMESPACE)); then \
+		$(M) monitoring-up; else echo "monitoring: installed, skipped"; fi
+	@if [ -n "$(FORCE)" ] || ! $(call installed,carbon-dashboard,$(MONITORING_NAMESPACE)); then \
+		$(M) dashboard-up; else echo "carbon-dashboard: installed, skipped"; fi
+	@$(M) auth-secrets
+	@for s in $(SERVICES); do \
+		args=""; \
+		if [ "$$s" = region-scheduler ] && [ -n "$(DEMO)" ]; then \
+			args="-f deploy/helm/region-scheduler/values-demo.yaml"; \
+		elif [ -z "$(FORCE)" ] && $(call installed,$$s,$(NAMESPACE)); then \
+			echo "$$s: installed, skipped (after a code change: make deploy SERVICE=$$s)"; continue; \
+		fi; \
+		$(M) deploy SERVICE=$$s HELM_ARGS="$$args" || exit 1; \
+	done
+	@$(M) status
+	@echo "Ready. Showcase: http://demo.localhost:8080  Grafana: http://grafana.localhost:8080  Logins: make passwords"
+
+down: ## Delete the cluster (all data in it is lost)
+	k3d cluster delete $(CLUSTER_NAME)
+
+status: ## Show the nodes with their region and where every pod runs
+	@kubectl --context $(KUBE_CONTEXT) get nodes -L role -L region
+	@echo
+	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get pods -o wide
+
+deploy: ## Rebuild one service and roll it out after a code change (SERVICE=auth-service)
+	docker build -t $(SERVICE):$(TAG) services/$(SERVICE)
+	k3d image import $(SERVICE):$(TAG) --cluster $(CLUSTER_NAME)
+	helm upgrade --install $(SERVICE) deploy/helm/$(SERVICE) \
+		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --create-namespace \
+		--set image.tag=$(TAG) $(HELM_ARGS) --wait --timeout 3m
+
+dev: ## Run one service in plain Docker, no Kubernetes (SERVICE=carbon-service PORT=8000), Ctrl+C stops
+	docker build -t $(SERVICE):dev services/$(SERVICE)
+	@echo "$(SERVICE) on http://localhost:$(PORT)/docs  (Ctrl+C to stop)"
+	docker run --rm --name $(SERVICE)-dev -p $(PORT):8000 $(SERVICE):dev
+
+passwords: ## Print the logins: Grafana admin and the portal's first admin
+	@printf "Grafana  http://grafana.localhost:8080  admin  "
+	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
+	@printf "Portal   auth-service                   "
+	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret auth-admin -o go-template='{{index .data "email" | base64decode}}  {{index .data "password" | base64decode}}{{"\n"}}'
+
+# ---------------------------------------------------------------------------------------
+# Steps of `make up`. Each one is safe to run again and can be run alone, e.g. after
+# changing deploy/monitoring/values.yaml: make monitoring-up. To remove one part:
+# helm uninstall <release> -n <namespace>.
+# ---------------------------------------------------------------------------------------
+
+cluster-up:
+	@# Without this check a stopped Docker looks like "no cluster" and k3d tries to create one.
+	@docker info >/dev/null 2>&1 || { echo "Docker is not running: start Docker Desktop first."; exit 1; }
 	@if k3d cluster get $(CLUSTER_NAME) >/dev/null 2>&1; then \
-		echo "Cluster $(CLUSTER_NAME) already exists."; \
+		echo "Cluster $(CLUSTER_NAME) already exists; starting it if it was stopped."; \
+		k3d cluster start $(CLUSTER_NAME) --wait >/dev/null && \
 		kubectl config use-context $(KUBE_CONTEXT); \
 	else \
-		k3d cluster create --config $(CLUSTER_CONFIG) --wait && "$(MAKE)" --no-print-directory cluster-rename; \
+		k3d cluster create --config $(CLUSTER_CONFIG) --wait && $(M) cluster-rename; \
 	fi
 
-cluster-rename: ## Give the node containers readable names in Docker (platform, west, central, south)
+# Readable container names in Docker (platform, west, central, south).
+cluster-rename:
 	@docker rename k3d-$(CLUSTER_NAME)-server-0 platform
 	@docker rename k3d-$(CLUSTER_NAME)-agent-0 west
 	@docker rename k3d-$(CLUSTER_NAME)-agent-1 central
 	@docker rename k3d-$(CLUSTER_NAME)-agent-2 south
 	@echo "Docker containers renamed: platform, west, central, south"
 
-cluster-status: ## Show nodes with their role and region labels
-	kubectl --context $(KUBE_CONTEXT) get nodes -L role -L region
-
-cluster-down: ## Delete the local k3d cluster (all data in it is lost)
-	k3d cluster delete $(CLUSTER_NAME)
-
-dev: ## Build and run a service in Docker (SERVICE=carbon-service, PORT=8000), Ctrl+C stops
-	docker build -t $(SERVICE):dev services/$(SERVICE)
-	@echo "$(SERVICE) on http://localhost:$(PORT)/docs  (Ctrl+C to stop)"
-	docker run --rm --name $(SERVICE)-dev -p $(PORT):8000 $(SERVICE):dev
-
-deploy: ## Build a service, load it into k3d and install its Helm chart (SERVICE=carbon-service)
-	docker build -t $(SERVICE):$(TAG) services/$(SERVICE)
-	k3d image import $(SERVICE):$(TAG) --cluster $(CLUSTER_NAME)
-	helm upgrade --install $(SERVICE) deploy/helm/$(SERVICE) \
-		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --create-namespace \
-		--set image.tag=$(TAG) $(HELM_ARGS) --wait --timeout 3m
-	kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get pods -o wide
-
-undeploy: ## Remove a service's Helm release from the cluster (SERVICE=carbon-service)
-	helm uninstall $(SERVICE) --kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE)
-
-monitoring-up: ## Install or upgrade Prometheus + Grafana (needs internet once, for the chart)
-	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
-	kubectl --context $(KUBE_CONTEXT) create namespace $(MONITORING_NAMESPACE) --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
-	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin >/dev/null 2>&1 || \
-		kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) create secret generic grafana-admin \
-			--from-literal=admin-user=admin --from-literal=admin-password=$$(openssl rand -hex 12)
-	helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version $(KPS_VERSION) \
-		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) \
-		--values deploy/monitoring/values.yaml --wait --timeout 8m
-	@echo "Grafana: http://grafana.localhost:8080  user: admin  password: make grafana-password"
-
-monitoring-down: ## Uninstall Prometheus + Grafana (metrics volume and Secret stay)
-	helm uninstall monitoring --kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE)
-
-grafana-password: ## Print the Grafana admin password
-	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
-
-dashboard-up: ## Install or upgrade the energy rules and Grafana dashboard (needs make monitoring-up first)
-	helm upgrade --install carbon-dashboard deploy/helm/carbon-dashboard \
-		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) --wait --timeout 3m
-	@echo "Dashboard: http://grafana.localhost:8080 -> Dashboards -> Carbon-aware portal"
-
-dashboard-down: ## Uninstall the energy rules and the dashboard
-	helm uninstall carbon-dashboard --kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE)
-
-postgres-up: ## Install or upgrade PostgreSQL (creates its Secrets once; needs a running cluster)
+# PostgreSQL; creates its Secrets once.
+postgres-up:
 	kubectl --context $(KUBE_CONTEXT) create namespace $(NAMESPACE) --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
 	@for name in admin $(POSTGRES_DBS); do \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret postgres-$$name >/dev/null 2>&1 || \
@@ -92,12 +119,25 @@ postgres-up: ## Install or upgrade PostgreSQL (creates its Secrets once; needs a
 	done
 	helm upgrade --install postgres deploy/helm/postgres \
 		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 5m
-	kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get pods,pvc -l app.kubernetes.io/name=postgres
 
-postgres-down: ## Uninstall PostgreSQL (the data volume and the Secrets stay)
-	helm uninstall postgres --kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE)
+# Prometheus + Grafana (needs internet once, for the chart); creates Grafana's password once.
+monitoring-up:
+	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
+	kubectl --context $(KUBE_CONTEXT) create namespace $(MONITORING_NAMESPACE) --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
+	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin >/dev/null 2>&1 || \
+		kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) create secret generic grafana-admin \
+			--from-literal=admin-user=admin --from-literal=admin-password=$$(openssl rand -hex 12)
+	helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version $(KPS_VERSION) \
+		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) \
+		--values deploy/monitoring/values.yaml --wait --timeout 8m
 
-auth-up: ## Create the auth-service Secrets once (signing key, first admin), then deploy it (needs make postgres-up)
+# Energy recording rules and the Grafana dashboard (needs monitoring-up).
+dashboard-up:
+	helm upgrade --install carbon-dashboard deploy/helm/carbon-dashboard \
+		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) --wait --timeout 3m
+
+# auth-service Secrets, created once: RSA signing key and the first admin (decision 019).
+auth-secrets:
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret auth-signing-key >/dev/null 2>&1 || { \
 		umask 077; \
 		openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out auth-signing-key.pem 2>/dev/null && \
@@ -108,8 +148,7 @@ auth-up: ## Create the auth-service Secrets once (signing key, first admin), the
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret auth-admin >/dev/null 2>&1 || \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic auth-admin \
 			--from-literal=email=$(AUTH_ADMIN_EMAIL) --from-literal=password=$$(openssl rand -hex 16)
-	"$(MAKE)" --no-print-directory deploy SERVICE=auth-service
-	@echo "First admin: $(AUTH_ADMIN_EMAIL)  password: make auth-admin-password"
 
-auth-admin-password: ## Print the first admin's e-mail and password of auth-service
-	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret auth-admin -o go-template='{{index .data "email" | base64decode}}  {{index .data "password" | base64decode}}{{"\n"}}'
+# auth-service alone (Secrets + deploy), as decision 019 describes it.
+auth-up: auth-secrets
+	@$(M) deploy SERVICE=auth-service
