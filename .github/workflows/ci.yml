@@ -161,7 +161,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.23.2 # keep equal to the UI's Dockerfile
           cache: npm
           cache-dependency-path: services/${{ matrix.ui }}/package-lock.json
       - run: npm ci
