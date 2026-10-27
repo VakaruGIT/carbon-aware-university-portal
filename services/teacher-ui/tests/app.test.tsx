@@ -1,0 +1,86 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
+
+import App from "../src/App";
+import { REFRESH_KEY, createSession } from "../src/auth/session";
+import { count, fakeAuthService, json, me, pair, problem } from "./helpers";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+async function logIn(email = "ana@uni.example", password = "correct horse battery") {
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("E-mail"), email);
+  await user.type(screen.getByLabelText("Password"), password);
+  await user.click(screen.getByRole("button", { name: "Log in" }));
+  return user;
+}
+
+test("a teacher logs in, sees who they are, and logs out", async () => {
+  const calls = fakeAuthService({
+    "POST /login": () => json(200, pair("teacher")),
+    "GET /me": () => json(200, me()),
+    "POST /logout": () => new Response(null, { status: 204 }),
+  });
+  render(<App session={createSession()} />);
+
+  const user = await logIn();
+  expect(await screen.findByText("ana@uni.example")).toBeInTheDocument();
+  expect(screen.getByText(/Logged in as/)).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Log out" }));
+  expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
+  expect(sessionStorage.length).toBe(0);
+  expect(calls.find((c) => c.path === "/logout")?.body).toEqual({ refresh_token: "refresh-1" });
+});
+
+test("a wrong password shows an error and keeps the login form", async () => {
+  fakeAuthService({ "POST /login": () => problem(401) });
+  render(<App session={createSession()} />);
+
+  await logIn("ana@uni.example", "wrong password");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Wrong e-mail or password.");
+  expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
+  expect(sessionStorage.length).toBe(0);
+});
+
+test("a student is told the portal is for teachers", async () => {
+  const calls = fakeAuthService({
+    "POST /login": () => json(200, pair("student")),
+    "POST /logout": () => new Response(null, { status: 204 }),
+  });
+  render(<App session={createSession()} />);
+
+  await logIn("stud@uni.example");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This portal is for teachers.");
+  expect(screen.queryByText(/Logged in as/)).not.toBeInTheDocument();
+  expect(count(calls, "POST", "/logout")).toBe(1);
+});
+
+test("after a reload the stored session is restored without asking for a password", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  fakeAuthService({
+    "POST /refresh": () => json(200, pair("teacher", 2)),
+    "GET /me": () => json(200, me()),
+  });
+
+  render(<App session={createSession()} />);
+
+  expect(await screen.findByText("ana@uni.example")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+});
+
+test("after a reload an expired session shows the login form", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-used");
+  fakeAuthService({ "POST /refresh": () => problem(401) });
+
+  render(<App session={createSession()} />);
+
+  expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+});
