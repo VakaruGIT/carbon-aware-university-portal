@@ -133,12 +133,18 @@ network and no cluster.
 | one refresh at a time | two parallel `401`s trigger one `/refresh` call; `/login` and `/refresh` are not retried                            |
 | refresh fails         | the Login screen is shown and the stored token is removed                                                           |
 | logout                | calls `/logout`, clears `sessionStorage` and memory, even if the call fails                                         |
+| late 401              | a 401 that arrives after another call already refreshed uses the new token and does not rotate again                |
+| logout during refresh | a refresh still running when the teacher logs out cannot bring the session back; the token it issued is revoked     |
+| not JSON              | a 200 that is not JSON, or a 204 from a route that must answer with JSON, is an error and stores nothing            |
+| profile fails         | if `/me` fails right after login, the tokens are removed and `/logout` is called                                    |
+| blocked storage       | when the browser blocks `sessionStorage`, the session falls back to memory instead of crashing                      |
+| StrictMode            | React's double effect in development restores the session with one `/refresh` call                                  |
 
 CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this folder, so
 `package.json` must define the scripts `typecheck` (`tsc --noEmit`) and `test` (Vitest), and
 `package-lock.json` is committed. The image is built from the `Dockerfile` here.
 
-`deploy/tests/test_teacher_ui.py` also reads `nginx.conf` and checks the chart: carbon-aware without placement fields, the proxy target is
+`deploy/tests/test_teacher_ui.py` also reads `nginx.conf` and `security-headers.conf` (the four routes only, headers on every answer with `always`, `no-store` for token answers, `404` for the rest) and checks the chart: carbon-aware without placement fields, the proxy target is
 `auth-service`, only `/login`, `/refresh`, `/logout`, `/me` are proxied, the security headers
 are set, no secrets, non-root. `npm run typecheck` (`tsc --noEmit`) and
 `npx prettier --check .` must be clean.

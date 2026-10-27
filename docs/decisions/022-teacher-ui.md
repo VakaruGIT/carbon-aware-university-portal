@@ -25,7 +25,8 @@ nginx. It is the first of three role UIs; the Student and Admin UIs (steps 19–
 
 - **Stack:** Vite + React + TypeScript. Tests: Vitest with Testing Library (no browser, no
   network). Checks: `tsc --noEmit` and prettier (already used). No ESLint for now.
-- **Image:** multi-stage. Stage 1 `node:22-alpine` runs `npm ci` and `npm run build`. Stage 2
+- **Image:** multi-stage. Stage 1 `node:22.23.2-alpine` runs `npm ci` and `npm run build`; the same Node version is
+  pinned in the `node` job of `ci.yml` and the two are kept equal by hand. Stage 2
   `nginxinc/nginx-unprivileged` (non-root, port 8080) holds only the built files and
   `nginx.conf`. Pinned versions. A `.dockerignore` keeps `node_modules`, `dist` and `.vite` out of
   the build context. The stack rule "`python:3.12-slim` base" is for Python services; a JS UI
