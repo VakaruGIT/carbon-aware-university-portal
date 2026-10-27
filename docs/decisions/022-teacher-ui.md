@@ -44,8 +44,10 @@ nginx. It is the first of three role UIs; the Student and Admin UIs (steps 19–
   is retried once after a refresh, then the UI shows the login page. Refresh tokens work once, so
   there is **one shared refresh in flight** at a time (parallel calls and React's double effect in
   development wait for the same answer), and `/login` and `/refresh` themselves are never
-  retried. nginx sends `Content-Security-Policy: default-src 'self'` and
-  `X-Content-Type-Options: nosniff`, so only the UI's own scripts run in the page.
+  retried. nginx sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none';
+base-uri 'self'; form-action 'self'`, `X-Frame-Options: DENY` and
+  `X-Content-Type-Options: nosniff` on every answer, so only the UI's own scripts run in the
+  page and it cannot be framed. Answers that carry tokens also send `Cache-Control: no-store`.
 - **Wrong role:** the `Role` type (`student` | `teacher` | `admin`) is a TypeScript union, not a
   plain string. If a valid login **or a restored session** (`/refresh`) returns a role other
   than `teacher`, the UI calls `/logout`, drops the tokens and shows "This portal is for
@@ -87,6 +89,9 @@ nginx. It is the first of three role UIs; the Student and Admin UIs (steps 19–
 - Any script that runs in the page can read `sessionStorage`. Accepted for the MVP.
 - The proxy is temporary and the UI chart must know the name `auth-service`. Both change when
   the gateway arrives.
+- nginx resolves the name `auth-service` when it starts, so the UI pods restart until that
+  Service exists; deploy auth-service first. A resolver setup would remove this at the cost of
+  more nginx configuration to get wrong.
 - The UI exposes no `/metrics`, so Prometheus cannot see its requests or whether it is up
   (Kubernetes probes still do).
 - TLS is not in place yet: the password and both tokens cross plain HTTP between the browser

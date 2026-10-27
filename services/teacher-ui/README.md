@@ -50,11 +50,14 @@ The browser only talks to the UI's own origin. nginx forwards the rest:
 | ----------------------------------------------- | ------------------------------------------------------------- |
 | `/`                                             | the built React app; unknown paths return `index.html` (SPA)  |
 | `/api/auth/login`, `/refresh`, `/logout`, `/me` | proxied to `http://auth-service:8000/<name>` (prefix removed) |
-| other `/api/auth/*`                             | `404` (admin `/users`, `/docs`, `/metrics` stay unreachable)  |
+| `/api/auth` and other `/api/auth/*`             | `404` (admin `/users`, `/docs`, `/metrics` stay unreachable)  |
+| `/assets/*`                                     | the built files; a missing one is `404`, not the app page     |
 | `/health`                                       | nginx answers `200 ok` (Kubernetes liveness and readiness)    |
 
-nginx also sends `Content-Security-Policy: default-src 'self'` and
-`X-Content-Type-Options: nosniff`.
+On every answer nginx sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none';
+base-uri 'self'; form-action 'self'`, `X-Frame-Options: DENY` and `X-Content-Type-Options:
+nosniff` (file `security-headers.conf`, included in each location). The answers that carry tokens
+also send `Cache-Control: no-store`.
 
 No `/metrics`: UIs are exempt from rule 3's metrics endpoint (decision 022). When the gateway
 (roadmap 16) routes `/api/auth`, the proxy block is removed.
@@ -94,10 +97,12 @@ Local development without Kubernetes: `npm ci && npm run dev` in this folder; Vi
 
 ```text
 services/teacher-ui/
-  Dockerfile  .dockerignore  nginx.conf  package.json  package-lock.json  tsconfig.json
-  vite.config.ts  index.html
+  Dockerfile  .dockerignore  nginx.conf  security-headers.conf  package.json  package-lock.json
+  tsconfig.json  vite.config.ts  index.html
   src/
-    main.tsx  App.tsx            # picks the screen from the session state
+    main.tsx  App.tsx  index.css # picks the screen from the session state
+    messages.ts                  # the texts shown for failed logins
+    auth/types.ts                # Role, TokenPair, Me
     auth/api.ts                  # fetch calls to /api/auth, problem+json errors
     auth/session.ts              # tokens: access in memory, refresh in sessionStorage
     pages/Login.tsx  pages/Me.tsx
@@ -158,3 +163,5 @@ are set, no secrets, non-root. `npm run typecheck` (`tsc --noEmit`) and
 - The proxy and the name `auth-service` are temporary (gateway, step 16).
 - No `/metrics`: Prometheus cannot see the UI; only Kubernetes probes do.
 - Plain HTTP until the gateway adds TLS (decision 019).
+- nginx resolves `auth-service` when it starts, so the UI pod restarts until the Service
+  `auth-service` exists: deploy auth-service first (`make auth-up`).
