@@ -28,6 +28,13 @@ people:
   url: http://people-service:8000
   timeoutSeconds: 2
 
+# Where the service fetches the public key to check login tokens (decision 024).
+auth:
+  url: http://auth-service:8000
+  # The seed Job logs in as the first admin to read the teachers (Secret auth-admin from
+  # `make auth-up`). Missing Secret: the classes are skipped, the release still works.
+  adminSecret: auth-admin
+
 # No nodeSelector / affinity here on purpose: the region-scheduler owns placement
 # (CLAUDE.md rule 6).
 

@@ -35,7 +35,7 @@ def test_stateless_service_is_carbon_aware_with_two_replicas(objects):
 def test_service_reads_only_its_own_database_secret(objects):
     """Rule 2: a service never gets another service's password."""
     assert secret_refs(deployment(objects)) == {"postgres-classes"}
-    assert secret_refs(migrate_job(objects)) == {"postgres-classes"}
+    assert secret_refs(migrate_job(objects)) == {"postgres-classes", "auth-admin"}  # seed login
 
 
 def test_password_is_not_written_into_the_url(objects):
@@ -93,3 +93,18 @@ def test_placement_is_left_to_the_region_scheduler(objects):
     """Rule 6: the chart sets no affinity / nodeSelector on the carbon-aware Deployment."""
     spec = pod_spec(deployment(objects))
     assert "affinity" not in spec and "nodeSelector" not in spec
+
+
+def test_admin_login_is_only_in_the_seed_job_and_optional(objects):
+    """Decision 024: the service pods never see the admin password; a missing Secret must not
+    block the release (the classes are skipped instead)."""
+    names = {e["name"] for e in container(deployment(objects))["env"]}
+    assert not names & {"AUTH_ADMIN_EMAIL", "AUTH_ADMIN_PASSWORD"}
+    env = {e["name"]: e for e in container(migrate_job(objects))["env"]}
+    for name in ("AUTH_ADMIN_EMAIL", "AUTH_ADMIN_PASSWORD"):
+        assert env[name]["valueFrom"]["secretKeyRef"]["optional"] is True
+
+
+def test_service_knows_where_auth_service_is(objects):
+    env = {e["name"]: e.get("value") for e in container(deployment(objects))["env"]}
+    assert env["AUTH_SERVICE_URL"] == "http://auth-service:8000"

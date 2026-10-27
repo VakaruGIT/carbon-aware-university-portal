@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
+from conftest import make_token
 
 from app import people_client
 
@@ -18,9 +19,11 @@ class FakePeople:
         self.status: int | None = None  # force this answer for every call
         self.error: Exception | None = None  # raise this instead of answering
         self.calls: list[str] = []
+        self.tokens: list[str | None] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(request.url.path)
+        self.tokens.append(request.headers.get("authorization"))
         if self.error:
             raise self.error
         if self.status:
@@ -304,7 +307,7 @@ def test_ready_and_unexpected_error(client, monkeypatch):
     )
 
 
-def test_ready_is_503_when_database_is_down(monkeypatch):
+def test_ready_is_503_when_database_is_down(monkeypatch, auth_service):
     from fastapi.testclient import TestClient
 
     from app import db
@@ -314,8 +317,28 @@ def test_ready_is_503_when_database_is_down(monkeypatch):
     db.get_engine.cache_clear()
     try:
         plain = TestClient(app, raise_server_exceptions=False)
+        plain.headers["Authorization"] = f"Bearer {make_token('admin')}"
         assert_problem(plain.get("/ready"), 503, "service_unavailable")
         assert_problem(plain.get("/rooms"), 503, "service_unavailable")
         assert plain.get("/health").status_code == 200
     finally:
         db.get_engine.cache_clear()
+
+
+def test_the_callers_token_goes_to_people_service_and_is_not_logged(client, people, caplog):
+    token = make_token("teacher")
+    people.status = 500  # a failing check logs a warning; it must not contain the token
+    body = class_body(room(client)["id"])
+    with caplog.at_level("DEBUG"):
+        response = client.post("/classes", json=body, headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 503
+    assert people.tokens == [f"Bearer {token}"]
+    assert token not in caplog.text and token not in response.text
+
+
+def test_token_refused_by_people_service_is_401_not_503(client, people):
+    """The user must log in again; a 503 would make the UI retry for nothing."""
+    people.status = 401
+    response = client.post("/classes", json=class_body(room(client)["id"]))
+    assert_problem(response, 401, "unauthorized")
+    assert response.headers["www-authenticate"] == "Bearer"

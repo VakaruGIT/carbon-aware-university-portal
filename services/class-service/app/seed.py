@@ -1,7 +1,8 @@
 """Demo data: python -m app.seed. Adds the missing rooms and classes, so it can run on every
 upgrade and never overwrites edits. The classes need the demo teachers from people-service
-(matched by e-mail); if people-service is not reachable they are skipped."""
+(matched by e-mail); if auth-service or people-service cannot be asked they are skipped."""
 
+import os
 import uuid
 from datetime import time
 
@@ -29,10 +30,25 @@ CLASSES = [
 ]
 
 
-def teacher_ids() -> dict[str, uuid.UUID]:
+def admin_token() -> str:
+    """Access token of the first admin (Secret `auth-admin`, decision 024): the teacher list of
+    people-service needs a login. Raises KeyError when the Secret is not mounted."""
+    credentials = {
+        "email": os.environ["AUTH_ADMIN_EMAIL"],
+        "password": os.environ["AUTH_ADMIN_PASSWORD"],
+    }
+    with httpx.Client(base_url=config.auth_service_url(), timeout=config.auth_timeout()) as client:
+        response = client.post("/login", json=credentials).raise_for_status()
+    return response.json()["access_token"]
+
+
+def teacher_ids(token: str) -> dict[str, uuid.UUID]:
     """E-mail -> id of every teacher in people-service (it has no e-mail filter)."""
     found: dict[str, uuid.UUID] = {}
-    with httpx.Client(base_url=config.people_service_url(), timeout=config.people_timeout()) as c:
+    headers = {"Authorization": f"Bearer {token}"}
+    with httpx.Client(
+        base_url=config.people_service_url(), timeout=config.people_timeout(), headers=headers
+    ) as c:
         offset = 0
         while True:
             body = c.get("/teachers", params={"limit": 200, "offset": offset}).raise_for_status()
@@ -75,9 +91,10 @@ def seed(session: Session, teachers: dict[str, uuid.UUID] | None) -> dict[str, i
 
 if __name__ == "__main__":
     try:
-        teachers = teacher_ids()
-    except httpx.HTTPError as error:
-        print(f"people-service not reachable ({error.__class__.__name__}): classes skipped")
+        teachers = teacher_ids(admin_token())
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+        # the Job must still end well: rooms are seeded, the classes come with a later upgrade
+        print(f"teachers not available ({error.__class__.__name__}): classes skipped")
         teachers = None
     with Session(get_engine()) as session:
         print(f"seeded: {seed(session, teachers)}")

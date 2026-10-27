@@ -35,6 +35,21 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
             {{- include "class-service.databaseEnv" . | nindent 12 }}
+            {{- if .Values.seed.enabled }}
+            # Only this Job gets the admin login, never the service pods (decision 024).
+            - name: AUTH_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.adminSecret }}
+                  key: email
+                  optional: true
+            - name: AUTH_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.adminSecret }}
+                  key: password
+                  optional: true
+            {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           command:

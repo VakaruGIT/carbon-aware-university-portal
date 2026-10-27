@@ -16,34 +16,35 @@ for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 1 — MVP platform
 
-| #   | Step                   | Output                                                                                                                                                 | Status      |
-| --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions 001–013, diagrams, roadmap, repo config files                                                                    | done        |
-| 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done        |
-| 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done        |
-| 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done        |
-| 5   | demo                   | service + Dockerfile + chart (`carbon-aware: "true"`)                                                                                                  | done        |
-| 6   | region-scheduler       | service + vital tests + Dockerfile + README                                                                                                            | done        |
-| 7   | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments)                                                                                                         | done        |
-| 8   | Monitoring             | kube-prometheus-stack values, scrape configs                                                                                                           | done        |
-| 9   | Carbon dashboard       | recording rules (energy, gCO2) + Grafana dashboard                                                                                                     | done        |
-| 10  | CI                     | `.github/workflows/ci.yml`: lint, tests, build, push to GHCR                                                                                           | done        |
-| 11  | CD                     | self-hosted runner setup doc + `.github/workflows/cd.yml`                                                                                              | todo        |
-| 12  | Demo                   | showcase page in demo (map, scenarios, history; decision 016), demo script                                                                             | in progress |
+| #   | Step                   | Output                                                                                                                                                 | Status |
+| --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions 001–013, diagrams, roadmap, repo config files                                                                    | done   |
+| 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done   |
+| 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done   |
+| 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done   |
+| 5   | demo                   | service + Dockerfile + chart (`carbon-aware: "true"`)                                                                                                  | done   |
+| 6   | region-scheduler       | service + vital tests + Dockerfile + README                                                                                                            | done   |
+| 7   | region-scheduler chart | Helm chart + RBAC (get/list/patch Deployments)                                                                                                         | done   |
+| 8   | Monitoring             | kube-prometheus-stack values, scrape configs                                                                                                           | done   |
+| 9   | Carbon dashboard       | recording rules (energy, gCO2) + Grafana dashboard                                                                                                     | done   |
+| 10  | CI                     | `.github/workflows/ci.yml`: lint, tests, build, push to GHCR                                                                                           | done   |
+| 11  | CD                     | self-hosted runner setup doc + `.github/workflows/cd.yml`                                                                                              | todo   |
+| 12  | Demo                   | showcase page in demo (map, scenarios, history; decision 016), demo script                                                                             | done   |
 
 ## Stage 2+ — portal services (order to be decided)
 
-| #   | Step              | Notes                                                               | Status |
-| --- | ----------------- | ------------------------------------------------------------------- | ------ |
-| 13  | PostgreSQL        | separate container, one database per service (Andrei)               | done   |
-| 14  | auth-service      | JWT, roles student/teacher/admin (Dima), decision 019               | done   |
-| 15  | people-service    | students, teachers (Andrei)                                         | done   |
-| 16  | Ingress / gateway | single HTTPS entry point (Dima)                                     | todo   |
-| 17  | class-service     | classes, rooms (Andrei), decision 021                               | done   |
-| 18a | CI for UIs        | test and build folders with a `package.json` (Andrei), decision 023 | done   |
-| 18  | Teacher UI        | minimal: login, logout (Andrei), decision 022                       | done   |
-| 19  | Student UI        | minimal: login, logout (Dima)                                       | todo   |
-| 20  | Admin UI          | minimal: login, logout (Dima)                                       | todo   |
+| #   | Step              | Notes                                                                | Status |
+| --- | ----------------- | -------------------------------------------------------------------- | ------ |
+| 13  | PostgreSQL        | separate container, one database per service (Andrei)                | done   |
+| 14  | auth-service      | JWT, roles student/teacher/admin (Dima), decision 019                | done   |
+| 15  | people-service    | students, teachers (Andrei)                                          | done   |
+| 16  | Ingress / gateway | single HTTPS entry point (Dima)                                      | todo   |
+| 17  | class-service     | classes, rooms (Andrei), decision 021                                | done   |
+| 18a | CI for UIs        | test and build folders with a `package.json` (Andrei), decision 023  | done   |
+| 18  | Teacher UI        | minimal: login, logout (Andrei), decision 022                        | done   |
+| 19  | Student UI        | minimal: login, logout (Dima)                                        | todo   |
+| 20  | Admin UI          | minimal: login, logout (Dima)                                        | todo   |
+| 21  | Shared JWT check  | `auth.py` in people-service and class-service (Andrei), decision 024 | done   |
 
 Later (not planned yet): attendance-service (QR check-in, **critical**), richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,

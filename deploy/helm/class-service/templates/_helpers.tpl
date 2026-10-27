@@ -9,6 +9,8 @@
       key: password
 - name: DATABASE_URL
   value: "postgresql+psycopg://{{ .Values.database.user }}:$(DB_PASSWORD)@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.name }}"
+- name: AUTH_SERVICE_URL
+  value: {{ .Values.auth.url | quote }}
 - name: PEOPLE_SERVICE_URL
   value: {{ .Values.people.url | quote }}
 - name: PEOPLE_TIMEOUT

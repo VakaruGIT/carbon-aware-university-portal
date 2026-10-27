@@ -91,6 +91,19 @@ Errors (examples; the full list is in decision 017):
 
 No response ever contains SQL, driver text or people-service internals.
 
+**Login ([decision 024](../../docs/decisions/024-shared-jwt-check.md), roadmap step 21).** Every
+route except `/health`, `/ready` and `/metrics` needs `Authorization: Bearer <access token>`
+from auth-service, checked by `app/auth.py` (same file as in people-service):
+
+| Call                      | `student` | `teacher` | `admin` |
+| ------------------------- | --------- | --------- | ------- |
+| `GET` (list, read)        | yes       | yes       | yes     |
+| `POST`, `PATCH`, `DELETE` | `403`     | yes       | yes     |
+
+No or a bad token → `401 unauthorized`; wrong role → `403 forbidden`; no public key fetchable
+(auth-service down at start, or a token with a new key while it is down) → `503`. The caller's token is passed on to
+people-service in the teacher check; if people-service refuses it (`401`) the answer is `401`, not `503`. `/docs` has an **Authorize** button (paste a token).
+
 ## Data
 
 Two tables in the database `classes`.
@@ -113,18 +126,24 @@ Other services keep only the **id** of a class or room and never read these tabl
   new pods start (decision 018).
 - Demo data: when `seed.enabled` is `true` the same Job runs `python -m app.seed`: 4 rooms
   and 5 classes. The seed pages through `GET /teachers` and matches the demo teachers by e-mail
-  itself (no e-mail filter exists); it skips the
-  classes if people-service is not reachable; it never overwrites edits and can run on every
-  upgrade.
+  itself (no e-mail filter exists). Because that list needs a login, the Job logs in to
+  auth-service as the first admin (Secret `auth-admin`, from `make auth-up`; mounted in the Job
+  only, `optional: true`). If the login or people-service fails, or the Secret is missing,
+  the classes are skipped and the Job still ends well. It never overwrites edits and can run on
+  every upgrade. On a fresh install the classes appear after the next upgrade unless
+  auth-service and people-service are already running.
 
 ## Configuration (environment variables)
 
-| Variable             | Default                      | Meaning                                                                                                                |
-| -------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`       | —                            | `postgresql+psycopg://classes:<password>@postgres:5432/classes`, built by the chart from the Secret `postgres-classes` |
-| `PEOPLE_SERVICE_URL` | `http://people-service:8000` | where to check teachers                                                                                                |
-| `PEOPLE_TIMEOUT`     | `2`                          | seconds to wait for people-service before answering `503`                                                              |
-| `PORT`               | `8000`                       | HTTP port                                                                                                              |
+| Variable                                  | Default                      | Meaning                                                                                                                |
+| ----------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                            | —                            | `postgresql+psycopg://classes:<password>@postgres:5432/classes`, built by the chart from the Secret `postgres-classes` |
+| `PEOPLE_SERVICE_URL`                      | `http://people-service:8000` | where to check teachers                                                                                                |
+| `PEOPLE_TIMEOUT`                          | `2`                          | seconds to wait for people-service before answering `503`                                                              |
+| `AUTH_SERVICE_URL`                        | `http://auth-service:8000`   | where the public key is fetched (`/.well-known/jwks.json`); set by the chart                                           |
+| `AUTH_TIMEOUT`                            | `2`                          | seconds to wait for auth-service                                                                                       |
+| `AUTH_ADMIN_EMAIL`, `AUTH_ADMIN_PASSWORD` | —                            | seed Job only, from Secret `auth-admin`                                                                                |
+| `PORT`                                    | `8000`                       | HTTP port                                                                                                              |
 
 No password is in the repo or the image. The service starts even when PostgreSQL or
 people-service is not reachable and recovers without a restart.
@@ -165,9 +184,12 @@ kubectl -n carbon-portal port-forward svc/class-service 8002:8000   # then http:
   without a room. A second service would only add a network call.
 - **Why no overlap check?** A timetable without clashes is the job of the later
   scheduling-service. Without it two classes can use one room at the same time.
-- **Why no login in this version?** `auth.py` (decision 019) is not written yet. It will be
-  added to people-service and class-service in one later step; until then the service has no
+- **Why login now?** `auth.py` (decision 019) is in this service since roadmap step 21 ([decision 024](../../docs/decisions/024-shared-jwt-check.md)):
+  reads need any login, writes need `teacher` or `admin`; the service still has no
   Ingress.
+- **Why forward the caller's token to people-service?** (step 21) The caller of every write is
+  already a teacher or admin and may read teachers, so no service account or extra secret is
+  needed. The seed Job, which has no caller, logs in as the first admin (Secret `auth-admin`).
 - **Why PATCH only and not PUT?** Decision 017.
 
 ## Tests
@@ -176,18 +198,21 @@ kubectl -n carbon-portal port-forward svc/class-service 8002:8000   # then http:
 Docker (as people-service) and apply the real Alembic migrations. people-service is **mocked**
 (no cluster, no internet).
 
-| Test                 | Checks                                                                                                    |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| create and read      | room and class: `201` with `Location`; `GET` returns the same; UUID ids, UTC timestamps                   |
-| capacity             | `capacity` 0 or negative → `422`; and the database `CHECK` refuses it in direct SQL                       |
-| time order, weekday  | `end_time` not after `start_time` or bad weekday → `422`; and the database `CHECK`s refuse them           |
-| teacher check        | unknown teacher → `422 unknown_teacher`; people-service down or slow → `503`; no class saved              |
-| room rules           | duplicate name (any case) → `409`; delete a room that a class uses → `409 room_in_use`                    |
-| list and update      | `limit`, `offset`, `total`, filters; PATCH changes only the sent fields; changed teacher is checked again |
-| reads without people | `GET /classes` works while people-service is down                                                         |
-| error shape          | unknown id → `404`, bad JSON → `400`; all `application/problem+json`, no SQL text                         |
-| migrations, seed     | upgrade creates both tables, downgrade removes them; seed twice leaves the same rows                      |
-| readiness            | `/ready` is `200` with the database and `503` when it is unreachable                                      |
+| Test                 | Checks                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| create and read      | room and class: `201` with `Location`; `GET` returns the same; UUID ids, UTC timestamps                                                                                           |
+| capacity             | `capacity` 0 or negative → `422`; and the database `CHECK` refuses it in direct SQL                                                                                               |
+| time order, weekday  | `end_time` not after `start_time` or bad weekday → `422`; and the database `CHECK`s refuse them                                                                                   |
+| teacher check        | unknown teacher → `422 unknown_teacher`; people-service down or slow → `503`; no class saved                                                                                      |
+| room rules           | duplicate name (any case) → `409`; delete a room that a class uses → `409 room_in_use`                                                                                            |
+| list and update      | `limit`, `offset`, `total`, filters; PATCH changes only the sent fields; changed teacher is checked again                                                                         |
+| reads without people | `GET /classes` works while people-service is down                                                                                                                                 |
+| error shape          | unknown id → `404`, bad JSON → `400`; all `application/problem+json`, no SQL text                                                                                                 |
+| migrations, seed     | upgrade creates both tables, downgrade removes them; seed twice leaves the same rows                                                                                              |
+| login check          | no / expired / forged token, other `alg`, wrong `aud` / `iss` / `kid` → `401`; student write → `403`; auth-service down → `503`; key cached; no refetch flood (as people-service) |
+| token forwarding     | people-service gets the caller's token; a failing check logs no token                                                                                                             |
+| seed login           | the seed logs in, then lists teachers with the token; wrong password, bad answer or missing Secret → classes skipped, Job ends well                                               |
+| readiness            | `/ready` is `200` with the database and `503` when it is unreachable                                                                                                              |
 
 `deploy/tests` also checks the chart (carbon-aware without placement fields, migration Job on
 the platform node, only `postgres-classes` is read, `ServiceMonitor` guard).
@@ -206,7 +231,10 @@ the platform node, only `postgres-classes` is read, `ServiceMonitor` guard).
 
 ## Trade-offs
 
-- No login: anyone inside the cluster can write until `auth.py` lands.
+- A `teacher` can change any class and room, not only their own; every student can read all
+  classes (decision 024).
+- The seed uses the `auth-admin` password; if the admin changes it in auth-service the classes
+  are skipped silently (warning in the Job log).
 - A teacher deleted in people-service leaves a dangling `teacher_id`; the UIs must handle it.
 - Two classes may share a room at the same time (scheduling-service later).
 - Creating or changing a class needs people-service to be up.

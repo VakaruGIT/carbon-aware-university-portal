@@ -9,3 +9,11 @@ def database_url() -> str:
     if not url:
         raise RuntimeError("DATABASE_URL is not set")
     return url
+
+
+def auth_service_url() -> str:
+    return os.getenv("AUTH_SERVICE_URL", "http://auth-service:8000").rstrip("/")
+
+
+def auth_timeout() -> float:
+    return float(os.getenv("AUTH_TIMEOUT", "2"))
