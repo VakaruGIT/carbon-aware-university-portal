@@ -1,6 +1,6 @@
 # 022. Teacher UI: React + nginx, auth-service reached through the UI's own proxy
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-27
 
 ## Context
