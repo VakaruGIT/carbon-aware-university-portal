@@ -153,3 +153,14 @@ def test_token_without_kid_is_401(raw_client):
     claims = jwt.decode(make_token(), options={"verify_signature": False})
     token = jwt.encode(claims, RSA_KEY, algorithm="RS256")
     assert get(raw_client, token).status_code == 401
+
+
+def test_unknown_kid_while_auth_service_is_down_is_503(raw_client, auth_service, monkeypatch):
+    """A new key we could not fetch is not the caller's fault: 503, not 401."""
+    assert get(raw_client, make_token()).status_code == 200
+    auth_service.down = True
+    monkeypatch.setattr(auth, "REFETCH_SECONDS", 0.0)
+    assert get(raw_client, make_token(kid="rotated")).status_code == 503
+    monkeypatch.setattr(auth, "REFETCH_SECONDS", 30.0)
+    assert get(raw_client, make_token(kid="rotated")).status_code == 503  # still not 401
+    assert get(raw_client, make_token()).status_code == 200  # the cached key still works

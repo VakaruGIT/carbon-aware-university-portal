@@ -34,6 +34,13 @@ def check_teacher(teacher_id: uuid.UUID, token: str) -> None:
     if response.status_code == 404:
         detail = f"No teacher with id {teacher_id}."
         raise ApiError(ErrorType.UNKNOWN_TEACHER, 422, detail)
+    if response.status_code == 401:  # the token ran out or was refused between the two checks
+        raise ApiError(
+            ErrorType.UNAUTHORIZED,
+            401,
+            "Missing or invalid access token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if response.status_code != 200:
         log.warning("people-service answered %s", response.status_code)
         raise _unavailable()

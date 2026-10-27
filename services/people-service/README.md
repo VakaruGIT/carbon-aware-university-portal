@@ -79,7 +79,7 @@ Every route except `/health`, `/ready` and `/metrics` needs
 | `POST`, `PATCH`, `DELETE` | `403`     | yes       | yes     |
 
 No or a bad token → `401 unauthorized`; a valid token with the wrong role → `403 forbidden`;
-public key not fetchable yet (auth-service down at start) → `503`. `/docs` shows an
+no public key fetchable (auth-service down at start, or a token with a new key while it is down) → `503`. `/docs` shows an
 **Authorize** button (paste an access token).
 
 ## Data

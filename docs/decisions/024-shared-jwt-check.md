@@ -1,6 +1,6 @@
 # 024. Shared JWT check: `auth.py` in people-service and class-service
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-27
 
 ## Context
@@ -32,7 +32,8 @@ open (Kubernetes and Prometheus send no token; decision 017, CLAUDE.md rule 3).
   (`httpx` and PyJWT's `RSAAlgorithm`), keyed by the `kid` in the token header. The cache is
   not time-limited: a token is checked without a network call as long as its `kid` is known.
   An unknown `kid` triggers one new fetch (key rotation, decision 019), but at most one per
-  30 s; after a failed fetch with no key cached, the next try waits 5 s. `PyJWKClient` is not
+  30 s; after a failed fetch with no key cached, the next try waits 5 s. While the last fetch has
+  failed, an unknown `kid` gets `503`, not `401`: it may be a new key we could not fetch. `PyJWKClient` is not
   used: it refetches on every unknown `kid` (chosen by the sender of the token) and has a 30 s
   default timeout, so a flood of bad tokens would flood auth-service and exhaust the threads.
 - Accepts only `RS256`, whatever the token header says. Checks signature, `exp`, `iss`
@@ -63,7 +64,9 @@ classes, a student reads only their own record) need `person_id` and are a later
 
 ### class-service calls people-service with the caller's token
 
-`check_teacher` copies the `Authorization` header of the request that triggered it. No
+`check_teacher` copies the `Authorization` header of the request that triggered it. If
+people-service answers `401` (the token ran out between the two checks), class-service answers
+`401` too, so the UI asks for a new login instead of retrying. No
 service account, no extra secret, no token-refresh code. The check then runs with the rights
 of the caller, who is already a teacher or admin (the write route requires it) and may read
 people-service. The 2 s timeout and the `422` / `503` mapping of decision 021 stay.

@@ -334,3 +334,11 @@ def test_the_callers_token_goes_to_people_service_and_is_not_logged(client, peop
     assert response.status_code == 503
     assert people.tokens == [f"Bearer {token}"]
     assert token not in caplog.text and token not in response.text
+
+
+def test_token_refused_by_people_service_is_401_not_503(client, people):
+    """The user must log in again; a 503 would make the UI retry for nothing."""
+    people.status = 401
+    response = client.post("/classes", json=class_body(room(client)["id"]))
+    assert_problem(response, 401, "unauthorized")
+    assert response.headers["www-authenticate"] == "Bearer"

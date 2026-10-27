@@ -62,6 +62,7 @@ class KeyStore:
     def __init__(self) -> None:
         self.keys: dict[str, Any] = {}
         self.last_attempt: float | None = None
+        self.failed = False  # the last fetch did not work
         self.lock = threading.Lock()
 
     def key_for(self, kid: str) -> Any | None:
@@ -78,6 +79,8 @@ class KeyStore:
                 and time.monotonic() - self.last_attempt < REFETCH_SECONDS
             )
             if recent and self.keys:
+                if self.failed:
+                    raise unavailable()  # the kid may be a new key we could not fetch
                 return None  # a known set, fetched a moment ago: this kid is unknown
             if recent and time.monotonic() - self.last_attempt < RETRY_SECONDS:
                 raise unavailable()  # no keys yet and a fetch just failed: do not retry now
@@ -101,11 +104,12 @@ class KeyStore:
             }
         except (httpx.HTTPError, ValueError, KeyError, TypeError, jwt.PyJWTError) as error:
             log.warning("cannot fetch the public key: %s", error.__class__.__name__)
+            self.failed = True
             raise unavailable() from None
-        self.keys = keys
+        self.keys, self.failed = keys, False
 
     def clear(self) -> None:
-        self.keys, self.last_attempt = {}, None
+        self.keys, self.last_attempt, self.failed = {}, None, False
 
 
 store = KeyStore()

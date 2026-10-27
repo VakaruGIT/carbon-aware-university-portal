@@ -100,9 +100,9 @@ from auth-service, checked by `app/auth.py` (same file as in people-service):
 | `GET` (list, read)        | yes       | yes       | yes     |
 | `POST`, `PATCH`, `DELETE` | `403`     | yes       | yes     |
 
-No or a bad token → `401 unauthorized`; wrong role → `403 forbidden`; public key not fetchable
-(auth-service down while the key is not cached) → `503`. The caller's token is passed on to
-people-service in the teacher check. `/docs` has an **Authorize** button (paste a token).
+No or a bad token → `401 unauthorized`; wrong role → `403 forbidden`; no public key fetchable
+(auth-service down at start, or a token with a new key while it is down) → `503`. The caller's token is passed on to
+people-service in the teacher check; if people-service refuses it (`401`) the answer is `401`, not `503`. `/docs` has an **Authorize** button (paste a token).
 
 ## Data
 

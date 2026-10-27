@@ -49,11 +49,11 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] app: login, refresh on reload, logout, wrong role refused; Vitest tests
   - [x] image (node build → nginx, `/api/auth` proxy, `/health`), chart + Ingress `teacher.localhost`, chart tests
   - [x] live test: teacher login works, student refused, region move with 0 failed requests
-- [~] **Shared JWT check** (roadmap 21) — `auth.py` in people-service and class-service ([decision 024](docs/decisions/024-shared-jwt-check.md))
-  - [ ] docs approved: decision 024, spec, both READMEs
-  - [ ] people-service: `auth.py`, role rules on routes, Swagger bearer scheme, tests, chart `AUTH_SERVICE_URL`
-  - [ ] class-service: same, forwards the token to people-service, seed logs in as admin, tests, chart
-  - [ ] live test: no token → 401, student write → 403, teacher write → 201, auth-service down → 503, region move with 0 failed requests
+- [x] **Shared JWT check** (roadmap 21) — `auth.py` in people-service and class-service ([decision 024](docs/decisions/024-shared-jwt-check.md))
+  - [x] docs approved: decision 024, spec, both READMEs
+  - [x] people-service: `auth.py`, role rules on routes, Swagger bearer scheme, tests, chart `AUTH_SERVICE_URL`
+  - [x] class-service: same, forwards the token to people-service, seed logs in as admin, tests, chart
+  - [~] live test: passed (16 checks: no token → 401, student write → 403, teacher write → 201, token forwarded, unknown teacher → 422); auth-service down: pods with a cached key keep working, a new pod answers `503` and recovers when auth-service is back; still to do: region move with 0 failed requests
 
 ---
 
@@ -81,7 +81,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] table: `users` (id, email, password_hash, role, person_id → people-service id)
   - [x] endpoints: login, refresh, me, admin creates users / assigns roles
   - [x] password hashing (argon2/bcrypt), token signing key from a k8s Secret
-  - [~] shared JWT check for other services (verify signature + role) — Andrei does it in roadmap step 21 (people-service and class-service, [decision 024](docs/decisions/024-shared-jwt-check.md))
+  - [x] shared JWT check for other services (verify signature + role) — Andrei does it in roadmap step 21 (people-service and class-service, [decision 024](docs/decisions/024-shared-jwt-check.md))
   - [x] vital tests: wrong password rejected, expired token rejected, role checks
 - [ ] unify swager docs
 - [x] CI: tests run only on the affected service ([decision 020](docs/decisions/020-ci-affected-services-only.md))

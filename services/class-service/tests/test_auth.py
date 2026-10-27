@@ -161,3 +161,14 @@ def test_classes_need_a_login_too(raw_client):
     student = bearer(make_token("student"))
     assert raw_client.get("/classes", headers=student).status_code == 200
     assert raw_client.post("/classes", json={}, headers=student).status_code == 403
+
+
+def test_unknown_kid_while_auth_service_is_down_is_503(raw_client, auth_service, monkeypatch):
+    """A new key we could not fetch is not the caller's fault: 503, not 401."""
+    assert get(raw_client, make_token()).status_code == 200
+    auth_service.down = True
+    monkeypatch.setattr(auth, "REFETCH_SECONDS", 0.0)
+    assert get(raw_client, make_token(kid="rotated")).status_code == 503
+    monkeypatch.setattr(auth, "REFETCH_SECONDS", 30.0)
+    assert get(raw_client, make_token(kid="rotated")).status_code == 503  # still not 401
+    assert get(raw_client, make_token()).status_code == 200  # the cached key still works
