@@ -40,7 +40,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 15  | people-service    | students, teachers (Andrei)                                         | done   |
 | 16  | Ingress / gateway | single HTTPS entry point (Dima)                                     | todo   |
 | 17  | class-service     | classes, rooms (Andrei), decision 021                               | done   |
-| 18a | CI for UIs        | test and build folders with a `package.json` (Andrei), decision 023 | todo   |
+| 18a | CI for UIs        | test and build folders with a `package.json` (Andrei), decision 023 | done   |
 | 18  | Teacher UI        | minimal: login, logout (Andrei), decision 022                       | docs   |
 | 19  | Student UI        | minimal: login, logout (Dima)                                       | todo   |
 | 20  | Admin UI          | minimal: login, logout (Dima)                                       | todo   |

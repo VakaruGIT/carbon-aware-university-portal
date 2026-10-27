@@ -1,6 +1,6 @@
 # 020. CI: on pull requests, test and build only the services that changed
 
-- Status: Accepted
+- Status: Superseded by [023](023-ci-node-uis.md)
 - Date: 2026-10-26
 
 ## Context

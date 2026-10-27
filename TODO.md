@@ -42,7 +42,9 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] REST API: create / list / get / update / delete
   - [x] vital tests: create + read, capacity > 0, end after start, unknown teacher → 422, people-service down → 503, room in use → 409, migrations, seed
   - [x] chart (carbon-aware, migration hook Job), CI, live test: region move south → west with 0 of 1421 requests failed, people-service outage → `503` on writes only, database outage → `/ready` `503` without restarts
-- [ ] **CI for UIs** (roadmap 18a, before the Teacher UI code) — decision 023 (supersedes the service discovery of 020), `ci.yml`: separate Python and Node lists, UI images on `main`
+- [x] **CI for UIs** (roadmap 18a, before the Teacher UI code) — [decision 023](docs/decisions/023-ci-node-uis.md) (supersedes the service discovery of 020)
+  - [x] `ci.yml`: `changes` outputs `python`, `node`, `services`; new `node (<ui>)` job; `image` builds both kinds
+  - [x] try the `changes` job's shell step locally on folders with `package.json` / `pyproject.toml`; update `.github/workflows/README.md`
 - [ ] **Teacher UI** (React) — minimal: login, logout, "logged in as …" page ([decision 022](docs/decisions/022-teacher-ui.md))
   - [ ] app: login, refresh on reload, logout, wrong role refused; Vitest tests
   - [ ] image (node build → nginx, `/api/auth` proxy, `/health`), chart + Ingress `teacher.localhost`, chart tests
