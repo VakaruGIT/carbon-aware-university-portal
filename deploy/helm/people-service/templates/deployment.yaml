@@ -41,6 +41,8 @@ spec:
           env:
             - name: PORT
               value: {{ .Values.port | quote }}
+            - name: AUTH_SERVICE_URL
+              value: {{ .Values.auth.url | quote }}
             {{- include "people-service.databaseEnv" . | nindent 12 }}
           # Keep serving 5 s after "stop" while Service routing drops this pod,
           # otherwise requests in flight fail during a region move.
