@@ -53,7 +53,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] docs approved: decision 024, spec, both READMEs
   - [x] people-service: `auth.py`, role rules on routes, Swagger bearer scheme, tests, chart `AUTH_SERVICE_URL`
   - [x] class-service: same, forwards the token to people-service, seed logs in as admin, tests, chart
-  - [~] live test: passed (16 checks: no token → 401, student write → 403, teacher write → 201, token forwarded, unknown teacher → 422); auth-service down: pods with a cached key keep working, a new pod answers `503` and recovers when auth-service is back; still to do: region move with 0 failed requests
+  - [~] live test: passed (16 checks: no token → 401, student write → 403, teacher write → 201, token forwarded, unknown teacher → 422); auth-service down: pods with a cached key keep working, a new pod answers `503` and recovers when auth-service is back; region move south ↔ west with 0 of 5537 failed requests (including class PATCH with the forwarded token)
 
 ---
 

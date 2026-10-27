@@ -145,7 +145,9 @@ def test_new_key_is_picked_up(raw_client, auth_service, monkeypatch):
 )
 def test_broken_key_answer_is_503_not_401(raw_client, auth_service, monkeypatch, answer):
     """The caller did nothing wrong, so a UI must not log the user out."""
-    monkeypatch.setattr(auth, "TRANSPORT", httpx.MockTransport(lambda request: answer))
+    monkeypatch.setattr(
+        auth, "TRANSPORT", httpx.MockTransport(lambda request, answer=answer: answer)
+    )
     assert get(raw_client, make_token()).status_code == 503
 
 
@@ -164,3 +166,14 @@ def test_unknown_kid_while_auth_service_is_down_is_503(raw_client, auth_service,
     monkeypatch.setattr(auth, "REFETCH_SECONDS", 30.0)
     assert get(raw_client, make_token(kid="rotated")).status_code == 503  # still not 401
     assert get(raw_client, make_token()).status_code == 200  # the cached key still works
+
+
+def test_empty_or_huge_key_answer_keeps_the_old_keys(raw_client, auth_service, monkeypatch):
+    assert get(raw_client, make_token()).status_code == 200
+    monkeypatch.setattr(auth, "REFETCH_SECONDS", 0.0)
+    for answer in (httpx.Response(200, json={"keys": []}), httpx.Response(200, text="x" * 70_000)):
+        monkeypatch.setattr(
+            auth, "TRANSPORT", httpx.MockTransport(lambda request, answer=answer: answer)
+        )
+        assert get(raw_client, make_token(kid="other")).status_code == 503
+        assert get(raw_client, make_token()).status_code == 200  # the cached key still works

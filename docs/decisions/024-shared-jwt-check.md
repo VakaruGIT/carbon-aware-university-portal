@@ -151,3 +151,16 @@ as a JWKS through a mock transport: no cluster, no internet (testing rules).
   people-service first (`make auth-up`, then people-service, then class-service).
 - The forwarded token is passed only as the header value inside `check_teacher` and is never
   logged; a test checks that a failing check logs no token.
+- The key cache has no maximum age. If a signing key leaks and auth-service rotates it, pods
+  accept tokens of the old key until an unknown `kid` forces a fetch or the pod restarts:
+  revoking a key means restarting people-service and class-service.
+- After any fetch, a valid token with a _new_ `kid` gets `401` for up to 30 s (the throttle
+  cannot tell it from a junk `kid`). Only around a key rotation.
+- No `typ` check (RFC 8725): auth-service signs only access tokens with this key today. If it
+  ever signs other JWTs, add `typ: at+jwt` and check it here (new decision).
+- One `aud` (`carbon-portal`) for all services: a token for people-service is valid for
+  class-service and later services.
+- No clock leeway: a token with `iat` in the future is refused. Fine on one host (k3d).
+- With two `Authorization` headers the first wins; the gateway (roadmap 16) must send one.
+- The JWKS answer is limited to 64 KB and about 2x the timeout in total; an empty key list
+  counts as a failed fetch and keeps the old keys.
