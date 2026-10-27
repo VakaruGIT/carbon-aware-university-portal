@@ -28,17 +28,23 @@ open (Kubernetes and Prometheus send no token; decision 017, CLAUDE.md rule 3).
   returns the caller (`Principal`: `user_id`, `role`, `person_id`); `require_login()` accepts
   any role.
 - Gets the public key from `GET /.well-known/jwks.json` of auth-service (`AUTH_SERVICE_URL`,
-  default `http://auth-service:8000`, timeout 2 s) with `PyJWKClient`, picked by the `kid`
-  in the token header. Keys are cached, so a token is checked without a network call. A
-  `kid` that is not cached triggers one new fetch (key rotation, decision 019).
+  default `http://auth-service:8000`, timeout `AUTH_TIMEOUT` 2 s) with a small cache of its own
+  (`httpx` and PyJWT's `RSAAlgorithm`), keyed by the `kid` in the token header. The cache is
+  not time-limited: a token is checked without a network call as long as its `kid` is known.
+  An unknown `kid` triggers one new fetch (key rotation, decision 019), but at most one per
+  30 s; after a failed fetch with no key cached, the next try waits 5 s. `PyJWKClient` is not
+  used: it refetches on every unknown `kid` (chosen by the sender of the token) and has a 30 s
+  default timeout, so a flood of bad tokens would flood auth-service and exhaust the threads.
 - Accepts only `RS256`, whatever the token header says. Checks signature, `exp`, `iss`
-  (`auth-service`), `aud` (`carbon-portal`) and the presence of `sub`, `role`, `exp`. An
-  unknown `role` value is a bad token.
+  (`auth-service`), `aud` (`carbon-portal`) and the presence of `sub`, `role`, `iat`, `exp`.
+  A token without `kid`, with an unknown `role` value or a `sub` that is not a UUID is bad.
 - Answers: no header, malformed or expired token, bad signature, wrong `iss` or `aud` →
   `401 unauthorized` with `WWW-Authenticate: Bearer`; valid token, role not allowed →
   `403 forbidden`; the public key cannot be fetched (auth-service down, key not cached) →
-  `503 service_unavailable`. Errors use the `problem+json` body of decision 017. No
-  response says _why_ a token was bad beyond that status.
+  `503 service_unavailable` (also when the JWKS answer is a 5xx or not valid: key problems are
+  checked first and never become `401`). Errors use the `problem+json` body of decision 017.
+  One message per status: a response never says _why_ a token was bad (expired and forged look
+  the same), and a token is never logged or put in an error.
 - The `Role` enum is a copy of the one in auth-service (decision 017: known categories get a
   type).
 
@@ -69,9 +75,11 @@ people-service. The 2 s timeout and the `422` / `503` mapping of decision 021 st
   The Job logs in to auth-service (`POST /login`) as the first admin, using the Secret
   `auth-admin` (created by `make auth-up`, decision 019), and sends that access token to
   people-service. If auth-service or people-service is not reachable, or the Secret is
-  missing, the classes are skipped (rooms are still seeded), as when people-service is down
-  today. The chart mounts the Secret as environment variables
-  (`AUTH_ADMIN_EMAIL`, `AUTH_ADMIN_PASSWORD`) in the Job only, never in the service pods.
+  missing, or the answers are not what is expected, the classes are skipped and the Job still
+  exits 0 (rooms are still seeded), as when people-service is down today. The chart mounts the
+  Secret as environment variables (`AUTH_ADMIN_EMAIL`, `AUTH_ADMIN_PASSWORD`) in the Job
+  only, never in the service pods, with `optional: true` so a missing Secret skips the classes
+  instead of blocking the release.
 
 ### Swagger UI
 
@@ -79,7 +87,8 @@ The OpenAPI schema declares an HTTP bearer scheme (`HTTPBearer`), so `/docs` sho
 **Authorize** button: paste an access token from `POST /login` of auth-service and "Try it
 out" works. No password form (that needs the OAuth2 password flow against a token URL on
 another service, which the gateway of roadmap 16 can offer later). `/docs` itself stays
-open; it contains no data.
+open, as does `/openapi.json`; they describe routes and fields only, and the schema examples
+use invented values, no real e-mail.
 
 ### Tests (vital paths only)
 
@@ -128,3 +137,14 @@ as a JWKS through a mock transport: no cluster, no internet (testing rules).
   way to log in from `/docs` itself.
 - Seeded classes depend on auth-service being up when the Job runs; otherwise they appear
   after the next `helm upgrade`.
+- Every student can read the name and e-mail of every student and teacher. Fix later with a
+  per-person rule using `person_id`.
+- The seed logs in with the password in Secret `auth-admin`. If that admin changes the
+  password in auth-service, the Secret is stale, the login gives `401` and the classes are
+  skipped silently (a warning is logged). Accepted for the demo; a dedicated seed account
+  would need its own decision.
+- On a fresh install the migration hook runs before auth-service and people-service answer,
+  so the classes appear after the next `helm upgrade`, or install auth-service and
+  people-service first (`make auth-up`, then people-service, then class-service).
+- The forwarded token is passed only as the header value inside `check_teacher` and is never
+  logged; a test checks that a failing check logs no token.

@@ -1,8 +1,9 @@
 """Token check of decision 024: who gets in, and what happens when auth-service is away."""
 
+import httpx
 import jwt
 import pytest
-from conftest import KID, make_token
+from conftest import KID, RSA_KEY, make_token
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app import auth
@@ -129,3 +130,26 @@ def test_new_key_is_picked_up(raw_client, auth_service, monkeypatch):
     monkeypatch.setattr(auth, "REFETCH_SECONDS", 0.0)
     assert get(raw_client, make_token(key=new_key, kid="rotated")).status_code == 200
     assert auth_service.calls == 2
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(httpx.Response(500), id="5xx"),
+        pytest.param(httpx.Response(200, text="<html>"), id="not JSON"),
+        pytest.param(
+            httpx.Response(200, json={"keys": [{"kty": "RSA", "kid": "x"}]}), id="bad key"
+        ),
+        pytest.param(httpx.Response(200, json={}), id="no keys field"),
+    ],
+)
+def test_broken_key_answer_is_503_not_401(raw_client, auth_service, monkeypatch, answer):
+    """The caller did nothing wrong, so a UI must not log the user out."""
+    monkeypatch.setattr(auth, "TRANSPORT", httpx.MockTransport(lambda request: answer))
+    assert get(raw_client, make_token()).status_code == 503
+
+
+def test_token_without_kid_is_401(raw_client):
+    claims = jwt.decode(make_token(), options={"verify_signature": False})
+    token = jwt.encode(claims, RSA_KEY, algorithm="RS256")
+    assert get(raw_client, token).status_code == 401
