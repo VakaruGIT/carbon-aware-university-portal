@@ -7,12 +7,17 @@ import shutil
 import subprocess
 import time
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
+import jwt
 import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from cryptography.hazmat.primitives.asymmetric import rsa
+from jwt.algorithms import RSAAlgorithm
 
 SERVICE = Path(__file__).resolve().parents[1]
 POSTGRES_VALUES = SERVICE.parents[1] / "deploy" / "helm" / "postgres" / "values.yaml"
@@ -78,9 +83,61 @@ def database_url(server) -> str:
     return url
 
 
+KID = "test-key"
+RSA_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def make_token(role: str = "admin", key=RSA_KEY, kid: str = KID, **claims) -> str:
+    """An access token as auth-service would issue it (decision 019); `claims` override."""
+    now = datetime.now(UTC)
+    body = {
+        "sub": str(uuid.uuid4()),
+        "role": role,
+        "person_id": None,
+        "iss": "auth-service",
+        "aud": "carbon-portal",
+        "iat": now,
+        "exp": now + timedelta(minutes=15),
+        **claims,
+    }
+    body = {name: value for name, value in body.items() if value is not ...}  # `...` drops a claim
+    return jwt.encode(body, key, algorithm="RS256", headers={"kid": kid})
+
+
+class AuthService:
+    """Stands in for auth-service: serves the JWKS, counts the calls, can be switched off."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.down = False
+        self.keys = {KID: RSA_KEY.public_key()}
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.calls += 1
+        if self.down:
+            raise httpx.ConnectError("auth-service is down")
+        assert request.url.path == "/.well-known/jwks.json"
+        keys = [
+            {**RSAAlgorithm.to_jwk(key, as_dict=True), "kid": kid, "use": "sig", "alg": "RS256"}
+            for kid, key in self.keys.items()
+        ]
+        return httpx.Response(200, json={"keys": keys})
+
+
 @pytest.fixture
-def client(database_url, monkeypatch):
-    """The real app on the test database, with empty tables."""
+def auth_service(monkeypatch) -> AuthService:
+    from app import auth
+
+    service = AuthService()
+    monkeypatch.setattr(auth, "TRANSPORT", httpx.MockTransport(service.handle))
+    auth.store.clear()
+    yield service
+    auth.store.clear()
+
+
+@pytest.fixture
+def raw_client(database_url, monkeypatch, auth_service):
+    """The real app on the test database, with empty tables and no token."""
     from fastapi.testclient import TestClient
 
     from app import db
@@ -92,3 +149,10 @@ def client(database_url, monkeypatch):
         connection.exec_driver_sql("truncate students, teachers")
     yield TestClient(app, raise_server_exceptions=False)
     db.get_engine.cache_clear()
+
+
+@pytest.fixture
+def client(raw_client):
+    """`raw_client` logged in as an admin."""
+    raw_client.headers["Authorization"] = f"Bearer {make_token('admin')}"
+    return raw_client

@@ -1,0 +1,46 @@
+# Settings for the class-service chart. Docs: services/class-service/README.md
+
+image:
+  repository: class-service # CD: ghcr.io/dumitrulunic/class-service
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8000
+
+# 2 pods: one keeps answering while the other moves to a new region.
+replicas: 2
+
+# The database lives on the platform node (deploy/helm/postgres). The password is read from the
+# Secret postgres-classes, which `make postgres-up` creates; it is never in this file.
+database:
+  host: postgres
+  port: 5432
+  name: classes
+  user: classes
+  secret: postgres-classes
+
+# The migration Job also inserts the demo data (4 rooms, 5 classes); safe to run again.
+seed:
+  enabled: true
+
+# Teachers are checked here (decision 021). Only writes to /classes call it.
+people:
+  url: http://people-service:8000
+  timeoutSeconds: 2
+
+# Where the service fetches the public key to check login tokens (decision 024).
+auth:
+  url: http://auth-service:8000
+  # The seed Job logs in as the first admin to read the teachers (Secret auth-admin from
+  # `make auth-up`). Missing Secret: the classes are skipped, the release still works.
+  adminSecret: auth-admin
+
+# No nodeSelector / affinity here on purpose: the region-scheduler owns placement
+# (CLAUDE.md rule 6).
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi

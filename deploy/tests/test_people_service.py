@@ -78,3 +78,9 @@ def test_migration_job_cannot_hang_a_release(objects):
     job = migrate_job(objects)
     assert 0 < job["spec"]["activeDeadlineSeconds"] <= 900
     assert container(job)["resources"]["limits"]["memory"]
+
+
+def test_service_knows_where_auth_service_is(objects):
+    """Decision 024: the token check fetches the public key from auth-service."""
+    env = {e["name"]: e.get("value") for e in container(deployment(objects))["env"]}
+    assert env["AUTH_SERVICE_URL"] == "http://auth-service:8000"

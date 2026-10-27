@@ -24,6 +24,9 @@ node "Developer PC" {
     node "agent: region=west (FR)" as W {
       [demo pod] as DW1
       [people-service pods\n(students, teachers)] as PS
+      [class-service pods\n(rooms, classes)] as CL
+      [auth-service pods\n(login, JWT)] as AU
+      [teacher-ui pods\n(React + nginx)] as TU
     }
     node "agent: region=central (DE)" as C
     node "agent: region=south (ES)" as S
@@ -41,11 +44,16 @@ API ..> C
 API ..> S
 
 PS --> PG : SQL (password from its own Secret)
+CL --> PG : SQL (password from its own Secret)
+CL --> PS : HTTP GET /teachers/{id}
+AU --> PG : SQL (password from its own Secret)
+TU --> AU : HTTP /api/auth/* (nginx proxy,\nuntil the gateway exists)
 
 PROM --> CS : scrape /metrics
 PROM --> RS : scrape /metrics
 PROM --> DW1 : scrape /metrics
 PROM --> PS : scrape /metrics
+PROM --> CL : scrape /metrics
 PROM --> KSM : scrape node labels,\npod info
 GRAF --> PROM : PromQL
 
@@ -54,9 +62,9 @@ CD --> GHCR : pull
 CD --> API : helm upgrade --install
 
 note bottom of S
-  Later stages add: auth, class, attendance (critical),
+  Later stages add: attendance (critical),
   alarm (critical, MQTT), scheduling, anomaly,
   notification services + RabbitMQ. PostgreSQL stays on the platform node (home region);
-  people-service moves between regions like demo.
+  people-service, class-service, auth-service and teacher-ui move between regions like demo.
 end note
 @enduml

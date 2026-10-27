@@ -51,6 +51,7 @@ at a time.
 2. **Each service owns its data.** No shared database schema, no reading another
    service's tables. Talk through HTTP APIs or RabbitMQ.
 3. **Every service exposes** `GET /health` and `GET /metrics` (Prometheus format).
+   Exception: web UIs (static nginx) expose `/health` only ([decision 022](docs/decisions/022-teacher-ui.md)).
    OpenTelemetry tracing is added when the business services arrive.
 4. **Critical services are never scaled down or moved away completely for carbon.**
    Critical = attendance, alarm (when they exist). They keep ≥1 replica in place.

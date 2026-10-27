@@ -36,11 +36,24 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] migrations (Alembic), small seed data for the demo
   - [x] vital tests: create + read, unique email
   - [x] chart (carbon-aware, migration hook Job), CI, live test: region move west → south with 0 of 1433 requests failed, database outage → `503` without restarts
-- [ ] **class-service** — classes and rooms
-  - [ ] tables: `rooms` (id, name, building, capacity), `classes` (id, name, teacher_id, room_id, weekday, start, end)
-  - [ ] REST API: create / list / get / update / delete
-  - [ ] vital tests: create + read, room capacity > 0
-- [ ] **Teacher UI** (React) — minimal: login, logout, "logged in as …" page
+- [x] **class-service** — classes and rooms
+  - [x] tables: `rooms` (id, name, building, capacity, created_at, updated_at), `classes` (id, name, teacher_id, room_id, weekday, start_time, end_time, created_at, updated_at)
+  - [x] `teacher_id` checked against people-service on create / change ([decision 021](docs/decisions/021-class-service.md))
+  - [x] REST API: create / list / get / update / delete
+  - [x] vital tests: create + read, capacity > 0, end after start, unknown teacher → 422, people-service down → 503, room in use → 409, migrations, seed
+  - [x] chart (carbon-aware, migration hook Job), CI, live test: region move south → west with 0 of 1421 requests failed, people-service outage → `503` on writes only, database outage → `/ready` `503` without restarts
+- [x] **CI for UIs** (roadmap 18a, before the Teacher UI code) — [decision 023](docs/decisions/023-ci-node-uis.md) (supersedes the service discovery of 020)
+  - [x] `ci.yml`: `changes` outputs `python`, `node`, `services`; new `node (<ui>)` job; `image` builds both kinds
+  - [x] try the `changes` job's shell step locally on folders with `package.json` / `pyproject.toml`; update `.github/workflows/README.md`
+- [x] **Teacher UI** (React) — minimal: login, logout, "logged in as …" page ([decision 022](docs/decisions/022-teacher-ui.md))
+  - [x] app: login, refresh on reload, logout, wrong role refused; Vitest tests
+  - [x] image (node build → nginx, `/api/auth` proxy, `/health`), chart + Ingress `teacher.localhost`, chart tests
+  - [x] live test: teacher login works, student refused, region move with 0 failed requests
+- [x] **Shared JWT check** (roadmap 21) — `auth.py` in people-service and class-service ([decision 024](docs/decisions/024-shared-jwt-check.md))
+  - [x] docs approved: decision 024, spec, both READMEs
+  - [x] people-service: `auth.py`, role rules on routes, Swagger bearer scheme, tests, chart `AUTH_SERVICE_URL`
+  - [x] class-service: same, forwards the token to people-service, seed logs in as admin, tests, chart
+  - [~] live test: passed (16 checks: no token → 401, student write → 403, teacher write → 201, token forwarded, unknown teacher → 422); auth-service down: pods with a cached key keep working, a new pod answers `503` and recovers when auth-service is back; region move south ↔ west with 0 of 5537 failed requests (including class PATCH with the forwarded token)
 
 ---
 
@@ -68,7 +81,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] table: `users` (id, email, password_hash, role, person_id → people-service id)
   - [x] endpoints: login, refresh, me, admin creates users / assigns roles
   - [x] password hashing (argon2/bcrypt), token signing key from a k8s Secret
-  - [ ] shared JWT check for other services (verify signature + role) — next step: `auth.py` in people-service, with Andrei
+  - [x] shared JWT check for other services (verify signature + role) — Andrei does it in roadmap step 21 (people-service and class-service, [decision 024](docs/decisions/024-shared-jwt-check.md))
   - [x] vital tests: wrong password rejected, expired token rejected, role checks
 - [x] CI: tests run only on the affected service ([decision 020](docs/decisions/020-ci-affected-services-only.md))
 - [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge

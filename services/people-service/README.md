@@ -69,10 +69,18 @@ Errors (examples; the full list is in decision 017):
 
 No response ever contains SQL or driver text.
 
-**No login yet.** The first version has no authentication: the service is reachable only
-inside the cluster (no Ingress), like the override of carbon-service. Role checks (only
-teachers and admins may write) arrive after auth-service (roadmap 14) issues tokens; they
-will be a new step with their own docs.
+**Login (roadmap step 21, [decision 024](../../docs/decisions/024-shared-jwt-check.md)).**
+Every route except `/health`, `/ready` and `/metrics` needs
+`Authorization: Bearer <access token>` from auth-service, checked by `app/auth.py`:
+
+| Call                      | `student` | `teacher` | `admin` |
+| ------------------------- | --------- | --------- | ------- |
+| `GET` (list, read)        | yes       | yes       | yes     |
+| `POST`, `PATCH`, `DELETE` | `403`     | yes       | yes     |
+
+No or a bad token → `401 unauthorized`; a valid token with the wrong role → `403 forbidden`;
+no public key fetchable (auth-service down at start, or a token with a new key while it is down) → `503`. `/docs` shows an
+**Authorize** button (paste an access token).
 
 ## Data
 
@@ -105,10 +113,12 @@ that no longer exists (it asks `GET /teachers/{id}` and gets `404`).
 
 ## Configuration (environment variables)
 
-| Variable       | Default | Meaning                                                                                                             |
-| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL` | —       | `postgresql+psycopg://people:<password>@postgres:5432/people`, built by the chart from the Secret `postgres-people` |
-| `PORT`         | `8000`  | HTTP port                                                                                                           |
+| Variable           | Default                    | Meaning                                                                                                             |
+| ------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`     | —                          | `postgresql+psycopg://people:<password>@postgres:5432/people`, built by the chart from the Secret `postgres-people` |
+| `PORT`             | `8000`                     | HTTP port                                                                                                           |
+| `AUTH_SERVICE_URL` | `http://auth-service:8000` | where the public key is fetched (`/.well-known/jwks.json`); set by the chart                                        |
+| `AUTH_TIMEOUT`     | `2`                        | seconds to wait for auth-service                                                                                    |
 
 No password is in the repo or the image. The service starts even when PostgreSQL is not
 reachable: it connects on demand, `/ready` and data calls answer `503` until the database is
@@ -131,7 +141,7 @@ back, and it recovers without a restart.
 | update strategy            | `RollingUpdate`, `maxUnavailable: 0`, `preStop` sleep 5 s | as the demo service: no failed requests during a region move          |
 | probes                     | readiness `GET /ready`, liveness `GET /health`            | a pod without a database gets no traffic, but is not restarted for it |
 | database                   | `DATABASE_URL` from Secret `postgres-people` only         | the service never sees other services' passwords                      |
-| Service                    | ClusterIP `people-service:8000`, no Ingress               | in-cluster only until login exists                                    |
+| Service                    | ClusterIP `people-service:8000`, no Ingress               | in-cluster only; the gateway (roadmap 16) comes later                 |
 | `ServiceMonitor`           | `/metrics`, port `http`                                   | Prometheus (step 8)                                                   |
 | migration Job              | hook, pinned to `role=platform`, same image               | runs once per release; nothing but the database is needed             |
 | security                   | non-root, read-only filesystem, no capabilities           | as the other services                                                 |
@@ -158,6 +168,7 @@ services/people-service/
     schemas.py     request and response models (pydantic)
     students.py    the five student routes
     teachers.py    the five teacher routes
+    auth.py        checks the login token, `require_login` / `WRITERS` (decision 024)
     errors.py      problem+json handlers (decision 017)
     metrics.py     Prometheus metrics
     seed.py        demo data (python -m app.seed)
@@ -193,19 +204,20 @@ deploy/helm/people-service/   chart: Deployment, Service, ServiceMonitor, migrat
 Docker (same image tag as the Postgres chart) and apply the real Alembic migrations to
 it, so they check the schema too. No cluster, no internet beyond pulling the image.
 
-| Test                       | Checks                                                                                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| create and read            | `201` with `Location`; the body has a UUID id and UTC timestamps; `GET` returns the same                                                             |
-| unique e-mail              | the same address, also in another case, gives `409 email_taken`; same for teachers                                                                   |
-| unique in the database     | `A@x` next to `a@x` is refused by PostgreSQL itself (direct SQL), in both tables                                                                     |
-| error shape                | unknown id → `404`; malformed id, bad e-mail, empty name, `limit=500` → `422` with `errors`; all `application/problem+json`; no SQL text in any body |
-| bad JSON, unexpected error | malformed JSON → `400 malformed_request`; an unexpected exception → `500 internal_error` with no exception text, and counted in the metrics          |
-| list                       | `limit`, `offset`, `total`; filter `?group=`; stable order                                                                                           |
-| partial update             | only the sent fields change; `updated_at` moves; a taken e-mail gives `409`                                                                          |
-| delete                     | `204`, then `404`                                                                                                                                    |
-| migrations                 | upgrade from an empty database creates both tables; downgrade removes them                                                                           |
-| seed                       | running it twice leaves the same rows; an edited row stays edited                                                                                    |
-| readiness                  | `/ready` is `200` with the database and `503 service_unavailable` when it is unreachable                                                             |
+| Test                       | Checks                                                                                                                                                                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| create and read            | `201` with `Location`; the body has a UUID id and UTC timestamps; `GET` returns the same                                                                                                                          |
+| unique e-mail              | the same address, also in another case, gives `409 email_taken`; same for teachers                                                                                                                                |
+| unique in the database     | `A@x` next to `a@x` is refused by PostgreSQL itself (direct SQL), in both tables                                                                                                                                  |
+| error shape                | unknown id → `404`; malformed id, bad e-mail, empty name, `limit=500` → `422` with `errors`; all `application/problem+json`; no SQL text in any body                                                              |
+| bad JSON, unexpected error | malformed JSON → `400 malformed_request`; an unexpected exception → `500 internal_error` with no exception text, and counted in the metrics                                                                       |
+| list                       | `limit`, `offset`, `total`; filter `?group=`; stable order                                                                                                                                                        |
+| partial update             | only the sent fields change; `updated_at` moves; a taken e-mail gives `409`                                                                                                                                       |
+| delete                     | `204`, then `404`                                                                                                                                                                                                 |
+| migrations                 | upgrade from an empty database creates both tables; downgrade removes them                                                                                                                                        |
+| seed                       | running it twice leaves the same rows; an edited row stays edited                                                                                                                                                 |
+| login check                | no / expired / forged token, other `alg`, wrong `aud` / `iss` / `kid` → `401`; student write → `403`; teacher and admin write; auth-service down → `503` and recovery; key cached; no refetch flood; key rotation |
+| readiness                  | `/ready` is `200` with the database and `503 service_unavailable` when it is unreachable                                                                                                                          |
 
 `deploy/tests` also checks the chart: carbon-aware without placement fields, migration Job on the
 platform node, the service reads only `postgres-people`, and the `ServiceMonitor` guard.
@@ -228,7 +240,7 @@ platform node, the service reads only `postgres-people`, and the `ServiceMonitor
 
 ## Trade-offs
 
-- No login: anyone inside the cluster can write. Acceptable until auth-service exists; the
+- No login until step 21: anyone inside the cluster can write. Acceptable until then; the
   service has no Ingress.
 - Deleting a person that other services still refer to leaves their ids dangling; each
   service handles a `404` from this one.

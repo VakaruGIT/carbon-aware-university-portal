@@ -3,8 +3,9 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 
+from app.auth import WRITERS, require_login
 from app.crud import commit, get_or_404, page
 from app.db import SessionDep
 from app.models import Student
@@ -13,7 +14,7 @@ from app.schemas import Page, StudentIn, StudentOut, StudentPatch, student_out
 router = APIRouter(prefix="/students", tags=["students"])
 
 
-@router.get("", response_model=Page[StudentOut])
+@router.get("", response_model=Page[StudentOut], dependencies=[Depends(require_login)])
 def list_students(
     session: SessionDep,
     group: str | None = None,
@@ -25,7 +26,7 @@ def list_students(
     return Page(items=[student_out(row) for row in rows], total=total, limit=limit, offset=offset)
 
 
-@router.post("", response_model=StudentOut, status_code=201)
+@router.post("", response_model=StudentOut, status_code=201, dependencies=[Depends(WRITERS)])
 def create_student(body: StudentIn, response: Response, session: SessionDep):
     student = Student(name=body.name, email=body.email, group_name=body.group)
     session.add(student)
@@ -34,12 +35,12 @@ def create_student(body: StudentIn, response: Response, session: SessionDep):
     return student_out(student)
 
 
-@router.get("/{student_id}", response_model=StudentOut)
+@router.get("/{student_id}", response_model=StudentOut, dependencies=[Depends(require_login)])
 def read_student(student_id: uuid.UUID, session: SessionDep):
     return student_out(get_or_404(session, Student, student_id, "student"))
 
 
-@router.patch("/{student_id}", response_model=StudentOut)
+@router.patch("/{student_id}", response_model=StudentOut, dependencies=[Depends(WRITERS)])
 def change_student(student_id: uuid.UUID, body: StudentPatch, session: SessionDep):
     student = get_or_404(session, Student, student_id, "student")
     changes = body.model_dump(exclude_unset=True)
@@ -52,7 +53,7 @@ def change_student(student_id: uuid.UUID, body: StudentPatch, session: SessionDe
     return student_out(student)
 
 
-@router.delete("/{student_id}", status_code=204)
+@router.delete("/{student_id}", status_code=204, dependencies=[Depends(WRITERS)])
 def delete_student(student_id: uuid.UUID, session: SessionDep):
     session.delete(get_or_404(session, Student, student_id, "student"))
     session.commit()

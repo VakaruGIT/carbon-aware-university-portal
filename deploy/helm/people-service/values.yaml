@@ -19,6 +19,10 @@ database:
   user: people
   secret: postgres-people
 
+# Where the service fetches the public key to check login tokens (decision 024).
+auth:
+  url: http://auth-service:8000
+
 # The migration Job also inserts the demo data (6 students, 3 teachers); safe to run again.
 seed:
   enabled: true
