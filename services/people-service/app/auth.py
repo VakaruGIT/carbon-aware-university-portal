@@ -9,7 +9,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Annotated, Any
 
@@ -53,6 +53,7 @@ class Principal:
     user_id: uuid.UUID
     role: Role
     person_id: uuid.UUID | None
+    token: str = field(repr=False)  # raw token, only to pass on to another service (never log)
 
 
 class KeyStore:
@@ -146,6 +147,7 @@ def verify(token: str) -> Principal:
             user_id=uuid.UUID(claims["sub"]),
             role=Role(claims["role"]),
             person_id=uuid.UUID(person_id) if person_id else None,
+            token=token,
         )
     except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
         raise unauthorized() from None
