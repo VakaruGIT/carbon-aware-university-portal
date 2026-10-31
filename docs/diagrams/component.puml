@@ -4,43 +4,50 @@ skinparam componentStyle rectangle
 skinparam nodesep 30
 skinparam ranksep 40
 
-cloud "Energy-Charts API" as EC
+actor "Browser /\nAPI client" as User
+[Traefik ingress] as ING
 
-package "Platform (home region)" {
-  [carbon-service] as CS
-  [region-scheduler] as RS
-  [Monitoring\nPrometheus + Grafana] as MON
-  database "PostgreSQL" as PG
-}
-
-package "Portal services (stateless, movable)" {
+package "Portal services (stateless, movable)" as PORTAL {
   [teacher-ui] as TU
+  [demo + showcase page] as DEMO
   [auth-service] as AU
   [people-service] as PS
   [class-service] as CL
 }
 
+package "Platform (home region)" {
+  database "PostgreSQL\n(db auth, people, class)" as PG
+  [carbon-service] as CS
+  [region-scheduler] as RS
+  [Monitoring\nPrometheus + Grafana] as MON
+}
+
+cloud "Energy-Charts API" as EC
 [Kubernetes API] as API
 
 node "west (FR)" as W
 node "central (DE)" as C
 node "south (ES)" as S
 
-CS --> EC : poll price + CO2
-RS --> CS : read region scores
-RS --> API : set nodeAffinity
+User -down-> ING : HTTP
+ING -down-> PORTAL : routes by host
 
-API --> W
-API --> C
-API --> S
+TU -down-> AU : login
+CL -down-> PS : GET /teachers/{id}
+CL ..> AU : JWKS (public key)
+PS ..> AU : JWKS (public key)
+AU -down-> PG : SQL
+PS -down-> PG : SQL
+CL -down-> PG : SQL
 
-TU --> AU
-CL --> PS
-AU --> PG
-PS --> PG
-CL --> PG
+RS -down-> CS : read region scores
+CS -down-> EC : poll price + CO2
+RS -right-> API : set nodeAffinity
+API -down-> W
+API -down-> C
+API -down-> S
 
-MON ..> CS : scrape
-MON ..> RS : scrape
-MON ..> AU : scrape
+MON ..> PORTAL : scrape /metrics\n(every service)
+MON ..> CS : scrape /metrics
+MON ..> RS : scrape /metrics
 @enduml
