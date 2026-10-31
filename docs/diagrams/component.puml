@@ -1,5 +1,5 @@
 @startuml component
-title Carbon-aware University Portal — Components
+title Carbon-aware University Portal — Components (as built, Stage 2)
 skinparam componentStyle rectangle
 skinparam nodesep 35
 skinparam ranksep 45
@@ -36,9 +36,9 @@ CL -down-> PS : teacher lookup
 PS -down-> AU : JWKS
 CL -down-> AU : JWKS
 
-AU -down-> PG
-PS -down-> PG
-CL -down-> PG
+AU -down-> PG : SQL
+PS -down-> PG : SQL
+CL -down-> PG : SQL
 
 MON -down-> RS : scrape
 MON -down-> CS : scrape

@@ -6,7 +6,7 @@ from them so they can be read on GitHub.
 ## Render
 
 ```sh
-docker run --rm -v "$PWD/docs/diagrams:/data" -w /data plantuml/plantuml -tpng -o png "*.puml"
+docker run --rm -v "$PWD/docs/diagrams:/data" -w /data plantuml/plantuml -tpng -Sdpi=200 -o png "*.puml"
 ```
 
 Re-render and commit the PNGs whenever a `.puml` changes.

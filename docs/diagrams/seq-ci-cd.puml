@@ -20,7 +20,6 @@ CI -> CI : lint + test + build
 CI -> GHCR : push <service>:<sha>, :latest
 CI --> GH : CI succeeded
 GH -> CD : trigger (workflow_run CI success on main)
-CD -> GHCR : (images pulled by k3d)
 CD -> K8S : helm upgrade --install <service>\n--set image.tag=<sha>
 K8S -> K8S : rolling update
 note right of K8S
@@ -29,6 +28,7 @@ note right of K8S
 end note
 CD -> K8S : kubectl rollout status
 K8S --> CD : rolled out
+note over GHCR : k3d pulls the images\nfrom GHCR on rollout
 note over CD, K8S
   CD is roadmap step 11: not built yet.
   This part of the diagram is the design.

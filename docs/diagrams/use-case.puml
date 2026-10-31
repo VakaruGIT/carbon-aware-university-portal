@@ -13,7 +13,7 @@ actor Sensor <<device>>
 rectangle "Stage 1 — Carbon-aware platform (MVP)" {
   usecase "UC6 Monitor carbon, price\nand placement" as UC6
   usecase "UC4 Force region values\n(demo override)" as UC4
-  usecase "UC5 Merge to main →\nauto deploy" as UC5
+  usecase "UC5 Merge to main →\nauto deploy\n(CI done, CD planned)" as UC5
   usecase "UC1 Move workloads when\ncarbon rises" as UC1
   usecase "UC2 Move workloads on\nprice spike" as UC2
   usecase "Rank regions\n(70% carbon / 30% price)" as Rank
