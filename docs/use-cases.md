@@ -6,7 +6,7 @@ Use cases that shape the architecture. Each one forces a structural decision
 
 Actors: **Operator** (runs the platform, presents the demo), **Developer** (pushes
 code), **Teacher**, **Grid data API** (Energy-Charts), **Kubernetes**. Later: Student,
-Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
+Admin, Sensor. UC1–UC4, UC6 and UC12 exist; UC5 is CI only (CD is roadmap step 11); UC7–UC11 are planned.
 
 ---
 
@@ -66,7 +66,7 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 - **Decisions:** [005](decisions/005-energy-charts-data-source.md),
   [016](decisions/016-showcase-ui.md).
 
-## UC5 — Developer merges to main, change is deployed automatically
+## UC5 — Developer merges to main, change is deployed automatically (CI done, CD planned)
 
 - **Realizes:** F9, F10 ([spec](spec.md)).
 - **Flow:**
