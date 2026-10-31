@@ -5,50 +5,49 @@ skinparam packageStyle rectangle
 
 actor Operator
 actor Developer
-actor "Grid data API\n(Energy-Charts)" as Grid <<system>>
-actor Kubernetes <<system>>
-
 actor Student
 actor Teacher
 actor Admin
 actor Sensor <<device>>
 
 rectangle "Stage 1 — Carbon-aware platform (MVP)" {
-  usecase "UC1 Move workloads when\ncarbon rises" as UC1
-  usecase "UC2 Move workloads on\nprice spike" as UC2
-  usecase "UC3 Keep working when\ngrid API fails" as UC3
+  usecase "UC6 Monitor carbon, price\nand placement" as UC6
   usecase "UC4 Force region values\n(demo override)" as UC4
   usecase "UC5 Merge to main →\nauto deploy" as UC5
-  usecase "UC6 Monitor carbon, price\nand placement" as UC6
-  usecase "Collect carbon & price\nper region" as Collect
+  usecase "UC1 Move workloads when\ncarbon rises" as UC1
+  usecase "UC2 Move workloads on\nprice spike" as UC2
   usecase "Rank regions\n(70% carbon / 30% price)" as Rank
+  usecase "UC3 Keep working when\ngrid API fails" as UC3
+  usecase "Collect carbon & price\nper region" as Collect
 }
 
 rectangle "Stage 2+ — Portal services (planned)" {
+  usecase "UC11 Degrade non-critical services\non high carbon (automatic)" as UC11
   usecase "UC7 Check in with\nrotating QR code" as UC7
   usecase "UC8 Raise alarm from\nsensor event" as UC8
   usecase "UC9 Generate timetable\n(deferred to green window)" as UC9
   usecase "UC10 Nightly attendance\nanomaly scan" as UC10
-  usecase "UC11 Degrade non-critical\nservices on high carbon" as UC11
 }
 
-Grid --> Collect
-UC1 ..> Collect : <<include>>
-UC1 ..> Rank : <<include>>
-UC2 ..> Rank : <<include>>
-UC3 ..> Collect : <<extend>>
-UC1 --> Kubernetes
-UC2 --> Kubernetes
+actor Kubernetes <<system>>
+actor "Grid data API\n(Energy-Charts)" as Grid <<system>>
 
-Operator --> UC4
 Operator --> UC6
+Operator --> UC4
 Developer --> UC5
-UC5 --> Kubernetes
-
 Student --> UC7
 Teacher --> UC7
-Sensor --> UC8
-Admin --> UC9
 Teacher --> UC10
+Admin --> UC9
+Sensor --> UC8
+
+UC1 ..> Rank : <<include>>
+UC2 ..> Rank : <<include>>
 UC11 ..> Rank : <<include>>
+UC1 ..> Collect : <<include>>
+UC3 ..> Collect : <<extend>>
+
+Collect --> Grid
+UC5 --> Kubernetes
+UC1 --> Kubernetes
 @enduml
