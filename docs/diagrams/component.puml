@@ -1,70 +1,75 @@
 @startuml component
-title Carbon-aware University Portal — Components (platform + first portal service)
+title Carbon-aware University Portal — Components (platform + first portal services)
+top to bottom direction
 skinparam componentStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
 
 cloud "Energy-Charts API\n(Fraunhofer ISE)" as EC
 cloud "GitHub" {
-  [GitHub Actions CI\n(hosted runner)] as CI
-  database "GHCR\n(container images)" as GHCR
+  [GitHub Actions CI] as CI
+  database "GHCR\n(images)" as GHCR
 }
 
-node "Developer PC" {
-  [Self-hosted runner\n(CD: helm upgrade)] as CD
+node "k3d cluster on developer PC" {
 
-  node "k3d cluster" {
-    node "server node\nrole=platform" {
+  node "server node (role=platform, home region)" {
+    package "Carbon-aware control loop" {
       [carbon-service] as CS
       [region-scheduler] as RS
+    }
+    package "Monitoring" {
       [Prometheus] as PROM
-      [Grafana\n(dashboard: carbon, placement, gCO2/h)] as GRAF
-      database "PostgreSQL\n(auth, people, classes)" as PG
-      [kube-state-metrics] as KSM
-      [Kubernetes API] as API
+      [Grafana] as GRAF
     }
-    node "agent: region=west (FR)" as W {
-      [demo pod] as DW1
-      [people-service pods\n(students, teachers)] as PS
-      [class-service pods\n(rooms, classes)] as CL
-      [auth-service pods\n(login, JWT)] as AU
-      [teacher-ui pods\n(React + nginx)] as TU
-    }
-    node "agent: region=central (DE)" as C
-    node "agent: region=south (ES)" as S
+    database "PostgreSQL\n(db per service)" as PG
+    [Kubernetes API] as API
   }
+
+  node "agent: region=west (FR)" as W {
+    package "Portal services (stateless, movable)" {
+      [auth-service] as AU
+      [people-service] as PS
+      [class-service] as CL
+      [teacher-ui] as TU
+    }
+  }
+  node "agent: region=central (DE)" as C
+  node "agent: region=south (ES)" as S
 }
 
-interface "GET /regions\nPOST/DELETE /override" as RegionsAPI
-CS - RegionsAPI
+[Self-hosted runner\n(CD)] as CD
 
-CS --> EC : poll /price, /public_power\n(every 15 min)
-RS --> RegionsAPI : read scores (60 s)
-RS --> API : patch nodeAffinity\n(carbon-aware Deployments)
-API --> W : schedule pods
-API ..> C
-API ..> S
+' carbon loop
+CS -up-> EC : poll every 15 min
+RS -right-> CS : GET /regions (60 s)
+RS -down-> API : patch nodeAffinity
 
-PS --> PG : SQL (password from its own Secret)
-CL --> PG : SQL (password from its own Secret)
-CL --> PS : HTTP GET /teachers/{id}
-AU --> PG : SQL (password from its own Secret)
-TU --> AU : HTTP /api/auth/* (nginx proxy,\nuntil the gateway exists)
+' pods are placed by Kubernetes
+API -down-> W : schedule
+API -down-> C : schedule
+API -down-> S : schedule
 
-PROM --> CS : scrape /metrics
-PROM --> RS : scrape /metrics
-PROM --> DW1 : scrape /metrics
-PROM --> PS : scrape /metrics
-PROM --> CL : scrape /metrics
-PROM --> KSM : scrape node labels,\npod info
-GRAF --> PROM : PromQL
+' portal services
+TU -right-> AU : HTTP /api/auth
+CL -right-> PS : HTTP /teachers/{id}
+AU -up-> PG : SQL
+PS -up-> PG : SQL
+CL -up-> PG : SQL
 
-CI --> GHCR : push images :sha
-CD --> GHCR : pull
-CD --> API : helm upgrade --install
+' monitoring
+PROM -down-> W : scrape /metrics\n(all services)
+GRAF -right-> PROM : PromQL
+
+' CI/CD
+CI -down-> GHCR : push
+CD -up-> GHCR : pull
+CD -up-> API : helm upgrade
 
 note bottom of S
-  Later stages add: attendance (critical),
-  alarm (critical, MQTT), scheduling, anomaly,
-  notification services + RabbitMQ. PostgreSQL stays on the platform node (home region);
-  people-service, class-service, auth-service and teacher-ui move between regions like demo.
+  Later: attendance (critical), alarm (critical), scheduling,
+  anomaly, notification services + RabbitMQ.
+  PostgreSQL and RabbitMQ stay on the platform node.
 end note
 @enduml
