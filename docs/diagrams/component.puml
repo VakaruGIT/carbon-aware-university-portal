@@ -30,7 +30,8 @@ node "central (DE)" as C
 node "south (ES)" as S
 
 User -down-> ING : HTTP
-ING -down-> PORTAL : routes by host
+ING -down-> TU : teacher.localhost
+ING -down-> DEMO : demo.localhost
 
 TU -down-> AU : login
 CL -down-> PS : GET /teachers/{id}
@@ -47,7 +48,11 @@ API -down-> W
 API -down-> C
 API -down-> S
 
-MON ..> PORTAL : scrape /metrics\n(every service)
+MON ..> PORTAL : scrape /metrics\n(every service except teacher-ui)
 MON ..> CS : scrape /metrics
 MON ..> RS : scrape /metrics
+note bottom of PORTAL
+  auth, people, class: ClusterIP only
+  (port-forward, e.g. class /docs)
+end note
 @enduml

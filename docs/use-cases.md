@@ -89,7 +89,7 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
   1. The teacher signs in in the teacher UI. It calls `POST /login` on auth-service, which
      returns an RS256 access token (15 min) and a refresh token (7 days).
   2. A client calls `POST /classes` on class-service with the access token. Today this client
-     is the Swagger UI (`/docs`) of class-service; the class pages of the teacher UI come later.
+     is the Swagger UI (`/docs`) of class-service, reached by port-forward; the class pages of the teacher UI come later.
   3. class-service checks the token itself with the cached public key of auth-service (no
      call per request) and requires the role teacher or admin.
   4. class-service forwards the same token to people-service (`GET /teachers/{id}`), which

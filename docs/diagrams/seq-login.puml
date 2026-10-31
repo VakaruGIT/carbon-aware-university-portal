@@ -3,7 +3,7 @@ title UC12 — Teacher logs in and creates a class (portal flow)
 
 actor Teacher
 participant "teacher-ui\n(login today)" as UI
-participant "Swagger UI /docs\n(class pages come later)" as SW
+participant "Swagger UI /docs\n(port-forward to class-service;\nclass pages come later)" as SW
 participant "auth-service" as AU
 database "PostgreSQL\n(db auth)" as DBA
 participant "class-service" as CL
