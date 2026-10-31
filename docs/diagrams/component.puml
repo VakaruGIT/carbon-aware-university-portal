@@ -1,75 +1,46 @@
 @startuml component
-title Carbon-aware University Portal — Components (platform + first portal services)
-top to bottom direction
+title Carbon-aware University Portal — Components
 skinparam componentStyle rectangle
-skinparam linetype ortho
-skinparam nodesep 40
-skinparam ranksep 50
+skinparam nodesep 30
+skinparam ranksep 40
 
-cloud "Energy-Charts API\n(Fraunhofer ISE)" as EC
-cloud "GitHub" {
-  [GitHub Actions CI] as CI
-  database "GHCR\n(images)" as GHCR
+cloud "Energy-Charts API" as EC
+
+package "Platform (home region)" {
+  [carbon-service] as CS
+  [region-scheduler] as RS
+  [Monitoring\nPrometheus + Grafana] as MON
+  database "PostgreSQL" as PG
 }
 
-node "k3d cluster on developer PC" {
-
-  node "server node (role=platform, home region)" {
-    package "Carbon-aware control loop" {
-      [carbon-service] as CS
-      [region-scheduler] as RS
-    }
-    package "Monitoring" {
-      [Prometheus] as PROM
-      [Grafana] as GRAF
-    }
-    database "PostgreSQL\n(db per service)" as PG
-    [Kubernetes API] as API
-  }
-
-  node "agent: region=west (FR)" as W {
-    package "Portal services (stateless, movable)" {
-      [auth-service] as AU
-      [people-service] as PS
-      [class-service] as CL
-      [teacher-ui] as TU
-    }
-  }
-  node "agent: region=central (DE)" as C
-  node "agent: region=south (ES)" as S
+package "Portal services (stateless, movable)" {
+  [teacher-ui] as TU
+  [auth-service] as AU
+  [people-service] as PS
+  [class-service] as CL
 }
 
-[Self-hosted runner\n(CD)] as CD
+[Kubernetes API] as API
 
-' carbon loop
-CS -up-> EC : poll every 15 min
-RS -right-> CS : GET /regions (60 s)
-RS -down-> API : patch nodeAffinity
+node "west (FR)" as W
+node "central (DE)" as C
+node "south (ES)" as S
 
-' pods are placed by Kubernetes
-API -down-> W : schedule
-API -down-> C : schedule
-API -down-> S : schedule
+CS --> EC : poll price + CO2
+RS --> CS : read region scores
+RS --> API : set nodeAffinity
 
-' portal services
-TU -right-> AU : HTTP /api/auth
-CL -right-> PS : HTTP /teachers/{id}
-AU -up-> PG : SQL
-PS -up-> PG : SQL
-CL -up-> PG : SQL
+API --> W
+API --> C
+API --> S
 
-' monitoring
-PROM -down-> W : scrape /metrics\n(all services)
-GRAF -right-> PROM : PromQL
+TU --> AU
+CL --> PS
+AU --> PG
+PS --> PG
+CL --> PG
 
-' CI/CD
-CI -down-> GHCR : push
-CD -up-> GHCR : pull
-CD -up-> API : helm upgrade
-
-note bottom of S
-  Later: attendance (critical), alarm (critical), scheduling,
-  anomaly, notification services + RabbitMQ.
-  PostgreSQL and RabbitMQ stay on the platform node.
-end note
+MON ..> CS : scrape
+MON ..> RS : scrape
+MON ..> AU : scrape
 @enduml

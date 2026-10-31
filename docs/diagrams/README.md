@@ -21,7 +21,7 @@ Source: [use-case.puml](use-case.puml)
 
 ## Components
 
-Cluster layout, services, data stores, and CI/CD.
+Platform, portal services, data store and monitoring. CI/CD is in its own sequence diagram below.
 
 ![Components](png/component.png)
 
