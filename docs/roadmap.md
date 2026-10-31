@@ -31,7 +31,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 11  | CD                     | self-hosted runner setup doc + `.github/workflows/cd.yml`                                                                                              | todo   |
 | 12  | Demo                   | showcase page in demo (map, scenarios, history; decision 016), demo script                                                                             | done   |
 
-## Stage 2+ — portal services (order to be decided)
+## Stage 2 — minimal portal (steps 13–21)
 
 | #   | Step              | Notes                                                                | Status |
 | --- | ----------------- | -------------------------------------------------------------------- | ------ |
@@ -46,7 +46,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 20  | Admin UI          | minimal: login, logout (Dima)                                        | todo   |
 | 21  | Shared JWT check  | `auth.py` in people-service and class-service (Andrei), decision 024 | done   |
 
-Later (not planned yet): attendance-service (QR check-in, **critical**), richer UIs,
+Later, Stage 3+ (not planned yet): attendance-service (QR check-in, **critical**), richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,
 logs + traces.
 
