@@ -12,6 +12,7 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 
 ## UC1 — Carbon rises in the current region, workloads move
 
+- **Realizes:** F1, F2, F3, F4 ([spec](spec.md)).
 - **Trigger:** new grid data shows the current region's score is worse than another
   region's by at least the minimum gap.
 - **Flow:**
@@ -31,12 +32,14 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 
 ## UC2 — Electricity price spike causes a move
 
+- **Realizes:** F2, F3, F4 ([spec](spec.md)).
 - Same flow as UC1, but the change comes from the price signal (30% weight).
 - Shows the combined score is not carbon-only.
 - **Decision:** [006](decisions/006-region-score-anti-flapping.md).
 
 ## UC3 — Grid data API fails, platform keeps working
 
+- **Realizes:** F6 ([spec](spec.md)).
 - **Trigger:** Energy-Charts returns an error, times out, or HTTP 429.
 - **Flow:**
   1. carbon-service keeps the last good value per region, marks `source=cache`.
@@ -50,6 +53,7 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 
 ## UC4 — Demo override during the presentation
 
+- **Realizes:** F5 ([spec](spec.md)).
 - **Trigger:** operator presses a scenario button on the showcase page
   (`http://demo.localhost:8080`), or runs `POST /override` on carbon-service.
 - **Flow:** carbon-service returns forced values (south = clean and cheap, others
@@ -64,6 +68,7 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 
 ## UC5 — Developer merges to main, change is deployed automatically
 
+- **Realizes:** F9, F10 ([spec](spec.md)).
 - **Flow:**
   1. Developer opens a PR → CI runs ruff + pytest + Docker build.
   2. PR merged to main (merge commit) → CI repeats and pushes images
@@ -77,6 +82,7 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 
 ## UC6 — Operator monitors carbon, cost and placement
 
+- **Realizes:** F7, F8 ([spec](spec.md)).
 - Grafana dashboard shows: carbon and price per region, scores, data age and source,
   current region per workload, move timeline, estimated W and gCO2/h per workload.
 - **Quality attributes:** observability (N2, N11).
@@ -84,6 +90,7 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 
 ## UC12 — Teacher logs in and creates a class (implemented)
 
+- **Realizes:** P1, P3, P4 (P2, P5 behind it) ([spec](spec.md)).
 - **Trigger:** a teacher signs in and adds a weekly class.
 - **Flow:**
   1. The teacher signs in in the teacher UI. It calls `POST /login` on auth-service, which
@@ -99,7 +106,7 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 - **Why significant:** it fixes how services trust each other (stateless token check, no
   shared database, no call to auth-service per request) and how a service reads another
   service's data (HTTP, caller's token forwarded). Every later service reuses this pattern.
-- **Quality attributes:** security (N13), availability (auth-service down does not stop
+- **Quality attributes:** security (N15), availability (auth-service down does not stop
   token checks while the key is cached).
 - **Decisions:** [012](decisions/012-http-rest-between-services.md),
   [013](decisions/013-postgres-one-instance-db-per-service.md),
@@ -115,6 +122,7 @@ architectural rule that the platform already has to support.
 
 ## UC7 — Student scans the rotating QR code at class start (planned)
 
+- **Realizes:** L1 ([spec](spec.md)).
 - **Trigger:** class starts; students scan a QR code shown by the teacher.
 - **Flow:** attendance-service issues a signed QR code that changes every few seconds; the
   student's phone sends the code and the login token; the service checks signature, age and
@@ -128,6 +136,7 @@ architectural rule that the platform already has to support.
 
 ## UC8 — Smoke sensor crosses a threshold, alarm goes out (planned)
 
+- **Realizes:** L2 ([spec](spec.md)).
 - **Trigger:** a sensor sends a smoke, temperature or motion event over MQTT.
 - **Flow:** alarm-service receives the event, compares it with the threshold, raises an
   alarm and notifies the people in the building.
@@ -140,6 +149,7 @@ architectural rule that the platform already has to support.
 
 ## UC9 — Admin requests next semester's timetable (planned)
 
+- **Realizes:** L3 ([spec](spec.md)).
 - **Trigger:** admin asks for a timetable with a deadline.
 - **Flow:** scheduling-service puts the job in a queue; a worker starts it in a green window
   (low carbon) and is forced to run near the deadline; the result is stored and the admin is
@@ -152,6 +162,7 @@ architectural rule that the platform already has to support.
 
 ## UC10 — Nightly attendance anomaly scan (planned)
 
+- **Realizes:** L4 ([spec](spec.md)).
 - **Trigger:** every night, or when a green window opens.
 - **Flow:** anomaly-service reads attendance through the attendance-service API (never its
   database), looks for unusual patterns and stores findings for the teacher.
@@ -163,6 +174,7 @@ architectural rule that the platform already has to support.
 
 ## UC11 — Carbon is high everywhere, non-critical services scale down (planned)
 
+- **Realizes:** F3, F4 (extended to scale-down) ([spec](spec.md)).
 - **Trigger:** all three regions have a score above a limit.
 - **Flow:** the scheduler keeps critical services as they are, reduces replicas of
   non-critical ones to their minimum, and restores them when the score falls.
