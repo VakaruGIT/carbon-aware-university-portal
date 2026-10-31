@@ -10,6 +10,42 @@ Admin, Sensor. UC1–UC4, UC6 and UC12 exist; UC5 is CI only (CD is roadmap step
 
 ---
 
+## Why these use cases
+
+A use case is listed here when it forces a structural choice that is expensive to change
+later:
+
+- **UC1–UC3:** where workloads run and what happens when the data source fails (placement,
+  anti-flapping, fail-safe). UC2 is the same flow as UC1 with the price signal, kept to show
+  that the score is not carbon-only.
+- **UC4–UC6:** how the platform is demonstrated, delivered and observed.
+- **UC12:** how services trust each other (the pattern every later service reuses).
+- **UC7–UC11 (planned):** each one adds a rule the platform must already support: critical
+  services never move away (UC7, UC8), deferrable work waits for green windows (UC9, UC10),
+  graceful degradation (UC11).
+
+Numbering follows the order in which the use cases were written, not their importance:
+UC12 was added after UC7–UC11 were planned.
+
+## Traceability
+
+| Use case | Features   | Non-functional | Decisions          | Diagram                                           |
+| -------- | ---------- | -------------- | ------------------ | ------------------------------------------------- |
+| UC1      | F1–F4      | N1, N3, N5, N6 | 003, 006, 011      | [region move](diagrams/png/seq-region-move.png)   |
+| UC2      | F2–F4      | N1             | 006                | [region move](diagrams/png/seq-region-move.png)   |
+| UC3      | F6         | N7, N8         | 005                | [API fallback](diagrams/png/seq-api-fallback.png) |
+| UC4      | F5         | N5             | 005, 016           | use-case diagram                                  |
+| UC5      | F9, F10    | N9, N10        | 004, 009           | [CI/CD](diagrams/png/seq-ci-cd.png)               |
+| UC6      | F7, F8     | N2, N11        | 008, 014           | [component](diagrams/png/component.png)           |
+| UC7      | L1         | N4             | 007, 024           | use-case diagram                                  |
+| UC8      | L2         | N4             | 007, 010           | use-case diagram                                  |
+| UC9      | L3         | N1             | 010, 011           | use-case diagram                                  |
+| UC10     | L4         | N1             | 010, 012           | use-case diagram                                  |
+| UC11     | F3, F4     | N1, N4         | 006, 011           | use-case diagram                                  |
+| UC12     | P1, P3, P4 | N15            | 012, 013, 019, 024 | [login](diagrams/png/seq-login.png)               |
+
+---
+
 ## UC1 — Carbon rises in the current region, workloads move
 
 - **Realizes:** F1, F2, F3, F4 ([spec](spec.md)).
@@ -144,6 +180,8 @@ architectural rule that the platform already has to support.
   ignore carbon and price completely and keep running when the grid is dirty. It brings
   a new protocol (MQTT) and RabbitMQ.
 - **Quality attributes:** availability and low latency (N4).
+- **Open:** the MQTT broker is not chosen yet; its decision file comes with the alarm-service
+  step (CLAUDE.md rule 1).
 - **Decisions:** [010](decisions/010-rabbitmq-not-kafka.md),
   [007](decisions/007-stateless-moves-stateful-home.md).
 
