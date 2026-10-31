@@ -10,11 +10,13 @@ alarms, scheduling and attendance anomaly detection.
 
 The project is built in stages:
 
-- **Stage 1 — MVP platform (current):** Docker, Kubernetes (k3d), CI/CD (GitHub
+- **Stage 1 — MVP platform (done):** Docker, Kubernetes (k3d), CI/CD (GitHub
   Actions), monitoring (Prometheus + Grafana), live carbon and price data,
   region-shifting scheduler, demo workload.
-- **Stage 2+ — portal services**, each added as a microservice with its own
-  decision file (auth, class, attendance, alarm, scheduling, anomaly, notification).
+- **Stage 2 — minimal portal (current):** auth-service, people-service, class-service,
+  PostgreSQL, teacher UI (features P1–P5).
+- **Stage 3+ — more portal services (planned)**, each added as a microservice with its own
+  decision file (attendance, alarm, scheduling, anomaly, notification; features L1–L5).
 
 ## 2. Regions
 
@@ -43,7 +45,7 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 | F10 | CD: deploy to the local cluster automatically after CI succeeds on main.                                        |
 | F11 | One-command local setup: `make cluster-up`, `make deploy`.                                                      |
 
-## 4. Features (later stages, planned)
+## 4. Features (Stage 2 and later)
 
 **Stage 2 — minimal portal**
 
@@ -55,7 +57,7 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 | P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as" (teacher UI first: nginx proxy to auth-service, refresh token in sessionStorage, other roles refused)        | web            |
 | P5  | PostgreSQL in its own container, one database per service                                                                                                                               | postgres       |
 
-**Later (maybe)**
+**Stage 3+ (planned)**
 
 | ID  | Feature                                                             | Service                       |
 | --- | ------------------------------------------------------------------- | ----------------------------- |
@@ -67,22 +69,23 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 
 ## 5. Non-functional requirements
 
-| ID  | Category       | Requirement                                                                                                         |
-| --- | -------------- | ------------------------------------------------------------------------------------------------------------------- |
-| N1  | Sustainability | Carbon-aware workloads run in the best-scoring region at least 90% of the time when the gap is above the threshold. |
-| N2  | Sustainability | Every workload has an estimated gCO2/h visible in Grafana.                                                          |
-| N3  | Availability   | A region move causes **zero downtime** (rolling update, `maxUnavailable: 0`).                                       |
-| N4  | Availability   | Critical services (attendance, alarm) are never scaled to zero or fully moved for carbon reasons.                   |
-| N5  | Stability      | No more than one move per `MIN_STAY_SECONDS` (10 min; 60 s in demo mode).                                           |
-| N6  | Responsiveness | Scheduler reacts to a new best region within 60 s.                                                                  |
-| N7  | Freshness      | Grid data polled every 15 min; data age exposed; cached fallback on failures.                                       |
-| N8  | Resilience     | If the carbon-service is down, the scheduler keeps the current placement (no blind moves).                          |
-| N9  | Delivery       | A merge to main is deployed to the local cluster within 15 min without manual steps (runner online).                |
-| N10 | Quality        | Vital-path tests run in CI; a failing test blocks the merge.                                                        |
-| N11 | Observability  | Every service exposes `/health` and Prometheus `/metrics` (web UIs: `/health` only, decision 022).                  |
-| N12 | Portability    | Runs fully locally on one PC with 16 GB RAM (Docker Desktop + k3d). No paid services.                               |
-| N13 | Security       | No secrets in the repo; scheduler RBAC limited to get/list/patch Deployments.                                       |
-| N14 | Licensing      | Energy-Charts attribution (CC BY 4.0) shown in docs and dashboard.                                                  |
+| ID  | Category       | Requirement                                                                                                                                                                                                                                               |
+| --- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N1  | Sustainability | Carbon-aware workloads run in the best-scoring region at least 90% of the time when the gap is above the threshold. Measured in Grafana over 24 h: share of time `scheduler_workload_region` equals the region with the lowest `region_score`.            |
+| N2  | Sustainability | Every workload has an estimated gCO2/h visible in Grafana.                                                                                                                                                                                                |
+| N3  | Availability   | A region move causes **zero downtime** (rolling update, `maxUnavailable: 0`).                                                                                                                                                                             |
+| N4  | Availability   | Critical services (attendance, alarm) are never scaled to zero or fully moved for carbon reasons.                                                                                                                                                         |
+| N5  | Stability      | No more than one move per `MIN_STAY_SECONDS` (10 min; 60 s in demo mode).                                                                                                                                                                                 |
+| N6  | Responsiveness | Scheduler reacts to a new best region within 60 s.                                                                                                                                                                                                        |
+| N7  | Freshness      | Grid data polled every 15 min; data age exposed; cached fallback on failures.                                                                                                                                                                             |
+| N8  | Resilience     | If the carbon-service is down, the scheduler keeps the current placement (no blind moves).                                                                                                                                                                |
+| N9  | Delivery       | A merge to main is deployed to the local cluster within 15 min without manual steps (runner online).                                                                                                                                                      |
+| N10 | Quality        | Vital-path tests run in CI; a failing test blocks the merge.                                                                                                                                                                                              |
+| N11 | Observability  | Every service exposes `/health` and Prometheus `/metrics` (web UIs: `/health` only, decision 022).                                                                                                                                                        |
+| N12 | Portability    | Runs fully locally on one PC with 16 GB RAM (Docker Desktop + k3d). No paid services.                                                                                                                                                                     |
+| N13 | Security       | No secrets in the repo; scheduler RBAC limited to get/list/patch Deployments.                                                                                                                                                                             |
+| N14 | Licensing      | Energy-Charts attribution (CC BY 4.0) shown in docs and dashboard.                                                                                                                                                                                        |
+| N15 | Security       | Login with RS256 JWT: access token 15 min, refresh token 7 days (stored hashed, rotated on use); passwords hashed with argon2id; every portal service checks the token itself and answers 401 (no or bad token) or 403 (wrong role) (decisions 019, 024). |
 
 ## 6. Constraints
 
