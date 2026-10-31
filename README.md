@@ -78,8 +78,8 @@ Prometheus + Grafana · PostgreSQL · Python 3.12 / FastAPI / SQLAlchemy · Ener
 
 ## Team
 
-Andrei-Flavius Vacaru (Senior Data Scientist)
-Dumitru Lunic (Senior Software Engineer)
+Andrei-Flavius Vacaru ("Andrei", Senior Data Scientist)
+Dumitru Lunic ("Dima", Senior Software Engineer)
 
 ---
 
