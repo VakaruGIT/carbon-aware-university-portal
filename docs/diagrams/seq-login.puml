@@ -22,6 +22,7 @@ CL -> AU : GET /.well-known/jwks.json\n(only if the key id is not cached)
 AU --> CL : public key
 CL -> CL : check signature, exp, iss, aud, role\n(teacher or admin)
 CL -> PS : GET /teachers/{id}\n(same Bearer token forwarded)
+PS -> PS : verify JWT (cached key)
 PS --> CL : 200 teacher exists
 CL -> CL : save class in own database
 CL --> SW : 201 Created
