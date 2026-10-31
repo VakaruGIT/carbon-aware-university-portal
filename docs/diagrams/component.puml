@@ -1,58 +1,55 @@
 @startuml component
 title Carbon-aware University Portal — Components
 skinparam componentStyle rectangle
-skinparam nodesep 30
-skinparam ranksep 40
+skinparam nodesep 35
+skinparam ranksep 45
+skinparam packageStyle rectangle
 
 actor "Browser /\nAPI client" as User
 [Traefik ingress] as ING
 
-package "Portal services (stateless, movable)" as PORTAL {
+package "Portal services (stateless, movable between regions)" {
   [teacher-ui] as TU
-  [demo + showcase page] as DEMO
-  [auth-service] as AU
-  [people-service] as PS
+  [demo + showcase] as DEMO
   [class-service] as CL
+  [people-service] as PS
+  [auth-service] as AU
 }
 
-package "Platform (home region)" {
-  database "PostgreSQL\n(db auth, people, class)" as PG
+database "PostgreSQL\n(db auth, people, class)" as PG
+
+package "Carbon-aware platform (home region)" {
+  [Prometheus\n+ Grafana] as MON
   [carbon-service] as CS
   [region-scheduler] as RS
-  [Monitoring\nPrometheus + Grafana] as MON
 }
 
 cloud "Energy-Charts API" as EC
-[Kubernetes API] as API
-
-node "west (FR)" as W
-node "central (DE)" as C
-node "south (ES)" as S
+[Kubernetes API\n→ regions west, central, south] as API
 
 User -down-> ING : HTTP
 ING -down-> TU : teacher.localhost
 ING -down-> DEMO : demo.localhost
 
 TU -down-> AU : login
-CL -down-> PS : GET /teachers/{id}
-CL ..> AU : JWKS (public key)
-PS ..> AU : JWKS (public key)
-AU -down-> PG : SQL
-PS -down-> PG : SQL
-CL -down-> PG : SQL
+CL -down-> PS : teacher lookup
+PS -down-> AU : JWKS
+CL -down-> AU : JWKS
 
-RS -down-> CS : read region scores
+AU -down-> PG
+PS -down-> PG
+CL -down-> PG
+
+MON -down-> RS : scrape
+MON -down-> CS : scrape
+RS -right-> CS : read scores
 CS -down-> EC : poll price + CO2
-RS -right-> API : set nodeAffinity
-API -down-> W
-API -down-> C
-API -down-> S
+RS -down-> API : set nodeAffinity
 
-MON ..> PORTAL : scrape /metrics\n(every service except teacher-ui)
-MON ..> CS : scrape /metrics
-MON ..> RS : scrape /metrics
-note bottom of PORTAL
-  auth, people, class: ClusterIP only
-  (port-forward, e.g. class /docs)
+PG -[hidden]right-> MON
+
+note bottom of PG
+  auth, people, class: ClusterIP only (port-forward).
+  Prometheus also scrapes every portal service except teacher-ui.
 end note
 @enduml
