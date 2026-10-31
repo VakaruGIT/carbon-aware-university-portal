@@ -13,14 +13,32 @@ detection) are built on top of it.
 | central | Germany |
 | south   | Spain   |
 
-## Documentation
+## Architecture documentation
 
-- [Roadmap](docs/roadmap.md) — big goal, small steps, current status
-- [Specification](docs/spec.md) — features and non-functional requirements
-- [Use cases](docs/use-cases.md) — architecturally significant use cases
-- [Architecture decisions](docs/decisions/README.md)
-- [Diagrams](docs/diagrams/) — PlantUML: use cases, components, sequences
-- [Project rules](CLAUDE.md) — rules for humans and Claude Code
+| Topic                                                         | Where                                                                                   |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Specification: features, non-functional properties            | [docs/spec.md](docs/spec.md)                                                            |
+| Architecturally significant use cases (UC1–UC12)              | [docs/use-cases.md](docs/use-cases.md)                                                  |
+| Architecture: use-case, component, deployment, sequence (UML) | [docs/diagrams/README.md](docs/diagrams/README.md), PlantUML sources next to the images |
+| Architecture decisions (001–024)                              | [docs/decisions/README.md](docs/decisions/README.md)                                    |
+
+Other documents: [roadmap](docs/roadmap.md) (big goal, steps, status),
+[project rules](CLAUDE.md) (rules for humans and Claude Code).
+
+### Use cases
+
+![Use cases: carbon-aware platform](docs/diagrams/png/use-case-platform.png)
+
+![Use cases: university portal](docs/diagrams/png/use-case-portal.png)
+
+### Components
+
+![Components: portal services](docs/diagrams/png/component-portal.png)
+
+![Components: carbon-aware platform](docs/diagrams/png/component-platform.png)
+
+The deployment diagram and the sequence diagrams (region move, grid API fallback, CI/CD, login) are on the
+[diagrams page](docs/diagrams/README.md).
 
 ## Prerequisites
 
@@ -42,7 +60,7 @@ Docker Desktop must be running. All commands from the repo root; `make help` lis
 | Command                   | What it does                                                                                               |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `make up`                 | start everything that is not running yet: cluster, PostgreSQL, monitoring, all services (first run ~4 min) |
-| `make up DEMO=1`          | same, with the region-scheduler deciding every 60 s (presentation)                                         |
+| `make up DEMO=1`          | same, with a 60 s minimum stay between moves instead of 10 min (presentation)                              |
 | `make up FORCE=1`         | reinstall and rebuild everything, also what is already running                                             |
 | `make deploy SERVICE=<s>` | rebuild one service after a code change and roll it out                                                    |
 | `make status`             | nodes with their region and where every pod runs                                                           |
@@ -64,8 +82,8 @@ Prometheus + Grafana · PostgreSQL · Python 3.12 / FastAPI / SQLAlchemy · Ener
 
 ## Team
 
-Andrei-Flavius Vacaru (Senior Data Scientist)
-Dumitru Lunic (Senior Software Engineer)
+Andrei-Flavius Vacaru ("Andrei", Senior Data Scientist)
+Dumitru Lunic ("Dima", Senior Software Engineer)
 
 ---
 

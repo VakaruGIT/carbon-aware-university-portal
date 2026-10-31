@@ -3,30 +3,35 @@ title UC5 — Merge to main is deployed automatically
 
 actor Developer
 participant "GitHub" as GH
-participant "CI workflow\n(hosted runner)" as CI
+participant "CI workflow\nci.yml\n(hosted runner)" as CI
 database "GHCR" as GHCR
-participant "CD workflow\n(self-hosted runner)" as CD
+participant "CD workflow\n(self-hosted runner,\nplanned)" as CD
 participant "Kubernetes API\n(k3d)" as K8S
 
 Developer -> GH : open PR
 GH -> CI : trigger (pull_request)
-CI -> CI : ruff lint
-CI -> CI : pytest (vital tests)
-CI -> CI : docker build (no push)
+CI -> CI : prettier check, helm lint,\ndeploy tests (all, always)
+CI -> CI : pick changed services\n(decision 023)
+CI -> CI : per changed Python service:\nruff, pytest
+CI -> CI : per changed web UI:\nnpm typecheck, npm test
+CI -> CI : docker build per changed\nservice (no push)
 CI --> GH : status ✔ / ✘
-Developer -> GH : merge PR to main (merge commit)
+Developer -> GH : merge PR to main\n(merge commit)
 GH -> CI : trigger (push main)
-CI -> CI : lint + test + build
+CI -> CI : same checks,\nall services
+CI -> CI : docker build\n(all services)
 CI -> GHCR : push <service>:<sha>, :latest
 CI --> GH : CI succeeded
-GH -> CD : trigger (workflow_run CI success on main)
-CD -> GHCR : (images pulled by k3d)
-CD -> K8S : helm upgrade --install <service>\n--set image.tag=<sha>
-K8S -> K8S : rolling update
-note right of K8S
-  Charts do not set affinity →
-  region chosen by the scheduler is kept
-end note
-CD -> K8S : kubectl rollout status
-K8S --> CD : rolled out
+
+group CD: roadmap step 11, not built yet (design)
+  GH -> CD : trigger (workflow_run:\nCI success on main)
+  CD -> K8S : helm upgrade --install <service>\n--set image.tag=<sha>
+  K8S -> K8S : rolling update; images\npulled from GHCR
+  note right of K8S
+    Charts set no affinity:
+    the scheduler's region is kept
+  end note
+  CD -> K8S : kubectl rollout status
+  K8S --> CD : rolled out
+end
 @enduml

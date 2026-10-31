@@ -1,0 +1,68 @@
+@startuml seq-login
+title UC12 — Teacher logs in and creates a class (portal flow)
+
+actor Teacher
+participant "teacher-ui" as UI
+participant "Swagger UI /docs\n(port-forward)" as SW
+participant "auth-service" as AU
+participant "class-service" as CL
+participant "people-service" as PS
+database "PostgreSQL\n(one db per service)" as DB
+
+== Login in teacher-ui ==
+Teacher -> UI : e-mail + password
+UI -> AU : POST /login
+AU -> DB : find user by e-mail (db auth)
+DB --> AU : user, argon2id hash, role
+AU -> AU : verify argon2id hash
+AU --> UI : access token (JWT RS256, 15 min)\n+ refresh token (7 days)
+UI -> AU : GET /me (Bearer token)
+AU --> UI : e-mail, role
+UI --> Teacher : "Logged in as <e-mail> · teacher"
+
+== Create a class (today through Swagger; class pages come later) ==
+Teacher -> SW : POST /login in the auth-service /docs
+SW -> AU : POST /login
+AU --> SW : access token
+Teacher -> SW : Authorize (paste token);\nnew class in the class-service /docs
+SW -> CL : POST /classes\nAuthorization: Bearer <token>
+CL -> AU : GET /.well-known/jwks.json\n(only if the key id is not cached)
+alt auth-service down and key not cached
+  CL --> SW : 503
+else token missing or bad
+  CL --> SW : 401
+else wrong role (student)
+  CL --> SW : 403
+else token ok (teacher or admin)
+  CL -> PS : GET /teachers/{id}\n(same Bearer token)
+  alt people-service down
+    CL --> SW : 503
+  else people-service answers
+    PS -> PS : verify JWT (cached key)
+    alt unknown teacher
+      PS --> CL : 404
+      CL --> SW : 422
+    else teacher exists
+      PS --> CL : 200
+      CL -> DB : find room (db class)
+      alt unknown room
+        CL --> SW : 422
+      else database down
+        CL --> SW : 503
+      else room exists
+        CL -> DB : INSERT class (db class)
+        CL --> SW : 201 Created
+      end
+    end
+  end
+end
+
+== Token expired (teacher-ui) ==
+UI -> AU : POST /refresh (refresh token)
+AU --> UI : new access + refresh token\n(old refresh token deleted)
+
+note over CL, PS
+  No call to auth-service per request: the JWT is checked
+  with the cached public key (decisions 019, 024).
+end note
+@enduml

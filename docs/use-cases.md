@@ -1,17 +1,57 @@
 # Architecturally Significant Use Cases
 
 Use cases that shape the architecture. Each one forces a structural decision
-(linked). Diagram: [use-case.puml](diagrams/use-case.puml).
+(linked). Diagrams: [platform](diagrams/png/use-case-platform.png) and
+[portal](diagrams/png/use-case-portal.png) use cases; all rendered diagrams are on the
+[diagrams page](diagrams/README.md).
 
 Actors: **Operator** (runs the platform, presents the demo), **Developer** (pushes
-code), **Grid data API** (Energy-Charts), **Kubernetes**. Later: Student, Teacher,
-Admin, Sensor.
+code), **Teacher**, **Timer** (the 60 s scheduler loop and nightly jobs: it starts the use cases
+that run without a person), **Grid data API** (Energy-Charts), **Kubernetes**. Later: Student,
+Admin, Sensor. UC1–UC4, UC6 and UC12 exist; UC5 is CI only (CD is roadmap step 11); UC7–UC11 are planned.
+
+---
+
+## Why these use cases
+
+A use case is listed here when it forces a structural choice that is expensive to change
+later:
+
+- **UC1–UC3:** where workloads run and what happens when the data source fails (placement,
+  anti-flapping, fail-safe). UC2 is the same flow as UC1 with the price signal, kept to show
+  that the score is not carbon-only.
+- **UC4–UC6:** how the platform is demonstrated, delivered and observed.
+- **UC12:** how services trust each other (the pattern every later service reuses).
+- **UC7–UC11 (planned):** each one adds a rule the platform must already support: critical
+  services never move away (UC7, UC8), deferrable work waits for green windows (UC9, UC10),
+  graceful degradation (UC11).
+
+Numbering follows the order in which the use cases were written, not their importance:
+UC12 was added after UC7–UC11 were planned.
+
+## Traceability
+
+| Use case | Features   | Non-functional      | Decisions                    | Diagram                                               |
+| -------- | ---------- | ------------------- | ---------------------------- | ----------------------------------------------------- |
+| UC1      | F1–F4      | N1, N3, N5, N6, N13 | 003, 006, 011                | [region move](diagrams/png/seq-region-move.png)       |
+| UC2      | F2–F4      | N1                  | 006                          | [region move](diagrams/png/seq-region-move.png)       |
+| UC3      | F6         | N7, N8              | 005                          | [API fallback](diagrams/png/seq-api-fallback.png)     |
+| UC4      | F5         | N5                  | 005, 016                     | [components 2/2](diagrams/png/component-platform.png) |
+| UC5      | F9, F10    | N9, N10             | 004, 009                     | [CI/CD](diagrams/png/seq-ci-cd.png)                   |
+| UC6      | F7, F8     | N2, N11             | 008, 014                     | [components 2/2](diagrams/png/component-platform.png) |
+| UC7      | L1         | N4                  | 007, 024                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
+| UC8      | L2         | N4                  | 007, 010                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
+| UC9      | L3         | N1                  | 010, 011                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
+| UC10     | L4         | N1                  | 010, 012                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
+| UC11     | F3, F4     | N1, N4              | 006, 011                     | [use cases 1/2](diagrams/png/use-case-platform.png)   |
+| UC12     | P1, P3, P4 | N15                 | 012, 013, 019, 021, 022, 024 | [login](diagrams/png/seq-login.png)                   |
 
 ---
 
 ## UC1 — Carbon rises in the current region, workloads move
 
-- **Trigger:** new grid data shows the current region's score is worse than another
+- **Realizes:** F1, F2, F3, F4 ([spec](spec.md)).
+- **Trigger:** the 60 s scheduler loop (Timer) finds that the current region's score is worse than another
   region's by at least the minimum gap.
 - **Flow:**
   1. carbon-service polls Energy-Charts, computes gCO2/kWh and price per region,
@@ -22,7 +62,8 @@ Admin, Sensor.
   5. Kubernetes rolls pods onto the new region's node; old pods stop only after new
      ones are ready.
   6. Metrics: `scheduler_moves_total` increments, dashboard shows the move.
-- **Quality attributes:** sustainability (N1), zero downtime (N3), stability (N5).
+- **Quality attributes:** sustainability (N1), zero downtime (N3), stability (N5), security
+  (N13: the scheduler's RBAC role allows only get/list/patch on Deployments).
 - **Decisions:** [003](decisions/003-k3d-regions-as-node-labels.md),
   [006](decisions/006-region-score-anti-flapping.md),
   [011](decisions/011-plain-scheduler-loop.md).
@@ -30,12 +71,16 @@ Admin, Sensor.
 
 ## UC2 — Electricity price spike causes a move
 
-- Same flow as UC1, but the change comes from the price signal (30% weight).
+- **Realizes:** F2, F3, F4 ([spec](spec.md)).
+- Same flow as UC1, but the change comes from the price signal (30% weight). The use-case
+  diagram draws UC1 and UC2 as the two specializations of the abstract use case "Move workloads to
+  the best region".
 - Shows the combined score is not carbon-only.
 - **Decision:** [006](decisions/006-region-score-anti-flapping.md).
 
 ## UC3 — Grid data API fails, platform keeps working
 
+- **Realizes:** F6 ([spec](spec.md)).
 - **Trigger:** Energy-Charts returns an error, times out, or HTTP 429.
 - **Flow:**
   1. carbon-service keeps the last good value per region, marks `source=cache`.
@@ -49,6 +94,7 @@ Admin, Sensor.
 
 ## UC4 — Demo override during the presentation
 
+- **Realizes:** F5 ([spec](spec.md)).
 - **Trigger:** operator presses a scenario button on the showcase page
   (`http://demo.localhost:8080`), or runs `POST /override` on carbon-service.
 - **Flow:** carbon-service returns forced values (south = clean and cheap, others
@@ -61,8 +107,9 @@ Admin, Sensor.
 - **Decisions:** [005](decisions/005-energy-charts-data-source.md),
   [016](decisions/016-showcase-ui.md).
 
-## UC5 — Developer merges to main, change is deployed automatically
+## UC5 — Developer merges to main, change is deployed automatically (CI done, CD planned)
 
+- **Realizes:** F9, F10 ([spec](spec.md)).
 - **Flow:**
   1. Developer opens a PR → CI runs ruff + pytest + Docker build.
   2. PR merged to main (merge commit) → CI repeats and pushes images
@@ -76,19 +123,119 @@ Admin, Sensor.
 
 ## UC6 — Operator monitors carbon, cost and placement
 
+- **Realizes:** F7, F8 ([spec](spec.md)).
 - Grafana dashboard shows: carbon and price per region, scores, data age and source,
   current region per workload, move timeline, estimated W and gCO2/h per workload.
 - **Quality attributes:** observability (N2, N11).
 - **Decision:** [008](decisions/008-energy-estimation-not-kepler.md).
 
+## UC12 — Teacher logs in and creates a class (implemented)
+
+- **Realizes:** P1, P3, P4 (P2, P5 behind it) ([spec](spec.md)).
+- **Actor:** teacher. An admin may create classes the same way (writes need the role teacher or
+  admin, decision 024).
+- **Trigger:** a teacher signs in and adds a weekly class.
+- **Flow:**
+  1. The teacher signs in in the teacher UI. It calls `POST /login` on auth-service, which
+     returns an RS256 access token (15 min) and a refresh token (7 days).
+  2. A client calls `POST /classes` on class-service with an access token. Today this client is
+     the Swagger UI (`/docs`) of class-service, reached by port-forward. teacher-ui keeps its token
+     in memory and does not show it, so the token for Swagger comes from `POST /login` in the
+     Swagger UI of auth-service (decision 024). The class pages of the teacher UI come later.
+  3. class-service checks the token itself with the cached public key of auth-service (no
+     call per request) and requires the role teacher or admin.
+  4. class-service forwards the same token to people-service (`GET /teachers/{id}`), which
+     checks it too, to confirm that the teacher exists. Then class-service saves the class
+     in its own database.
+  5. When the access token expires, the client uses `POST /refresh`.
+- **Failure paths:** no or bad token → `401`; wrong role (student) → `403`; public key not cached
+  and auth-service unreachable → `503`; teacher not found in people-service → `422`; room not
+  found → `422`; people-service or the database unreachable → `503`.
+- **Why significant:** it fixes how services trust each other (stateless token check, no
+  shared database, no call to auth-service per request) and how a service reads another
+  service's data (HTTP, caller's token forwarded). Every later service reuses this pattern.
+- **Quality attributes:** security (N15), availability (auth-service down does not stop
+  token checks while the key is cached).
+- **Decisions:** [012](decisions/012-http-rest-between-services.md),
+  [013](decisions/013-postgres-one-instance-db-per-service.md),
+  [019](decisions/019-auth-service-jwt.md), [021](decisions/021-class-service.md),
+  [022](decisions/022-teacher-ui.md), [024](decisions/024-shared-jwt-check.md).
+- **Sequence:** [seq-login.puml](diagrams/seq-login.puml)
+
 ---
 
 ## Planned (later stages)
 
-| ID   | Use case                                                         | Why it matters architecturally                                                        |
-| ---- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| UC7  | Student scans the rotating QR code at class start                | Critical, peak load at class start → never moved away for carbon, fixed min replicas. |
-| UC8  | Smoke sensor crosses threshold → alarm to people in the building | Safety-critical, event-driven (MQTT) path, must ignore carbon.                        |
-| UC9  | Admin requests next semester's timetable with a deadline         | Deferrable heavy compute → queue + run in green window, forced run near deadline.     |
-| UC10 | Nightly attendance anomaly scan                                  | Deferrable batch → carbon-aware worker scaling (KEDA + RabbitMQ).                     |
-| UC11 | High carbon everywhere → non-critical services scale down        | Graceful degradation by service criticality.                                          |
+These services do not exist yet. They are listed here because each one forces an
+architectural rule that the platform already has to support.
+
+## UC7 — Student scans the rotating QR code at class start (planned)
+
+- **Realizes:** L1 ([spec](spec.md)).
+- **Trigger:** class starts; students scan a QR code shown by the teacher.
+- **Flow:** attendance-service issues a signed QR code that changes every few seconds; the
+  student's phone sends the code and the login token; the service checks signature, age and
+  enrolment, and stores the check-in.
+- **Why significant:** many students check in within the same minute (peak load), and
+  the service must not be unavailable then. It is **critical**: it keeps at least one replica
+  and is never scaled down or moved away completely for carbon (CLAUDE.md rule 4, N4).
+- **Quality attributes:** availability (N4), security (signed, short-lived codes).
+- **Open:** decision 007 keeps at least one replica of a critical service in its current region
+  while extra replicas follow the green region. The mechanism of decision 011 cannot do that yet:
+  it sets one required `nodeAffinity` per Deployment, so all replicas move together. How critical
+  services are placed is decided in a new decision (superseding 007) with the attendance-service
+  step, before its code. The same point applies to UC8 and UC11.
+- **Decisions:** [007](decisions/007-stateless-moves-stateful-home.md),
+  [024](decisions/024-shared-jwt-check.md).
+
+## UC8 — Smoke sensor crosses a threshold, alarm goes out (planned)
+
+- **Realizes:** L2 ([spec](spec.md)).
+- **Trigger:** a sensor sends a smoke, temperature or motion event over MQTT.
+- **Flow:** alarm-service receives the event, compares it with the threshold, raises an
+  alarm and notifies the people in the building.
+- **Why significant:** it is safety-critical and event-driven, not request-driven. It must
+  ignore carbon and price completely and keep running when the grid is dirty. It brings
+  a new protocol (MQTT) and RabbitMQ.
+- **Quality attributes:** availability and low latency (N4).
+- **Open:** the MQTT broker is not chosen yet; its decision file comes with the alarm-service
+  step (CLAUDE.md rule 1).
+- **Decisions:** [010](decisions/010-rabbitmq-not-kafka.md),
+  [007](decisions/007-stateless-moves-stateful-home.md).
+
+## UC9 — Admin requests next semester's timetable (planned)
+
+- **Realizes:** L3 ([spec](spec.md)).
+- **Trigger:** admin asks for a timetable with a deadline.
+- **Flow:** scheduling-service puts the job in a queue; a worker starts it in a green window
+  (low carbon) and is forced to run near the deadline; the result is stored and the admin is
+  notified.
+- **Why significant:** it is heavy compute that can wait. It needs a queue, a deadline rule
+  and carbon-aware timing instead of immediate start.
+- **Quality attributes:** sustainability (N1), responsiveness (deadline).
+- **Decisions:** [010](decisions/010-rabbitmq-not-kafka.md),
+  [011](decisions/011-plain-scheduler-loop.md).
+
+## UC10 — Nightly attendance anomaly scan (planned)
+
+- **Realizes:** L4 ([spec](spec.md)).
+- **Trigger:** every night, or when a green window opens.
+- **Flow:** anomaly-service reads attendance through the attendance-service API (never its
+  database), looks for unusual patterns and stores findings for the teacher.
+- **Why significant:** deferrable batch work. Workers scale with the carbon signal (KEDA and
+  RabbitMQ), and the service owns its own data (CLAUDE.md rule 2).
+- **Quality attributes:** sustainability (N1).
+- **Decisions:** [010](decisions/010-rabbitmq-not-kafka.md),
+  [012](decisions/012-http-rest-between-services.md).
+
+## UC11 — Carbon is high everywhere, non-critical services scale down (planned)
+
+- **Realizes:** F3, F4 (extended to scale-down) ([spec](spec.md)).
+- **Trigger:** all three regions have a score above a limit.
+- **Flow:** the scheduler keeps critical services as they are, reduces replicas of
+  non-critical ones to their minimum, and restores them when the score falls.
+- **Why significant:** it defines graceful degradation by service criticality, which
+  is the rule that protects attendance and alarm.
+- **Quality attributes:** sustainability (N1), availability (N4).
+- **Decisions:** [006](decisions/006-region-score-anti-flapping.md),
+  [011](decisions/011-plain-scheduler-loop.md).
