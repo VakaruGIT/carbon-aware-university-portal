@@ -50,3 +50,11 @@ From pull request to deploy on the local k3d cluster.
 ![CI/CD](png/seq-ci-cd.png)
 
 Source: [seq-ci-cd.puml](seq-ci-cd.puml)
+
+## Sequence: teacher login and class creation
+
+Portal flow: JWT login, token check by class-service, teacher lookup in people-service.
+
+![Login and class creation](png/seq-login.png)
+
+Source: [seq-login.puml](seq-login.puml)

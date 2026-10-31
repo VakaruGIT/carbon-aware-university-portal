@@ -1,0 +1,36 @@
+@startuml seq-login
+title Teacher logs in and creates a class (portal flow)
+
+actor Teacher
+participant "teacher-ui" as UI
+participant "auth-service" as AU
+database "PostgreSQL\n(db auth)" as DBA
+participant "class-service" as CL
+participant "people-service" as PS
+
+== Login ==
+Teacher -> UI : e-mail + password
+UI -> AU : POST /login
+AU -> DBA : find user, check argon2id hash
+AU --> UI : access token (JWT RS256, 15 min)\n+ refresh token (7 days)
+
+== Create a class ==
+Teacher -> UI : new class (teacher, room, weekday, times)
+UI -> CL : POST /classes\nAuthorization: Bearer <access token>
+CL -> AU : GET /.well-known/jwks.json\n(only if the key id is not cached)
+AU --> CL : public key
+CL -> CL : check signature, exp, iss, aud, role\n(teacher or admin)
+CL -> PS : GET /teachers/{id}\n(same Bearer token forwarded)
+PS --> CL : 200 teacher exists
+CL -> CL : save class in own database
+CL --> UI : 201 Created
+
+== Token expired ==
+UI -> AU : POST /refresh (refresh token)
+AU --> UI : new access + refresh token\n(old refresh token deleted)
+
+note over CL, PS
+  Services never call auth-service per request:
+  they verify the JWT with the cached public key (decisions 019, 024).
+end note
+@enduml
