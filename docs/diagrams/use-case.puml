@@ -21,7 +21,11 @@ rectangle "Stage 1 — Carbon-aware platform (MVP)" {
   usecase "Collect carbon & price\nper region" as Collect
 }
 
-rectangle "Stage 2+ — Portal services (planned)" {
+rectangle "Stage 2 — Portal services (implemented)" {
+  usecase "UC12 Log in and\nmanage classes" as UC12
+}
+
+rectangle "Stage 3+ — Portal services (planned)" {
   usecase "UC11 Degrade non-critical services\non high carbon (automatic)" as UC11
   usecase "UC7 Check in with\nrotating QR code" as UC7
   usecase "UC8 Raise alarm from\nsensor event" as UC8
@@ -37,6 +41,7 @@ Operator --> UC4
 Developer --> UC5
 Student --> UC7
 Teacher --> UC7
+Teacher --> UC12
 Teacher --> UC10
 Admin --> UC9
 Sensor --> UC8

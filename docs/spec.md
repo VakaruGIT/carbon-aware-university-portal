@@ -95,8 +95,8 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 
 - [Use cases](use-cases.md)
 - [Architecture decisions](decisions/README.md)
-- Diagrams: [use cases](diagrams/use-case.puml), [components](diagrams/component.puml),
+- Diagrams, rendered: [diagrams page](diagrams/README.md). Sources: [use cases](diagrams/use-case.puml), [components](diagrams/component.puml),
   [region move](diagrams/seq-region-move.puml), [CI/CD](diagrams/seq-ci-cd.puml),
-  [API fallback](diagrams/seq-api-fallback.puml)
+  [API fallback](diagrams/seq-api-fallback.puml), [login](diagrams/seq-login.puml)
 
 Data: Energy-Charts.info (Fraunhofer ISE); prices: Bundesnetzagentur | SMARD.de; CC BY 4.0.
