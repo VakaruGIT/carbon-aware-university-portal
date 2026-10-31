@@ -67,3 +67,22 @@ Portal flow: JWT login, token check by class-service, teacher lookup in people-s
 ![Login and class creation](png/seq-login.png)
 
 Source: [seq-login.puml](seq-login.puml)
+
+## Why these diagrams
+
+Each diagram answers one question a reader would ask. Each one stays small on purpose: a diagram
+with more than about ten elements was unreadable when we tried it (the first component diagram
+had about twenty and many crossing lines).
+
+| Diagram                | Question it answers                         | Why it looks like this                                                                                                                                                          |
+| ---------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Use cases              | Who uses the system and for what?           | Stage boxes separate what exists (Stage 1, 2) from what is planned (Stage 3+). `include` and `extend` show shared steps (collect data, rank regions) once.                      |
+| Components             | Which parts exist and how do they talk?     | Two blocks: portal services (stateless, movable) and the carbon-aware platform. This matches rule 5 (stateless moves, stateful stays). Titled "as built" to avoid overclaiming. |
+| Deployment             | Where does each part run?                   | Shows the platform node that never moves and the three region nodes. It is the only diagram that shows the node labels (decision 003) and the ingress.                          |
+| Sequence: region move  | How does a carbon change become a pod move? | UC1/UC2 is the core idea of the project; the anti-flapping checks (decision 006) are visible in the `alt` block.                                                                |
+| Sequence: API fallback | What happens when the grid API fails?       | UC3 shows the fail-safe rule: cached values, and no blind move if carbon-service is down.                                                                                       |
+| Sequence: CI/CD        | How does a merge reach the cluster?         | UC5. The CD half is marked "not built yet" because roadmap step 11 is still open.                                                                                               |
+| Sequence: login        | How do services trust each other?           | UC12 shows the pattern every later service reuses: JWT checked locally with a cached public key, token forwarded to the next service (decisions 019, 024).                      |
+
+Three diagrams are not drawn on purpose: planned services (attendance, alarm, scheduling) have no
+diagram until they exist, because a diagram of code that does not exist goes stale.
