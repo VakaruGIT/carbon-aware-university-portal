@@ -36,8 +36,8 @@ ING -down-> R : to the active region
 CS -up-> EC : poll
 RS -right-> CS : read scores
 MON -left-> CS : scrape
-RS -down-> R : place (nodeAffinity)
-R -[#grey,dashed]up-> PG : SQL (services)
+RS -down-> R : place
+R -[#grey,dashed]left-> PG : SQL
 W -[hidden]right-> C
 C -[hidden]right-> S
 @enduml

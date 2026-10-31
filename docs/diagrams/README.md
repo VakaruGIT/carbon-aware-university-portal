@@ -29,7 +29,7 @@ Source: [component.puml](component.puml)
 
 ## Deployment
 
-Where things run on the local k3d cluster: the platform node stays put, the pods of the portal
+Where things run on the local k3d cluster (PostgreSQL is drawn inside the platform node here; the component diagram shows it as a separate data store): the platform node stays put, the pods of the portal
 services run in the best region node and are moved by the region-scheduler.
 
 ![Deployment](png/deployment.png)
