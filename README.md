@@ -19,7 +19,7 @@ detection) are built on top of it.
 - [Specification](docs/spec.md) — features and non-functional requirements
 - [Use cases](docs/use-cases.md) — architecturally significant use cases
 - [Architecture decisions](docs/decisions/README.md)
-- [Diagrams](docs/diagrams/) — PlantUML: use cases, components, sequences
+- [Diagrams](docs/diagrams/README.md) — PlantUML, rendered: use cases, components, sequences
 - [Project rules](CLAUDE.md) — rules for humans and Claude Code
 
 ## Prerequisites

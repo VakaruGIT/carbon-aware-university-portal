@@ -1,0 +1,52 @@
+# Diagrams
+
+All diagrams are PlantUML (`.puml`, the source of truth). The PNG files in `png/` are rendered
+from them so they can be read on GitHub.
+
+## Render
+
+```sh
+docker run --rm -v "$PWD/docs/diagrams:/data" -w /data plantuml/plantuml -tpng -o png "*.puml"
+```
+
+Re-render and commit the PNGs whenever a `.puml` changes.
+
+## Use cases
+
+Actors and the architecturally significant use cases (details in [use-cases.md](../use-cases.md)).
+
+![Use cases](png/use-case.png)
+
+Source: [use-case.puml](use-case.puml)
+
+## Components
+
+Cluster layout, services, data stores, and CI/CD.
+
+![Components](png/component.png)
+
+Source: [component.puml](component.puml)
+
+## Sequence: region move
+
+How a carbon or price change leads to a pod move between regions.
+
+![Region move](png/seq-region-move.png)
+
+Source: [seq-region-move.puml](seq-region-move.puml)
+
+## Sequence: grid API fallback
+
+What happens when the Energy-Charts API fails.
+
+![API fallback](png/seq-api-fallback.png)
+
+Source: [seq-api-fallback.puml](seq-api-fallback.puml)
+
+## Sequence: CI/CD
+
+From pull request to deploy on the local k3d cluster.
+
+![CI/CD](png/seq-ci-cd.png)
+
+Source: [seq-ci-cd.puml](seq-ci-cd.puml)
