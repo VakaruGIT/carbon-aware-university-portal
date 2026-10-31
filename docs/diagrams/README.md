@@ -27,6 +27,15 @@ Platform, portal services, data store and monitoring. CI/CD is in its own sequen
 
 Source: [component.puml](component.puml)
 
+## Deployment
+
+Where things run on the local k3d cluster: the platform node stays put, the pods of the portal
+services run in the best region node and are moved by the region-scheduler.
+
+![Deployment](png/deployment.png)
+
+Source: [deployment.puml](deployment.puml)
+
 ## Sequence: region move
 
 How a carbon or price change leads to a pod move between regions.

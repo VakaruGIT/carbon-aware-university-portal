@@ -1,0 +1,43 @@
+@startuml deployment
+title Carbon-aware University Portal — Deployment (local k3d cluster)
+skinparam componentStyle rectangle
+skinparam nodesep 30
+skinparam ranksep 50
+
+actor "Browser" as User
+cloud "Energy-Charts API" as EC
+
+node "Developer PC (Docker Desktop)" {
+  [Traefik ingress\n127.0.0.1:8080] as ING
+
+  node "platform node (role=platform) — never moved" as P {
+    [region-scheduler] as RS
+    [carbon-service] as CS
+    [Prometheus + Grafana] as MON
+    database "PostgreSQL" as PG
+  }
+
+  package "Region nodes — pods run in the best one" as R {
+    node "west (FR)\nregion=west" as W
+    node "central (DE)\nregion=central" as C
+    node "south (ES)\nregion=south" as S
+  }
+}
+
+note right of R
+  Pods on the region nodes: demo, auth-service,
+  people-service, class-service, teacher-ui
+  (label carbon-aware: "true").
+  The region-scheduler moves them by patching nodeAffinity.
+end note
+
+User -down-> ING : demo.localhost\nteacher.localhost
+ING -down-> R : to the active region
+CS -up-> EC : poll
+RS -right-> CS : read scores
+MON -left-> CS : scrape
+RS -down-> R : place (nodeAffinity)
+R -[#grey,dashed]up-> PG : SQL (services)
+W -[hidden]right-> C
+C -[hidden]right-> S
+@enduml
