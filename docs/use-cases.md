@@ -84,16 +84,18 @@ Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 
 ## UC12 — Teacher logs in and creates a class (implemented)
 
-- **Trigger:** a teacher signs in to the teacher UI and adds a weekly class.
+- **Trigger:** a teacher signs in and adds a weekly class.
 - **Flow:**
-  1. teacher-ui calls `POST /login` on auth-service; it returns an RS256 access token
-     (15 min) and a refresh token (7 days).
-  2. The UI calls `POST /classes` on class-service with the access token.
+  1. The teacher signs in in the teacher UI. It calls `POST /login` on auth-service, which
+     returns an RS256 access token (15 min) and a refresh token (7 days).
+  2. A client calls `POST /classes` on class-service with the access token. Today this client
+     is the Swagger UI (`/docs`) of class-service; the class pages of the teacher UI come later.
   3. class-service checks the token itself with the cached public key of auth-service (no
      call per request) and requires the role teacher or admin.
-  4. class-service forwards the same token to people-service (`GET /teachers/{id}`) to
-     check that the teacher exists, then saves the class in its own database.
-  5. When the access token expires, the UI uses `POST /refresh`.
+  4. class-service forwards the same token to people-service (`GET /teachers/{id}`), which
+     checks it too, to confirm that the teacher exists. Then class-service saves the class
+     in its own database.
+  5. When the access token expires, the client uses `POST /refresh`.
 - **Why significant:** it fixes how services trust each other (stateless token check, no
   shared database, no call to auth-service per request) and how a service reads another
   service's data (HTTP, caller's token forwarded). Every later service reuses this pattern.
