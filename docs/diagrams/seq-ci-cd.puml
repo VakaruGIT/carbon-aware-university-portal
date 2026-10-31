@@ -29,4 +29,8 @@ note right of K8S
 end note
 CD -> K8S : kubectl rollout status
 K8S --> CD : rolled out
+note over CD, K8S
+  CD is roadmap step 11: not built yet.
+  This part of the diagram is the design.
+end note
 @enduml

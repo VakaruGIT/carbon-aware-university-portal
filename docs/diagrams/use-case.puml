@@ -22,7 +22,7 @@ rectangle "Stage 1 — Carbon-aware platform (MVP)" {
 }
 
 rectangle "Stage 2 — Portal services (implemented)" {
-  usecase "UC12 Log in and\nmanage classes" as UC12
+  usecase "UC12 Log in and\ncreate a class" as UC12
 }
 
 rectangle "Stage 3+ — Portal services (planned)" {
