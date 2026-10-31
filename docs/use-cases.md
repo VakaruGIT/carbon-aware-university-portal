@@ -1,11 +1,12 @@
 # Architecturally Significant Use Cases
 
 Use cases that shape the architecture. Each one forces a structural decision
-(linked). Diagram: [use-case.puml](diagrams/use-case.puml).
+(linked). Diagrams: [use-case.puml](diagrams/use-case.puml); all rendered diagrams are on the
+[diagrams page](diagrams/README.md).
 
 Actors: **Operator** (runs the platform, presents the demo), **Developer** (pushes
-code), **Grid data API** (Energy-Charts), **Kubernetes**. Later: Student, Teacher,
-Admin, Sensor.
+code), **Teacher**, **Grid data API** (Energy-Charts), **Kubernetes**. Later: Student,
+Admin, Sensor. UC1–UC6 and UC12 exist; UC7–UC11 are planned.
 
 ---
 
@@ -81,14 +82,90 @@ Admin, Sensor.
 - **Quality attributes:** observability (N2, N11).
 - **Decision:** [008](decisions/008-energy-estimation-not-kepler.md).
 
+## UC12 — Teacher logs in and creates a class (implemented)
+
+- **Trigger:** a teacher signs in to the teacher UI and adds a weekly class.
+- **Flow:**
+  1. teacher-ui calls `POST /login` on auth-service; it returns an RS256 access token
+     (15 min) and a refresh token (7 days).
+  2. The UI calls `POST /classes` on class-service with the access token.
+  3. class-service checks the token itself with the cached public key of auth-service (no
+     call per request) and requires the role teacher or admin.
+  4. class-service forwards the same token to people-service (`GET /teachers/{id}`) to
+     check that the teacher exists, then saves the class in its own database.
+  5. When the access token expires, the UI uses `POST /refresh`.
+- **Why significant:** it fixes how services trust each other (stateless token check, no
+  shared database, no call to auth-service per request) and how a service reads another
+  service's data (HTTP, caller's token forwarded). Every later service reuses this pattern.
+- **Quality attributes:** security (N13), availability (auth-service down does not stop
+  token checks while the key is cached).
+- **Decisions:** [012](decisions/012-http-rest-between-services.md),
+  [013](decisions/013-postgres-one-instance-db-per-service.md),
+  [019](decisions/019-auth-service-jwt.md), [024](decisions/024-shared-jwt-check.md).
+- **Sequence:** [seq-login.puml](diagrams/seq-login.puml)
+
 ---
 
 ## Planned (later stages)
 
-| ID   | Use case                                                         | Why it matters architecturally                                                        |
-| ---- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| UC7  | Student scans the rotating QR code at class start                | Critical, peak load at class start → never moved away for carbon, fixed min replicas. |
-| UC8  | Smoke sensor crosses threshold → alarm to people in the building | Safety-critical, event-driven (MQTT) path, must ignore carbon.                        |
-| UC9  | Admin requests next semester's timetable with a deadline         | Deferrable heavy compute → queue + run in green window, forced run near deadline.     |
-| UC10 | Nightly attendance anomaly scan                                  | Deferrable batch → carbon-aware worker scaling (KEDA + RabbitMQ).                     |
-| UC11 | High carbon everywhere → non-critical services scale down        | Graceful degradation by service criticality.                                          |
+These services do not exist yet. They are listed here because each one forces an
+architectural rule that the platform already has to support.
+
+## UC7 — Student scans the rotating QR code at class start (planned)
+
+- **Trigger:** class starts; students scan a QR code shown by the teacher.
+- **Flow:** attendance-service issues a signed QR code that changes every few seconds; the
+  student's phone sends the code and the login token; the service checks signature, age and
+  enrolment, and stores the check-in.
+- **Why significant:** many students check in within the same minute (peak load), and
+  the service must not be unavailable then. It is **critical**: it keeps at least one replica
+  and is never scaled down or moved away completely for carbon (CLAUDE.md rule 4, N4).
+- **Quality attributes:** availability (N4), security (signed, short-lived codes).
+- **Decisions:** [007](decisions/007-stateless-moves-stateful-home.md),
+  [024](decisions/024-shared-jwt-check.md).
+
+## UC8 — Smoke sensor crosses a threshold, alarm goes out (planned)
+
+- **Trigger:** a sensor sends a smoke, temperature or motion event over MQTT.
+- **Flow:** alarm-service receives the event, compares it with the threshold, raises an
+  alarm and notifies the people in the building.
+- **Why significant:** it is safety-critical and event-driven, not request-driven. It must
+  ignore carbon and price completely and keep running when the grid is dirty. It brings
+  a new protocol (MQTT) and RabbitMQ.
+- **Quality attributes:** availability and low latency (N4).
+- **Decisions:** [010](decisions/010-rabbitmq-not-kafka.md),
+  [007](decisions/007-stateless-moves-stateful-home.md).
+
+## UC9 — Admin requests next semester's timetable (planned)
+
+- **Trigger:** admin asks for a timetable with a deadline.
+- **Flow:** scheduling-service puts the job in a queue; a worker starts it in a green window
+  (low carbon) and is forced to run near the deadline; the result is stored and the admin is
+  notified.
+- **Why significant:** it is heavy compute that can wait. It needs a queue, a deadline rule
+  and carbon-aware timing instead of immediate start.
+- **Quality attributes:** sustainability (N1), responsiveness (deadline).
+- **Decisions:** [010](decisions/010-rabbitmq-not-kafka.md),
+  [011](decisions/011-plain-scheduler-loop.md).
+
+## UC10 — Nightly attendance anomaly scan (planned)
+
+- **Trigger:** every night, or when a green window opens.
+- **Flow:** anomaly-service reads attendance through the attendance-service API (never its
+  database), looks for unusual patterns and stores findings for the teacher.
+- **Why significant:** deferrable batch work. Workers scale with the carbon signal (KEDA and
+  RabbitMQ), and the service owns its own data (CLAUDE.md rule 2).
+- **Quality attributes:** sustainability (N1).
+- **Decisions:** [010](decisions/010-rabbitmq-not-kafka.md),
+  [012](decisions/012-http-rest-between-services.md).
+
+## UC11 — Carbon is high everywhere, non-critical services scale down (planned)
+
+- **Trigger:** all three regions have a score above a limit.
+- **Flow:** the scheduler keeps critical services as they are, reduces replicas of
+  non-critical ones to their minimum, and restores them when the score falls.
+- **Why significant:** it defines graceful degradation by service criticality, which
+  is the rule that protects attendance and alarm.
+- **Quality attributes:** sustainability (N1), availability (N4).
+- **Decisions:** [006](decisions/006-region-score-anti-flapping.md),
+  [011](decisions/011-plain-scheduler-loop.md).
