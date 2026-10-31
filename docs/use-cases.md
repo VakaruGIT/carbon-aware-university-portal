@@ -1,11 +1,13 @@
 # Architecturally Significant Use Cases
 
 Use cases that shape the architecture. Each one forces a structural decision
-(linked). Diagrams: [use-case.puml](diagrams/use-case.puml); all rendered diagrams are on the
+(linked). Diagrams: [platform](diagrams/png/use-case-platform.png) and
+[portal](diagrams/png/use-case-portal.png) use cases; all rendered diagrams are on the
 [diagrams page](diagrams/README.md).
 
 Actors: **Operator** (runs the platform, presents the demo), **Developer** (pushes
-code), **Teacher**, **Grid data API** (Energy-Charts), **Kubernetes**. Later: Student,
+code), **Teacher**, **Timer** (the 60 s scheduler loop and nightly jobs: it starts the use cases
+that run without a person), **Grid data API** (Energy-Charts), **Kubernetes**. Later: Student,
 Admin, Sensor. UC1–UC4, UC6 and UC12 exist; UC5 is CI only (CD is roadmap step 11); UC7–UC11 are planned.
 
 ---
@@ -29,27 +31,27 @@ UC12 was added after UC7–UC11 were planned.
 
 ## Traceability
 
-| Use case | Features   | Non-functional | Decisions          | Diagram                                           |
-| -------- | ---------- | -------------- | ------------------ | ------------------------------------------------- |
-| UC1      | F1–F4      | N1, N3, N5, N6 | 003, 006, 011      | [region move](diagrams/png/seq-region-move.png)   |
-| UC2      | F2–F4      | N1             | 006                | [region move](diagrams/png/seq-region-move.png)   |
-| UC3      | F6         | N7, N8         | 005                | [API fallback](diagrams/png/seq-api-fallback.png) |
-| UC4      | F5         | N5             | 005, 016           | use-case diagram                                  |
-| UC5      | F9, F10    | N9, N10        | 004, 009           | [CI/CD](diagrams/png/seq-ci-cd.png)               |
-| UC6      | F7, F8     | N2, N11        | 008, 014           | [component](diagrams/png/component.png)           |
-| UC7      | L1         | N4             | 007, 024           | use-case diagram                                  |
-| UC8      | L2         | N4             | 007, 010           | use-case diagram                                  |
-| UC9      | L3         | N1             | 010, 011           | use-case diagram                                  |
-| UC10     | L4         | N1             | 010, 012           | use-case diagram                                  |
-| UC11     | F3, F4     | N1, N4         | 006, 011           | use-case diagram                                  |
-| UC12     | P1, P3, P4 | N15            | 012, 013, 019, 024 | [login](diagrams/png/seq-login.png)               |
+| Use case | Features   | Non-functional      | Decisions                    | Diagram                                               |
+| -------- | ---------- | ------------------- | ---------------------------- | ----------------------------------------------------- |
+| UC1      | F1–F4      | N1, N3, N5, N6, N13 | 003, 006, 011                | [region move](diagrams/png/seq-region-move.png)       |
+| UC2      | F2–F4      | N1                  | 006                          | [region move](diagrams/png/seq-region-move.png)       |
+| UC3      | F6         | N7, N8              | 005                          | [API fallback](diagrams/png/seq-api-fallback.png)     |
+| UC4      | F5         | N5                  | 005, 016                     | [components 2/2](diagrams/png/component-platform.png) |
+| UC5      | F9, F10    | N9, N10             | 004, 009                     | [CI/CD](diagrams/png/seq-ci-cd.png)                   |
+| UC6      | F7, F8     | N2, N11             | 008, 014                     | [components 2/2](diagrams/png/component-platform.png) |
+| UC7      | L1         | N4                  | 007, 024                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
+| UC8      | L2         | N4                  | 007, 010                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
+| UC9      | L3         | N1                  | 010, 011                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
+| UC10     | L4         | N1                  | 010, 012                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
+| UC11     | F3, F4     | N1, N4              | 006, 011                     | [use cases 1/2](diagrams/png/use-case-platform.png)   |
+| UC12     | P1, P3, P4 | N15                 | 012, 013, 019, 021, 022, 024 | [login](diagrams/png/seq-login.png)                   |
 
 ---
 
 ## UC1 — Carbon rises in the current region, workloads move
 
 - **Realizes:** F1, F2, F3, F4 ([spec](spec.md)).
-- **Trigger:** new grid data shows the current region's score is worse than another
+- **Trigger:** the 60 s scheduler loop (Timer) finds that the current region's score is worse than another
   region's by at least the minimum gap.
 - **Flow:**
   1. carbon-service polls Energy-Charts, computes gCO2/kWh and price per region,
@@ -60,7 +62,8 @@ UC12 was added after UC7–UC11 were planned.
   5. Kubernetes rolls pods onto the new region's node; old pods stop only after new
      ones are ready.
   6. Metrics: `scheduler_moves_total` increments, dashboard shows the move.
-- **Quality attributes:** sustainability (N1), zero downtime (N3), stability (N5).
+- **Quality attributes:** sustainability (N1), zero downtime (N3), stability (N5), security
+  (N13: the scheduler's RBAC role allows only get/list/patch on Deployments).
 - **Decisions:** [003](decisions/003-k3d-regions-as-node-labels.md),
   [006](decisions/006-region-score-anti-flapping.md),
   [011](decisions/011-plain-scheduler-loop.md).
@@ -69,7 +72,9 @@ UC12 was added after UC7–UC11 were planned.
 ## UC2 — Electricity price spike causes a move
 
 - **Realizes:** F2, F3, F4 ([spec](spec.md)).
-- Same flow as UC1, but the change comes from the price signal (30% weight).
+- Same flow as UC1, but the change comes from the price signal (30% weight). The use-case
+  diagram draws UC1 and UC2 as the two specializations of the abstract use case "Move workloads to
+  the best region".
 - Shows the combined score is not carbon-only.
 - **Decision:** [006](decisions/006-region-score-anti-flapping.md).
 
@@ -127,18 +132,25 @@ UC12 was added after UC7–UC11 were planned.
 ## UC12 — Teacher logs in and creates a class (implemented)
 
 - **Realizes:** P1, P3, P4 (P2, P5 behind it) ([spec](spec.md)).
+- **Actor:** teacher. An admin may create classes the same way (writes need the role teacher or
+  admin, decision 024).
 - **Trigger:** a teacher signs in and adds a weekly class.
 - **Flow:**
   1. The teacher signs in in the teacher UI. It calls `POST /login` on auth-service, which
      returns an RS256 access token (15 min) and a refresh token (7 days).
-  2. A client calls `POST /classes` on class-service with the access token. Today this client
-     is the Swagger UI (`/docs`) of class-service, reached by port-forward; the class pages of the teacher UI come later.
+  2. A client calls `POST /classes` on class-service with an access token. Today this client is
+     the Swagger UI (`/docs`) of class-service, reached by port-forward. teacher-ui keeps its token
+     in memory and does not show it, so the token for Swagger comes from `POST /login` in the
+     Swagger UI of auth-service (decision 024). The class pages of the teacher UI come later.
   3. class-service checks the token itself with the cached public key of auth-service (no
      call per request) and requires the role teacher or admin.
   4. class-service forwards the same token to people-service (`GET /teachers/{id}`), which
      checks it too, to confirm that the teacher exists. Then class-service saves the class
      in its own database.
   5. When the access token expires, the client uses `POST /refresh`.
+- **Failure paths:** no or bad token → `401`; wrong role (student) → `403`; public key not cached
+  and auth-service unreachable → `503`; teacher not found in people-service → `422`; room not
+  found → `422`; people-service or the database unreachable → `503`.
 - **Why significant:** it fixes how services trust each other (stateless token check, no
   shared database, no call to auth-service per request) and how a service reads another
   service's data (HTTP, caller's token forwarded). Every later service reuses this pattern.
@@ -146,7 +158,8 @@ UC12 was added after UC7–UC11 were planned.
   token checks while the key is cached).
 - **Decisions:** [012](decisions/012-http-rest-between-services.md),
   [013](decisions/013-postgres-one-instance-db-per-service.md),
-  [019](decisions/019-auth-service-jwt.md), [024](decisions/024-shared-jwt-check.md).
+  [019](decisions/019-auth-service-jwt.md), [021](decisions/021-class-service.md),
+  [022](decisions/022-teacher-ui.md), [024](decisions/024-shared-jwt-check.md).
 - **Sequence:** [seq-login.puml](diagrams/seq-login.puml)
 
 ---
@@ -167,6 +180,11 @@ architectural rule that the platform already has to support.
   the service must not be unavailable then. It is **critical**: it keeps at least one replica
   and is never scaled down or moved away completely for carbon (CLAUDE.md rule 4, N4).
 - **Quality attributes:** availability (N4), security (signed, short-lived codes).
+- **Open:** decision 007 keeps at least one replica of a critical service in its current region
+  while extra replicas follow the green region. The mechanism of decision 011 cannot do that yet:
+  it sets one required `nodeAffinity` per Deployment, so all replicas move together. How critical
+  services are placed is decided in a new decision (superseding 007) with the attendance-service
+  step, before its code. The same point applies to UC8 and UC11.
 - **Decisions:** [007](decisions/007-stateless-moves-stateful-home.md),
   [024](decisions/024-shared-jwt-check.md).
 

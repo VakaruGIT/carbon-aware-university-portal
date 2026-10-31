@@ -5,39 +5,38 @@ skinparam nodesep 30
 skinparam ranksep 50
 
 actor "Browser" as User
-cloud "Energy-Charts API" as EC
 
-node "Developer PC (Docker Desktop)" {
-  [Traefik ingress\n127.0.0.1:8080] as ING
+node "Developer PC (Docker Desktop), k3d cluster" {
+  [k3d load balancer\n127.0.0.1:8080] as LB
+  [Traefik ingress\n(pod in kube-system)] as ING
 
   node "platform node (role=platform) — never moved" as P {
     [region-scheduler] as RS
-    [carbon-service] as CS
+    [carbon-service\n(polls Energy-Charts\nover the internet)] as CS
     [Prometheus + Grafana] as MON
     database "PostgreSQL" as PG
   }
 
-  package "Region nodes — pods run in the best one" as R {
+  package "Region nodes" as R {
     node "west (FR)\nregion=west" as W
-    node "central (DE)\nregion=central" as C
+    node C [
+      <b>central (DE)</b>, region=central
+      best region now (example)
+      ----
+      carbon-aware pods: demo, teacher-ui,
+      auth-, people-, class-service
+    ]
     node "south (ES)\nregion=south" as S
   }
 }
 
-note right of R
-  Pods on the region nodes: demo, auth-service,
-  people-service, class-service, teacher-ui
-  (label carbon-aware: "true").
-  The region-scheduler moves them by patching nodeAffinity.
-end note
-
-User -down-> ING : demo.localhost\nteacher.localhost
-ING -down-> R : to the active region
-CS -up-> EC : poll
-RS -right-> CS : read scores
-MON -left-> CS : scrape
-RS -down-> R : place
-R -[#grey,dashed]left-> PG : SQL
+User -down-> LB : demo.localhost\nteacher.localhost\ngrafana.localhost
+LB -down-> ING
+ING -down-> C : demo, teacher
+ING -down-> MON : grafana
+RS -left-> CS : read scores
+RS -down-> C : place (nodeAffinity)
+C -[#grey,dashed]up-> PG : SQL
 W -[hidden]right-> C
 C -[hidden]right-> S
 @enduml

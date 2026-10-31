@@ -27,11 +27,15 @@ Other documents: [roadmap](docs/roadmap.md) (big goal, steps, status),
 
 ### Use cases
 
-![Use cases](docs/diagrams/png/use-case.png)
+![Use cases: carbon-aware platform](docs/diagrams/png/use-case-platform.png)
+
+![Use cases: university portal](docs/diagrams/png/use-case-portal.png)
 
 ### Components
 
-![Components](docs/diagrams/png/component.png)
+![Components: portal services](docs/diagrams/png/component-portal.png)
+
+![Components: carbon-aware platform](docs/diagrams/png/component-platform.png)
 
 The deployment diagram and the sequence diagrams (region move, grid API fallback, CI/CD, login) are on the
 [diagrams page](docs/diagrams/README.md).
@@ -56,7 +60,7 @@ Docker Desktop must be running. All commands from the repo root; `make help` lis
 | Command                   | What it does                                                                                               |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `make up`                 | start everything that is not running yet: cluster, PostgreSQL, monitoring, all services (first run ~4 min) |
-| `make up DEMO=1`          | same, with the region-scheduler deciding every 60 s (presentation)                                         |
+| `make up DEMO=1`          | same, with a 60 s minimum stay between moves instead of 10 min (presentation)                              |
 | `make up FORCE=1`         | reinstall and rebuild everything, also what is already running                                             |
 | `make deploy SERVICE=<s>` | rebuild one service after a code change and roll it out                                                    |
 | `make status`             | nodes with their region and where every pod runs                                                           |

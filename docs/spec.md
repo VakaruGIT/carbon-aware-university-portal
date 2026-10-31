@@ -43,7 +43,7 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 | F8  | Grafana dashboard: carbon and price per region, current region per workload, move history, estimated emissions. |
 | F9  | CI: lint, tests and image build on every PR and push to main; push images to GHCR from main.                    |
 | F10 | CD: deploy to the local cluster automatically after CI succeeds on main (planned, roadmap step 11).             |
-| F11 | One-command local setup: `make cluster-up`, `make deploy`.                                                      |
+| F11 | One-command local setup: `make up` (cluster, PostgreSQL, monitoring, all services).                             |
 
 ## 4. Features (Stage 2 and later)
 
@@ -98,7 +98,7 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 
 - [Use cases](use-cases.md)
 - [Architecture decisions](decisions/README.md)
-- Diagrams, rendered: [diagrams page](diagrams/README.md). Sources: [use cases](diagrams/use-case.puml), [components](diagrams/component.puml), [deployment](diagrams/deployment.puml),
+- Diagrams, rendered: [diagrams page](diagrams/README.md). Sources: use cases ([platform](diagrams/use-case-platform.puml), [portal](diagrams/use-case-portal.puml)), components ([portal](diagrams/component-portal.puml), [platform](diagrams/component-platform.puml)), [deployment](diagrams/deployment.puml),
   [region move](diagrams/seq-region-move.puml), [CI/CD](diagrams/seq-ci-cd.puml),
   [API fallback](diagrams/seq-api-fallback.puml), [login](diagrams/seq-login.puml)
 

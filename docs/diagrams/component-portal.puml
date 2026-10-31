@@ -1,0 +1,41 @@
+@startuml component-portal
+title Components 1/2 — Portal services (as built, Stage 2)
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+
+actor "Browser /\nAPI client" as User
+[Traefik ingress] as ING
+
+package "Movable" {
+  [teacher-ui\n(React + nginx)] as TU
+  [class-service] as CL
+  [people-service] as PS
+  [auth-service] as AU
+  () "/login, JWKS" as IAuth
+}
+
+database "PostgreSQL\n(home region, never moves)\ndb auth, people, class" as PG
+
+User -down-> ING : HTTP
+ING -down-> TU : teacher.localhost
+User -down-> CL : port-forward\n(Swagger /docs)
+
+IAuth - AU
+TU ..> IAuth : login
+CL ..> IAuth : JWKS
+PS ..> IAuth : JWKS
+CL -right-> PS : GET /teachers/{id}\n(token forwarded)
+
+AU -down-> PG : SQL
+CL -down-> PG : SQL
+PS -down-> PG : SQL
+
+note right of PG
+  One instance, one database per service:
+  no service reads another one's database.
+  auth, people, class: ClusterIP only.
+  Movable = stateless, label carbon-aware=true:
+  the region-scheduler moves them (diagram 2/2),
+  and Prometheus scrapes their /metrics.
+end note
+@enduml

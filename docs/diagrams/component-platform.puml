@@ -1,0 +1,51 @@
+@startuml component-platform
+title Components 2/2 — Carbon-aware platform (as built)
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+
+actor "Browser" as User
+[Traefik ingress] as ING
+
+[demo + showcase\n(movable, carbon-aware=true)] as DEMO
+
+' The trailing no-break spaces shift the title left, away from the grafana.localhost arrow.
+package "Home region              " {
+  [Grafana] as GRAF
+  [Prometheus] as PROM
+  [region-scheduler] as RS
+  () "/status" as IStatus
+  [carbon-service] as CS
+  () "/regions\n/override" as IRegions
+}
+
+cloud "Energy-Charts API" as EC
+[Kubernetes API] as API
+
+User -down-> ING : HTTP
+ING -down-> DEMO : demo.localhost
+ING -down-> GRAF : grafana.localhost
+
+GRAF -down-> PROM : PromQL
+DEMO ..> PROM : move history
+DEMO ..> IStatus : placement
+DEMO ..> IRegions : region table,\nscenario buttons
+
+RS -up- IStatus
+CS -up- IRegions
+RS ..> IRegions : read scores\n(every 60 s)
+PROM -down-> RS : scrape
+PROM -down-> CS : scrape
+
+CS -down-> EC : poll every 15 min
+RS -down-> API : patch
+
+note bottom of API
+  region-scheduler patches nodeAffinity:
+  moves demo and the portal services
+  (diagram 1/2) to the best region node.
+  Home region = platform node: its
+  components never move.
+  Prometheus also scrapes /metrics of
+  demo and the portal services.
+end note
+@enduml
