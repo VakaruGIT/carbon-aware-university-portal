@@ -84,5 +84,5 @@ had about twenty and many crossing lines).
 | Sequence: CI/CD        | How does a merge reach the cluster?         | UC5. The CD half is marked "not built yet" because roadmap step 11 is still open.                                                                                               |
 | Sequence: login        | How do services trust each other?           | UC12 shows the pattern every later service reuses: JWT checked locally with a cached public key, token forwarded to the next service (decisions 019, 024).                      |
 
-Three diagrams are not drawn on purpose: planned services (attendance, alarm, scheduling) have no
+Planned flows are not drawn on purpose: the planned services (attendance, alarm, scheduling) have no
 diagram until they exist, because a diagram of code that does not exist goes stale.
