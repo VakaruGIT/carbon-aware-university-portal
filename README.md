@@ -15,12 +15,12 @@ detection) are built on top of it.
 
 ## Architecture documentation
 
-| Topic                                              | Where                                                                                   |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Specification: features, non-functional properties | [docs/spec.md](docs/spec.md)                                                            |
-| Architecturally significant use cases (UC1–UC12)   | [docs/use-cases.md](docs/use-cases.md)                                                  |
-| Architecture: use-case, sequence, component (UML)  | [docs/diagrams/README.md](docs/diagrams/README.md), PlantUML sources next to the images |
-| Architecture decisions (001–024)                   | [docs/decisions/README.md](docs/decisions/README.md)                                    |
+| Topic                                                         | Where                                                                                   |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Specification: features, non-functional properties            | [docs/spec.md](docs/spec.md)                                                            |
+| Architecturally significant use cases (UC1–UC12)              | [docs/use-cases.md](docs/use-cases.md)                                                  |
+| Architecture: use-case, component, deployment, sequence (UML) | [docs/diagrams/README.md](docs/diagrams/README.md), PlantUML sources next to the images |
+| Architecture decisions (001–024)                              | [docs/decisions/README.md](docs/decisions/README.md)                                    |
 
 Other documents: [roadmap](docs/roadmap.md) (big goal, steps, status),
 [project rules](CLAUDE.md) (rules for humans and Claude Code).
@@ -33,7 +33,7 @@ Other documents: [roadmap](docs/roadmap.md) (big goal, steps, status),
 
 ![Components](docs/diagrams/png/component.png)
 
-The sequence diagrams (region move, grid API fallback, CI/CD, login) are on the
+The deployment diagram and the sequence diagrams (region move, grid API fallback, CI/CD, login) are on the
 [diagrams page](docs/diagrams/README.md).
 
 ## Prerequisites
