@@ -1,0 +1,6 @@
+apiVersion: v2
+name: gateway
+description: One HTTPS entry point for the portal APIs on the Traefik of k3s (no pods of its own)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

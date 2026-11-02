@@ -1,0 +1,64 @@
+{{- /* The public API routes (decision 025), on every UI host, HTTPS only. */}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gateway-api
+  labels:
+    {{- include "gateway.labels" . | nindent 4 }}
+  annotations:
+    {{- include "gateway.httpsAnnotations" . | nindent 4 }}
+    traefik.ingress.kubernetes.io/router.middlewares: {{ include "gateway.apiMiddlewares" . }}
+spec:
+  ingressClassName: {{ .Values.className }}
+  rules:
+    {{- range $host := .Values.hosts }}
+    - host: {{ $host }}
+      http:
+        paths:
+          {{- range $name, $api := $.Values.apis }}
+          {{- range $path := $api.exact }}
+          - path: /api/{{ $name }}/{{ $path }}
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $api.service }}
+                port:
+                  name: http
+          {{- end }}
+          {{- range $path := $api.prefix }}
+          - path: /api/{{ $name }}/{{ $path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $api.service }}
+                port:
+                  name: http
+          {{- end }}
+          {{- end }}
+    {{- end }}
+---
+{{- /* POST /api/auth/login: same as above plus the rate limit, so it is its own Ingress. */}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gateway-login
+  labels:
+    {{- include "gateway.labels" . | nindent 4 }}
+  annotations:
+    {{- include "gateway.httpsAnnotations" . | nindent 4 }}
+    traefik.ingress.kubernetes.io/router.middlewares: {{ include "gateway.middleware" (dict "root" . "name" "gateway-login-limit") }},{{ include "gateway.apiMiddlewares" . }}
+spec:
+  ingressClassName: {{ .Values.className }}
+  rules:
+    {{- range $host := .Values.hosts }}
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: /api/auth/{{ $.Values.login.path }}
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $.Values.login.service }}
+                port:
+                  name: http
+    {{- end }}
