@@ -90,7 +90,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [ ] teacher-ui: nginx proxy removed (`/api/` → 404), Ingress with `tls` and redirect, README
   - [ ] chart tests: only listed routes, prefix stripped, no `/metrics` `/docs` `/health` outside, login limited, redirect on every UI host
   - [ ] diagrams: gateway in `deployment.puml` and `component-portal.puml`
-  - [ ] live test: HTTPS login in the teacher UI, `http://` → `308`, `/api/people/metrics` → `404`, 11th login in a minute → `429`, region move with 0 failed requests through the gateway
+  - [ ] live test: HTTPS login in the teacher UI, `http://` → redirect to `https://`, `/api/people/metrics` → `404`, 11th login in a minute → `429`, region move with 0 failed requests through the gateway
 - [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
 

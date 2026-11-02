@@ -22,8 +22,8 @@ the first UI (teacher-ui). Today:
 ## Decision
 
 **A new Helm chart `deploy/helm/gateway/` holds the whole outside map of the portal APIs:**
-Ingress objects plus Traefik `Middleware` objects, on the Traefik of k3s. It has no image and no
-pods of its own.
+Ingress objects for the routes, Traefik `Middleware` objects, and one Traefik `IngressRoute` for
+the HTTP redirect, all on the Traefik of k3s. It has no image and no pods of its own.
 
 - **Routes (allow-list).** `/api/<service>` uses the service name without `-service`. The
   prefix is stripped (Traefik `stripPrefix`), so the services stay unchanged:
@@ -42,13 +42,17 @@ pods of its own.
   (`teacher.localhost` now; `student.localhost` and `admin.localhost` are added by steps 19–20).
   The browser calls `/api/...` on the page's own origin. No service sets CORS headers.
 
-- **HTTPS at the edge.** Every portal host is served on `https://<host>.localhost:8443` with
-  Traefik's **built-in self-signed certificate** (an Ingress `tls` entry without a Secret). On
-  `http://…:8080` a Traefik `redirectScheme` middleware answers `308` to
-  `https://<host>:8443`. Inside the cluster traffic stays plain HTTP (decision 012).
+- **HTTPS at the edge.** Every UI host is served on `https://<host>.localhost:8443` with
+  Traefik's **built-in self-signed certificate**: the UI and `/api` Ingresses listen on the
+  `websecure` entry point only, with `router.tls: "true"` and no Secret. On `http://…:8080` one
+  `IngressRoute` per chart catches the UI hosts and a `redirectScheme` middleware answers with a
+  permanent redirect to `https://<host>:8443` (`301`; `308` for `POST` and other methods). It ends
+  at Traefik's built-in `noop@internal` service, so it needs no backend. Inside the cluster
+  traffic stays plain HTTP (decision 012).
 
 - **Login limit.** A Traefik `rateLimit` middleware on `/api/auth/login`: 10 requests per minute
-  per source IP, burst 5; above that the gateway answers `429`.
+  per source IP, burst 10 (up to 10 at once, then one every 6 s); above that the gateway answers
+  `429`.
 
 - **Headers and size.** All `/api/*` answers get `Cache-Control: no-store` and
   `X-Content-Type-Options: nosniff` (they carry tokens and personal data). Request bodies above
@@ -57,16 +61,17 @@ pods of its own.
 - **teacher-ui changes** (in the same step, it is the gateway's first user):
   - its nginx proxy for `/api/auth/*` is removed; nginx answers `404` for any `/api/` path that
     reaches it (an unknown API path must not return the React page with `200`);
-  - its Ingress gets the `tls` entry and the redirect middleware;
+  - its Ingress listens on HTTPS only (`websecure`, `router.tls`); its host is in the gateway's
+    host list, so plain HTTP is redirected;
   - the React code does not change: it already calls `/api/auth/...` on its own origin.
 
 - **Deploy.** `make up` installs the gateway chart after monitoring and before the services
-  (the UI Ingresses use its middlewares; Traefik ignores a route whose middleware is missing).
+  (`make gateway-up` alone after a change).
   The `Ready.` line and the READMEs show the `https://…:8443` addresses.
 
-- **Out of scope:** Traefik's own Prometheus metrics in Grafana, HTTPS redirect for
-  `demo.localhost` and `grafana.localhost` (they already answer on `:8443` with the same
-  certificate, but `:8080` stays open for them), a trusted certificate, `/v1` versioning.
+- **Out of scope:** Traefik's own Prometheus metrics in Grafana, HTTPS for `demo.localhost` and
+  `grafana.localhost` (later: HTTPS-only Ingress plus their host in the redirect), a trusted
+  certificate, `/v1` versioning.
 
 ## Why
 
@@ -102,8 +107,10 @@ pods of its own.
   certificate (mkcert) can replace it later with a new decision.
 - The k3d load balancer hides the browser's IP, so the login limit counts all clients together.
   On a PC-only port that is one user; on a real network it would need the real client IP.
-- The UI Ingresses depend on middlewares in the gateway chart: deploy the gateway first, or the
-  UI routes answer `404`.
+- A UI host must be listed in two places: its own chart (HTTPS-only Ingress) and the gateway's
+  `hosts` (the `/api` routes and the HTTP redirect). A chart test checks both lists match.
+- The redirect is a Traefik `IngressRoute`, not a standard Ingress: a standard Ingress cannot
+  redirect without a backend Service. It only runs on Traefik, like the middlewares already do.
 - The gateway has no `/metrics` in Grafana yet; Traefik exposes them, scraping is a later step.
 - A new public API route is a change in two places (the service and the gateway chart). That is
   intended: going public is a decision, not a side effect.
