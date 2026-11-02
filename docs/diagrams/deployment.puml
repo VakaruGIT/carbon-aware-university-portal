@@ -7,8 +7,8 @@ skinparam ranksep 50
 actor "Browser" as User
 
 node "Developer PC (Docker Desktop), k3d cluster" {
-  [k3d load balancer\n127.0.0.1:8080] as LB
-  [Traefik ingress\n(pod in kube-system)] as ING
+  [k3d load balancer\n127.0.0.1:8080 (http)\n127.0.0.1:8443 (https)] as LB
+  [Traefik ingress = gateway\n(pod in kube-system)\nHTTPS, /api routes] as ING
 
   node "platform node (role=platform) — never moved" as P {
     [region-scheduler] as RS
@@ -30,9 +30,9 @@ node "Developer PC (Docker Desktop), k3d cluster" {
   }
 }
 
-User -down-> LB : demo.localhost\nteacher.localhost\ngrafana.localhost
+User -down-> LB : https teacher.localhost\nhttp demo, grafana.localhost
 LB -down-> ING
-ING -down-> C : demo, teacher
+ING -down-> C : demo, teacher-ui,\n/api/auth, /api/people, /api/class
 ING -down-> MON : grafana
 RS -left-> CS : read scores
 RS -down-> C : place (nodeAffinity)

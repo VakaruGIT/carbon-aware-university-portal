@@ -2,7 +2,8 @@
 title UC12 — Teacher logs in and creates a class (portal flow)
 
 actor Teacher
-participant "teacher-ui" as UI
+participant "teacher-ui\n(in the browser)" as UI
+participant "gateway\n(Traefik, HTTPS)" as GW
 participant "Swagger UI /docs\n(port-forward)" as SW
 participant "auth-service" as AU
 participant "class-service" as CL
@@ -11,12 +12,14 @@ database "PostgreSQL\n(one db per service)" as DB
 
 == Login in teacher-ui ==
 Teacher -> UI : e-mail + password
-UI -> AU : POST /login
+UI -> GW : POST /api/auth/login
+GW -> AU : POST /login
 AU -> DB : find user by e-mail (db auth)
 DB --> AU : user, argon2id hash, role
 AU -> AU : verify argon2id hash
 AU --> UI : access token (JWT RS256, 15 min)\n+ refresh token (7 days)
-UI -> AU : GET /me (Bearer token)
+UI -> GW : GET /api/auth/me (Bearer token)
+GW -> AU : GET /me
 AU --> UI : e-mail, role
 UI --> Teacher : "Logged in as <e-mail> · teacher"
 
@@ -58,7 +61,8 @@ else token ok (teacher or admin)
 end
 
 == Token expired (teacher-ui) ==
-UI -> AU : POST /refresh (refresh token)
+UI -> GW : POST /api/auth/refresh (refresh token)
+GW -> AU : POST /refresh
 AU --> UI : new access + refresh token\n(old refresh token deleted)
 
 note over CL, PS

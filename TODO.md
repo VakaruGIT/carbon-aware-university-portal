@@ -86,11 +86,11 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 - [x] CI: tests run only on the affected service ([decision 020](docs/decisions/020-ci-affected-services-only.md))
 - [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge ([decision 025](docs/decisions/025-gateway.md))
   - [x] docs approved: decision 025, spec, roadmap, k3d README
-  - [ ] chart `deploy/helm/gateway/`: Ingress allow-list, middlewares (strip prefix, redirect, login rate limit, headers, body size), README; `make up` installs it before the services
-  - [ ] teacher-ui: nginx proxy removed (`/api/` → 404), Ingress with `tls` and redirect, README
-  - [ ] chart tests: only listed routes, prefix stripped, no `/metrics` `/docs` `/health` outside, login limited, redirect on every UI host
-  - [ ] diagrams: gateway in `deployment.puml` and `component-portal.puml`
-  - [ ] live test: HTTPS login in the teacher UI, `http://` → redirect to `https://`, `/api/people/metrics` → `404`, 11th login in a minute → `429`, region move with 0 failed requests through the gateway
+  - [x] chart `deploy/helm/gateway/`: Ingress allow-list, middlewares (strip prefix, redirect, login rate limit, headers, body size), README; `make up` installs it before the services
+  - [x] teacher-ui: nginx proxy removed (`/api/` → 404), HTTPS-only Ingress, README
+  - [x] chart tests: only listed routes, prefix stripped, no `/metrics` `/docs` `/health` outside, login limited, redirect on every UI host
+  - [~] diagrams: gateway in `deployment.puml`, `component-portal.puml`, `seq-login.puml` (PNGs to re-render)
+  - [ ] live test: HTTPS login in the teacher UI, `http://` → redirect to `https://`, `/api/people/metrics` → `404`, 11th quick login → `429`, region move with 0 failed requests through the gateway
 - [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
 
