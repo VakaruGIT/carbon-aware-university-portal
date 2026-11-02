@@ -24,7 +24,7 @@ people-service  GET /students
 | `gateway-strip-prefix`   | Middleware   | cuts `/api/<name>`: services know no prefix (decision 017)   |
 | `gateway-api-headers`    | Middleware   | `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
 | `gateway-body-limit`     | Middleware   | bodies above 64 KiB → `413`                                  |
-| `gateway-login-limit`    | Middleware   | 10 logins at once, then one every 6 s → else `429`           |
+| `gateway-login-limit`    | Middleware   | per host: 5 logins at once, then one every 6 s → else `429`  |
 | `gateway-https-redirect` | Middleware   | permanent redirect to `https` on port `8443`                 |
 
 ## Public routes

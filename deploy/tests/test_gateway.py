@@ -138,7 +138,13 @@ def test_only_login_is_rate_limited(objects):
     assert "login-limit" not in chain(ingress(objects, "gateway-api"))
 
     limit = middleware(objects, "gateway-login-limit")["rateLimit"]
-    assert limit == {"average": 10, "period": "1m", "burst": 10}
+    # one bucket per host: k3d hides the client IP behind 4 node IPs (decision 025)
+    assert limit == {
+        "average": 10,
+        "period": "1m",
+        "burst": 5,
+        "sourceCriterion": {"requestHost": True},
+    }
 
 
 def test_api_answers_are_not_cached_and_bodies_are_small(objects):

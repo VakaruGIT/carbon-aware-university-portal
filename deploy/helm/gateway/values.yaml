@@ -28,13 +28,15 @@ apis:
     prefix: [classes, rooms]
 
 # POST /api/auth/login: its own Ingress, the only route with a rate limit (decision 019).
-# Token bucket per source IP: up to `burst` at once, then `average` per `period`.
+# One token bucket per host (all clients together): up to `burst` at once, then `average` per
+# `period`. Not per IP: k3d sends requests through 4 nodes, so Traefik sees 4 different IPs.
+# Small burst: every login is a 64 MiB argon2 hash in auth-service.
 login:
   service: auth-service
   path: login
   average: 10
   period: 1m
-  burst: 10
+  burst: 5
 
 # Larger request bodies are refused with 413; our JSON bodies are a few hundred bytes.
 maxBodyBytes: 65536

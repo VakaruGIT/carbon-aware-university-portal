@@ -49,6 +49,8 @@ spec:
     average: {{ .Values.login.average }}
     period: {{ .Values.login.period }}
     burst: {{ .Values.login.burst }}
+    sourceCriterion:
+      requestHost: true # one bucket per host, see values.yaml
 ---
 # http://<host>:8080 -> https://<host>:8443 (k3d host ports, deploy/k3d/README.md).
 apiVersion: traefik.io/v1alpha1

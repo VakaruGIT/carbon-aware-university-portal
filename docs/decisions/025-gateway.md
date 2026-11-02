@@ -51,8 +51,12 @@ the HTTP redirect, all on the Traefik of k3s. It has no image and no pods of its
   traffic stays plain HTTP (decision 012).
 
 - **Login limit.** A Traefik `rateLimit` middleware on `/api/auth/login`: 10 requests per minute
-  per source IP, burst 10 (up to 10 at once, then one every 6 s); above that the gateway answers
-  `429`.
+  one bucket **per UI host** (`sourceCriterion.requestHost`), burst 5 (up to 5 at once, then one
+  every 6 s); above that the gateway answers `429`. Not per source IP: k3d's load balancer sends
+  each request through one of the 4 nodes, so Traefik sees 4 node IPs and a per-IP limit would
+  allow 4 times as much (measured: 40 of 50 quick logins passed with burst 10). Burst 5, because
+  each login costs auth-service one argon2 hash of 64 MiB: 15 parallel logins got an auth-service
+  pod killed for memory (384 MiB limit) in the live test.
 
 - **Headers and size.** All `/api/*` answers get `Cache-Control: no-store` and
   `X-Content-Type-Options: nosniff` (they carry tokens and personal data). Request bodies above
@@ -105,8 +109,9 @@ the HTTP redirect, all on the Traefik of k3s. It has no image and no pods of its
 
 - The browser shows a certificate warning once per host; `curl` needs `-k`. A trusted local
   certificate (mkcert) can replace it later with a new decision.
-- The k3d load balancer hides the browser's IP, so the login limit counts all clients together.
-  On a PC-only port that is one user; on a real network it would need the real client IP.
+- The login limit counts all clients of a host together: one person guessing passwords also
+  blocks the others for a minute. On a PC-only port that is one user; on a real network it would
+  need the real client IP (Traefik `ipStrategy` behind a load balancer that keeps it).
 - A UI host must be listed in two places: its own chart (HTTPS-only Ingress) and the gateway's
   `hosts` (the `/api` routes and the HTTP redirect). A chart test checks both lists match.
 - The redirect is a Traefik `IngressRoute`, not a standard Ingress: a standard Ingress cannot
