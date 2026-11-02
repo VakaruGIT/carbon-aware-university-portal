@@ -84,7 +84,13 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] shared JWT check for other services (verify signature + role) — Andrei does it in roadmap step 21 (people-service and class-service, [decision 024](docs/decisions/024-shared-jwt-check.md))
   - [x] vital tests: wrong password rejected, expired token rejected, role checks
 - [x] CI: tests run only on the affected service ([decision 020](docs/decisions/020-ci-affected-services-only.md))
-- [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge
+- [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge ([decision 025](docs/decisions/025-gateway.md))
+  - [x] docs approved: decision 025, spec, roadmap, k3d README
+  - [ ] chart `deploy/helm/gateway/`: Ingress allow-list, middlewares (strip prefix, redirect, login rate limit, headers, body size), README; `make up` installs it before the services
+  - [ ] teacher-ui: nginx proxy removed (`/api/` → 404), Ingress with `tls` and redirect, README
+  - [ ] chart tests: only listed routes, prefix stripped, no `/metrics` `/docs` `/health` outside, login limited, redirect on every UI host
+  - [ ] diagrams: gateway in `deployment.puml` and `component-portal.puml`
+  - [ ] live test: HTTPS login in the teacher UI, `http://` → `308`, `/api/people/metrics` → `404`, 11th login in a minute → `429`, region move with 0 failed requests through the gateway
 - [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
 
