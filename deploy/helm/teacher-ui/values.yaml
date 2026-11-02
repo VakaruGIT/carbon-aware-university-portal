@@ -10,7 +10,8 @@ port: 8080 # nginx-unprivileged listens here
 # 2 pods: one keeps answering while the other moves to a new region.
 replicas: 2
 
-# http://teacher.localhost:8080 through the k3s Traefik (the k3d host port is bound to 127.0.0.1).
+# https://teacher.localhost:8443 through the k3s Traefik (the k3d host port is bound to 127.0.0.1).
+# The same host must be in deploy/helm/gateway/values.yaml `hosts` (API routes, HTTP redirect).
 ingress:
   enabled: true
   className: traefik
@@ -18,7 +19,6 @@ ingress:
 
 # No nodeSelector / affinity here on purpose: the region-scheduler owns placement
 # (CLAUDE.md rule 6).
-# The address of auth-service (auth-service:8000) is in the image's nginx.conf, not here.
 
 resources:
   requests:

@@ -68,11 +68,12 @@ Docker Desktop must be running. All commands from the repo root; `make help` lis
 | `make dev SERVICE=<s>`    | run one service in plain Docker, no Kubernetes                                                             |
 | `make down`               | delete the cluster (all data in it is lost)                                                                |
 
-Then: showcase `http://demo.localhost:8080`, Teacher UI `http://teacher.localhost:8080`,
+Then: showcase `http://demo.localhost:8080`, Teacher UI `https://teacher.localhost:8443` (self-signed certificate:
+accept the browser warning once; decision 025),
 Grafana `http://grafana.localhost:8080`.
 
 The steps of `make up` (`cluster-up`, `postgres-up`, `monitoring-up`, `dashboard-up`,
-`auth-up`) still exist and can be run alone, e.g. after changing a chart's values; they are
+`gateway-up`, `auth-up`) still exist and can be run alone, e.g. after changing a chart's values; they are
 not listed by `make help`. To remove one part: `helm uninstall <release> -n <namespace>`.
 
 ## Stack
