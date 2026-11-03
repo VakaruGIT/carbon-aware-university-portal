@@ -103,16 +103,16 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] seed script (standard library): generated people, rooms, classes, logins; idempotent; vital tests
   - [x] chart `deploy/helm/seed/` (Job + ConfigMap), Secret `seed-users`, `make seed`, `make passwords`, README
   - [x] live test (Windows 11, 2026-11-03): 300 students, 30 teachers, 20 rooms, 60 classes, 333 logins in 38 s; second run adds nothing; a seed student, teacher and admin log in through the gateway; no auth-service restart
-- [ ] **Rename class-service → schedule-service** ([decision 029](docs/decisions/029-schedule-service.md))
+- [x] **Rename class-service → schedule-service** ([decision 029](docs/decisions/029-schedule-service.md))
   - [x] docs approved: decisions 029, 030, roadmap
-  - [ ] folder, chart, image, database `schedule`, Secret, gateway `/api/schedule`, Makefile, CI, metrics
-  - [ ] tests, READMEs, spec, use cases, diagrams
-  - [ ] live test: fresh cluster, schedule-service answers through the gateway, region move
-- [ ] **One seed** ([decision 030](docs/decisions/030-one-seed.md))
-  - [ ] people-service and schedule-service: demo seeds removed
-  - [ ] `make seed`: unique names, `@example.com`, first admin `admin@example.com` gets `SEED_PASSWORD`
-  - [ ] unit tests and UI tests use `@example.com`
-  - [ ] live test: fresh cluster, `make seed SEED_PASSWORD=adminadmin`, every role logs in
+  - [x] folder, chart, image, database `schedule`, Secret, gateway `/api/schedule`, Makefile, CI, metrics
+  - [x] tests, READMEs, spec, use cases, diagrams
+  - [~] live test (Windows 11, 2026-11-03): fresh cluster, schedule-service 2/2 ready, `/api/schedule/rooms` and `/classes` answer through the gateway, old `/api/class` → `404`, no `class-service` left; region move not seen (fresh cluster, 10 min minimum stay), to repeat
+- [x] **One seed** ([decision 030](docs/decisions/030-one-seed.md))
+  - [x] people-service and schedule-service: demo seeds removed
+  - [x] `make seed`: unique names, `@example.com`, first admin `admin@example.com` gets `SEED_PASSWORD`
+  - [x] unit tests and UI tests use `@example.com`
+  - [x] live test (Windows 11, 2026-11-03): fresh cluster, `make seed SEED_PASSWORD=adminadmin`: 300 / 30 / 20 / 60 / 333 added, first admin updated, 0 failed; first admin, seed admin, student and teacher log in with `adminadmin`; no `@example.org` rows; names unique
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
 
 ---

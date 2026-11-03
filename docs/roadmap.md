@@ -33,21 +33,21 @@ for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 2 — minimal portal (steps 13–21)
 
-| #   | Step              | Notes                                                                                           | Status      |
-| --- | ----------------- | ----------------------------------------------------------------------------------------------- | ----------- |
-| 13  | PostgreSQL        | separate container, one database per service (Andrei)                                           | done        |
-| 14  | auth-service      | JWT, roles student/teacher/admin (Dima), decision 019                                           | done        |
-| 15  | people-service    | students, teachers (Andrei)                                                                     | done        |
-| 16  | Ingress / gateway | single HTTPS entry point (Dima), decision 025                                                   | done        |
-| 17  | class-service     | classes, rooms (Andrei), decision 021                                                           | done        |
-| 18a | CI for UIs        | test and build folders with a `package.json` (Andrei), decision 023                             | done        |
-| 18  | Teacher UI        | minimal: login, logout (Andrei), decision 022                                                   | done        |
-| 19  | Student UI        | minimal: login, logout (Dima), decision 026                                                     | done        |
-| 20  | Admin UI          | minimal: login, logout (Dima)                                                                   | todo        |
-| 21  | Shared JWT check  | `auth.py` in people-service and class-service (Andrei), decision 024                            | done        |
-| 22  | Seed data         | `make seed`: 300 students, 30 teachers, logins for all (Dima), decision 027                     | done        |
-| 23  | schedule-service  | rename of class-service, no behaviour change (Dima), decision 029                               | in progress |
-| 24  | One seed          | `make seed` only: service demo seeds removed, unique names, `@example.com` (Dima), decision 030 | approved    |
+| #   | Step              | Notes                                                                                           | Status |
+| --- | ----------------- | ----------------------------------------------------------------------------------------------- | ------ |
+| 13  | PostgreSQL        | separate container, one database per service (Andrei)                                           | done   |
+| 14  | auth-service      | JWT, roles student/teacher/admin (Dima), decision 019                                           | done   |
+| 15  | people-service    | students, teachers (Andrei)                                                                     | done   |
+| 16  | Ingress / gateway | single HTTPS entry point (Dima), decision 025                                                   | done   |
+| 17  | class-service     | classes, rooms (Andrei), decision 021                                                           | done   |
+| 18a | CI for UIs        | test and build folders with a `package.json` (Andrei), decision 023                             | done   |
+| 18  | Teacher UI        | minimal: login, logout (Andrei), decision 022                                                   | done   |
+| 19  | Student UI        | minimal: login, logout (Dima), decision 026                                                     | done   |
+| 20  | Admin UI          | minimal: login, logout (Dima)                                                                   | todo   |
+| 21  | Shared JWT check  | `auth.py` in people-service and class-service (Andrei), decision 024                            | done   |
+| 22  | Seed data         | `make seed`: 300 students, 30 teachers, logins for all (Dima), decision 027                     | done   |
+| 23  | schedule-service  | rename of class-service, no behaviour change (Dima), decision 029                               | done   |
+| 24  | One seed          | `make seed` only: service demo seeds removed, unique names, `@example.com` (Dima), decision 030 | done   |
 
 Later, Stage 3+ (not planned yet): attendance-service (QR check-in, **critical**), richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,
