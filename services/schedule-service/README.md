@@ -122,31 +122,24 @@ them. `updated_at` follows the people-service rule (database clock, no trigger).
 
 Other services keep only the **id** of a class or room and never read these tables (rule 2).
 
-## Migrations and demo data
+## Migrations and test data
 
 - Schema: Alembic, `migrations/`. The first migration creates both tables.
 - A Helm **hook Job** (`pre-install`, `pre-upgrade`) runs `alembic upgrade head` before the
   new pods start (decision 018).
-- Demo data: when `seed.enabled` is `true` the same Job runs `python -m app.seed`: 4 rooms
-  and 5 classes. The seed pages through `GET /teachers` and matches the demo teachers by e-mail
-  itself (no e-mail filter exists). Because that list needs a login, the Job logs in to
-  auth-service as the first admin (Secret `auth-admin`, from `make auth-up`; mounted in the Job
-  only, `optional: true`). If the login or people-service fails, or the Secret is missing,
-  the classes are skipped and the Job still ends well. It never overwrites edits and can run on
-  every upgrade. On a fresh install the classes appear after the next upgrade unless
-  auth-service and people-service are already running.
+- No demo data: the service starts empty. Test data comes only from `make seed`
+  ([decision 030](../../docs/decisions/030-one-seed.md)), through this API.
 
 ## Configuration (environment variables)
 
-| Variable                                  | Default                      | Meaning                                                                                                                  |
-| ----------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                            | —                            | `postgresql+psycopg://schedule:<password>@postgres:5432/classes`, built by the chart from the Secret `postgres-schedule` |
-| `PEOPLE_SERVICE_URL`                      | `http://people-service:8000` | where to check teachers                                                                                                  |
-| `PEOPLE_TIMEOUT`                          | `2`                          | seconds to wait for people-service before answering `503`                                                                |
-| `AUTH_SERVICE_URL`                        | `http://auth-service:8000`   | where the public key is fetched (`/.well-known/jwks.json`); set by the chart                                             |
-| `AUTH_TIMEOUT`                            | `2`                          | seconds to wait for auth-service                                                                                         |
-| `AUTH_ADMIN_EMAIL`, `AUTH_ADMIN_PASSWORD` | —                            | seed Job only, from Secret `auth-admin`                                                                                  |
-| `PORT`                                    | `8000`                       | HTTP port                                                                                                                |
+| Variable             | Default                      | Meaning                                                                                                                   |
+| -------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`       | —                            | `postgresql+psycopg://schedule:<password>@postgres:5432/schedule`, built by the chart from the Secret `postgres-schedule` |
+| `PEOPLE_SERVICE_URL` | `http://people-service:8000` | where to check teachers                                                                                                   |
+| `PEOPLE_TIMEOUT`     | `2`                          | seconds to wait for people-service before answering `503`                                                                 |
+| `AUTH_SERVICE_URL`   | `http://auth-service:8000`   | where the public key is fetched (`/.well-known/jwks.json`); set by the chart                                              |
+| `AUTH_TIMEOUT`       | `2`                          | seconds to wait for auth-service                                                                                          |
+| `PORT`               | `8000`                       | HTTP port                                                                                                                 |
 
 No password is in the repo or the image. The service starts even when PostgreSQL or
 people-service is not reachable and recovers without a restart.
@@ -192,7 +185,7 @@ kubectl -n carbon-portal port-forward svc/schedule-service 8002:8000   # then ht
   Ingress.
 - **Why forward the caller's token to people-service?** (step 21) The caller of every write is
   already a teacher or admin and may read teachers, so no service account or extra secret is
-  needed. The seed Job, which has no caller, logs in as the first admin (Secret `auth-admin`).
+  needed.
 - **Why PATCH only and not PUT?** Decision 017.
 
 ## Tests
@@ -211,10 +204,9 @@ Docker (as people-service) and apply the real Alembic migrations. people-service
 | list and update      | `limit`, `offset`, `total`, filters; PATCH changes only the sent fields; changed teacher is checked again                                                                         |
 | reads without people | `GET /classes` works while people-service is down                                                                                                                                 |
 | error shape          | unknown id → `404`, bad JSON → `400`; all `application/problem+json`, no SQL text                                                                                                 |
-| migrations, seed     | upgrade creates both tables, downgrade removes them; seed twice leaves the same rows                                                                                              |
+| migrations           | upgrade creates both tables, downgrade removes them                                                                                                                               |
 | login check          | no / expired / forged token, other `alg`, wrong `aud` / `iss` / `kid` → `401`; student write → `403`; auth-service down → `503`; key cached; no refetch flood (as people-service) |
 | token forwarding     | people-service gets the caller's token; a failing check logs no token                                                                                                             |
-| seed login           | the seed logs in, then lists teachers with the token; wrong password, bad answer or missing Secret → classes skipped, Job ends well                                               |
 | readiness            | `/ready` is `200` with the database and `503` when it is unreachable                                                                                                              |
 
 `deploy/tests` also checks the chart (carbon-aware without placement fields, migration Job on
@@ -223,7 +215,7 @@ the platform node, only `postgres-schedule` is read, `ServiceMonitor` guard).
 ## Done when (tested locally before merge)
 
 1. `make postgres-up`, then `make deploy SERVICE=schedule-service`: 2 pods `Ready`, migration Job
-   completed, demo data present.
+   completed; `make seed` fills rooms and classes.
 2. Through a port-forward: create, read, change and delete a room and a class; a class with a
    random `teacher_id` gives `422`.
 3. **Region move** with the region-scheduler (as people-service): 0 failed requests.
@@ -236,8 +228,6 @@ the platform node, only `postgres-schedule` is read, `ServiceMonitor` guard).
 
 - A `teacher` can change any class and room, not only their own; every student can read all
   classes (decision 024).
-- The seed uses the `auth-admin` password; if the admin changes it in auth-service the classes
-  are skipped silently (warning in the Job log).
 - A teacher deleted in people-service leaves a dangling `teacher_id`; the UIs must handle it.
 - Two classes may share a room at the same time (scheduling-service later).
 - Creating or changing a class needs people-service to be up.

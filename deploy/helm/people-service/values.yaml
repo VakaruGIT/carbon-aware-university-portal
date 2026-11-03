@@ -23,10 +23,6 @@ database:
 auth:
   url: http://auth-service:8000
 
-# The migration Job also inserts the demo data (6 students, 3 teachers); safe to run again.
-seed:
-  enabled: true
-
 # No nodeSelector / affinity here on purpose: the region-scheduler owns placement
 # (CLAUDE.md rule 6).
 

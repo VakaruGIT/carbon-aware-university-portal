@@ -19,10 +19,6 @@ database:
   user: schedule
   secret: postgres-schedule
 
-# The migration Job also inserts the demo data (4 rooms, 5 classes); safe to run again.
-seed:
-  enabled: true
-
 # Teachers are checked here (decision 021). Only writes to /classes call it.
 people:
   url: http://people-service:8000
@@ -31,9 +27,6 @@ people:
 # Where the service fetches the public key to check login tokens (decision 024).
 auth:
   url: http://auth-service:8000
-  # The seed Job logs in as the first admin to read the teachers (Secret auth-admin from
-  # `make auth-up`). Missing Secret: the classes are skipped, the release still works.
-  adminSecret: auth-admin
 
 # No nodeSelector / affinity here on purpose: the region-scheduler owns placement
 # (CLAUDE.md rule 6).

@@ -37,7 +37,7 @@ Student:
 {
   "id": "3f2b8c1e-6d4a-4c55-9b0e-1a2f3c4d5e6f",
   "name": "Ana Popescu",
-  "email": "ana.popescu@example.org",
+  "email": "ana.popescu@example.com",
   "group": "A1",
   "created_at": "2026-10-26T18:30:00Z",
   "updated_at": "2026-10-26T18:30:00Z"
@@ -100,16 +100,14 @@ Other services keep only the **id** of a person and never read these tables (rul
 Deleting a teacher does not know about classes: schedule-service must handle a `teacher_id`
 that no longer exists (it asks `GET /teachers/{id}` and gets `404`).
 
-## Migrations and demo data
+## Migrations and test data
 
 - Schema: Alembic, `migrations/`. The first migration creates both tables.
 - A Helm **hook Job** (`pre-install`, `pre-upgrade`) runs `alembic upgrade head` before the
   new pods start. If it fails, Helm stops the release and the old pods keep running.
   Migrations must be additive while the service runs (decision 018).
-- Demo data: when `seed.enabled` is `true` (the default in `values.yaml`) the same Job
-  then runs `python -m app.seed`: 6 students and 3 teachers with invented names and
-  `@example.org` addresses. It inserts only the e-mails that are missing, so it can run on
-  every upgrade and never overwrites edits.
+- No demo data: the service starts empty. Test data comes only from `make seed`
+  ([decision 030](../../docs/decisions/030-one-seed.md)), through this API.
 
 ## Configuration (environment variables)
 
@@ -171,7 +169,6 @@ services/people-service/
     auth.py        checks the login token, `require_login` / `WRITERS` (decision 024)
     errors.py      problem+json handlers (decision 017)
     metrics.py     Prometheus metrics
-    seed.py        demo data (python -m app.seed)
   migrations/      Alembic: env.py, versions/0001_students_teachers.py, 0002_email_unique_ignoring_case.py
   tests/
 deploy/helm/people-service/   chart: Deployment, Service, ServiceMonitor, migration Job
@@ -215,7 +212,6 @@ it, so they check the schema too. No cluster, no internet beyond pulling the ima
 | partial update             | only the sent fields change; `updated_at` moves; a taken e-mail gives `409`                                                                                                                                       |
 | delete                     | `204`, then `404`                                                                                                                                                                                                 |
 | migrations                 | upgrade from an empty database creates both tables; downgrade removes them                                                                                                                                        |
-| seed                       | running it twice leaves the same rows; an edited row stays edited                                                                                                                                                 |
 | login check                | no / expired / forged token, other `alg`, wrong `aud` / `iss` / `kid` → `401`; student write → `403`; teacher and admin write; auth-service down → `503` and recovery; key cached; no refetch flood; key rotation |
 | readiness                  | `/ready` is `200` with the database and `503 service_unavailable` when it is unreachable                                                                                                                          |
 
@@ -225,7 +221,7 @@ platform node, the service reads only `postgres-people`, and the `ServiceMonitor
 ## Done when (tested locally before merge)
 
 1. `make postgres-up`, then `make deploy SERVICE=people-service`: 2 pods `Ready`, the
-   migration Job completed, demo data present (`GET /students` returns 6).
+   migration Job completed; after `make seed`, `GET /students` returns 300.
 2. Through a port-forward: create, read, change and delete a student and a teacher; a
    duplicate e-mail gives `409`.
 3. **Region move:** with `make deploy SERVICE=region-scheduler HELM_ARGS="-f deploy/helm/region-scheduler/values-demo.yaml"`

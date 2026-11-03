@@ -1,5 +1,4 @@
-{{/* Environment shared by the service and the migration Job (the seed asks people-service for
-     teachers): the password comes from the Secret, and DATABASE_URL is built from it
+{{/* Environment shared by the service and the migration Job: the password comes from the Secret, and DATABASE_URL is built from it
      ($(DB_PASSWORD) is filled in by Kubernetes). */}}
 {{- define "schedule-service.databaseEnv" -}}
 - name: DB_PASSWORD
