@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import { ApiError } from "../src/auth/api";
 import { REFRESH_KEY, WrongRoleError, browserStore, createSession } from "../src/auth/session";
 import { count, fakeAuthService, json, me, pair, problem } from "./helpers";
+import { OTHER_ROLES, PORTAL } from "../src/portal";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -10,7 +11,7 @@ afterEach(() => {
 
 test("login keeps the refresh token in sessionStorage only, never the access token", async () => {
   fakeAuthService({
-    "POST /login": () => json(200, pair("teacher")),
+    "POST /login": () => json(200, pair(PORTAL.role)),
     "GET /me": () => json(200, me()),
   });
   const user = await createSession().signIn("ana@uni.example", "correct horse battery");
@@ -32,7 +33,7 @@ test("a wrong password is an error and nothing is stored", async () => {
   expect(count(calls, "POST", "/login")).toBe(1); // /login is never retried
 });
 
-test.each(["student", "admin"] as const)("a %s login is refused and logged out", async (role) => {
+test.each(OTHER_ROLES)("a %s login is refused and logged out", async (role) => {
   const calls = fakeAuthService({
     "POST /login": () => json(200, pair(role)),
     "POST /logout": () => new Response(null, { status: 204 }),
@@ -50,7 +51,7 @@ test.each(["student", "admin"] as const)("a %s login is refused and logged out",
 test("a reload restores the session through /refresh and stores the new pair", async () => {
   sessionStorage.setItem(REFRESH_KEY, "refresh-old");
   const calls = fakeAuthService({
-    "POST /refresh": () => json(200, pair("teacher", 2)),
+    "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
     "GET /me": () => json(200, me()),
   });
 
@@ -62,10 +63,10 @@ test("a reload restores the session through /refresh and stores the new pair", a
   expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-2"); // refresh tokens work once
 });
 
-test("a restored session of a non-teacher is logged out", async () => {
+test("a restored session of another role is logged out", async () => {
   sessionStorage.setItem(REFRESH_KEY, "refresh-old");
   const calls = fakeAuthService({
-    "POST /refresh": () => json(200, pair("student", 2)),
+    "POST /refresh": () => json(200, pair(OTHER_ROLES[0], 2)),
     "POST /logout": () => new Response(null, { status: 204 }),
   });
 
@@ -94,10 +95,10 @@ test("a network error keeps the stored token so a later reload can try again", a
 test("two parallel 401s trigger one refresh", async () => {
   let expired = false;
   const calls = fakeAuthService({
-    "POST /login": () => json(200, pair("teacher", 1)),
+    "POST /login": () => json(200, pair(PORTAL.role, 1)),
     "POST /refresh": async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
-      return json(200, pair("teacher", 2));
+      return json(200, pair(PORTAL.role, 2));
     },
     "GET /me": (call) =>
       expired && call.authorization === "Bearer access-1" ? problem(401) : json(200, me()),
@@ -116,7 +117,7 @@ test("two parallel 401s trigger one refresh", async () => {
 test("a second 401 after the refresh is an error, not a loop", async () => {
   sessionStorage.setItem(REFRESH_KEY, "refresh-1");
   const calls = fakeAuthService({
-    "POST /refresh": () => json(200, pair("teacher", 2)),
+    "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
     "GET /me": () => problem(401),
   });
 
@@ -149,7 +150,7 @@ test("logging out while a refresh is running does not bring the session back", a
   const calls = fakeAuthService({
     "POST /refresh": async () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
-      return json(200, pair("teacher", 2));
+      return json(200, pair(PORTAL.role, 2));
     },
     "GET /me": () => json(200, me()),
     "POST /logout": () => new Response(null, { status: 204 }),
@@ -169,8 +170,8 @@ test("a late 401 after another call already refreshed does not rotate the token 
   let expired = false;
   let stale = 0; // calls that were sent with the expired access token
   const calls = fakeAuthService({
-    "POST /login": () => json(200, pair("teacher", 1)),
-    "POST /refresh": () => json(200, pair("teacher", 2)),
+    "POST /login": () => json(200, pair(PORTAL.role, 1)),
+    "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
     "GET /me": async (call) => {
       if (expired && call.authorization === "Bearer access-1") {
         stale += 1;
@@ -205,7 +206,7 @@ test("a 200 that is not JSON is an error, not a null user", async () => {
 
 test("if the profile cannot be loaded after login, no half session is left", async () => {
   const calls = fakeAuthService({
-    "POST /login": () => json(200, pair("teacher")),
+    "POST /login": () => json(200, pair(PORTAL.role)),
     "GET /me": () => problem(500, "internal_error"),
     "POST /logout": () => new Response(null, { status: 204 }),
   });

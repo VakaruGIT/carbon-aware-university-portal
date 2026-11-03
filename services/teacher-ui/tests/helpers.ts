@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 
 import type { Me, Role, TokenPair } from "../src/auth/types";
+import { PORTAL } from "../src/portal";
 
 export interface Call {
   method: string;
@@ -30,7 +31,7 @@ export function pair(role: Role, n = 1): TokenPair {
   };
 }
 
-export function me(role: Role = "teacher"): Me {
+export function me(role: Role = PORTAL.role): Me {
   return { id: "u1", email: "ana@uni.example", role, person_id: null };
 }
 
