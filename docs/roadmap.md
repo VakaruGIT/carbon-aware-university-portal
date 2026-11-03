@@ -18,7 +18,7 @@ for approval) → `approved` → `in progress` → `done`.
 
 | #   | Step                   | Output                                                                                                                                                 | Status |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–027), diagrams, roadmap, repo config files                                                              | done   |
+| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–028), diagrams, roadmap, repo config files                                                              | done   |
 | 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done   |
 | 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done   |
 | 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done   |
@@ -42,7 +42,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 17  | class-service     | classes, rooms (Andrei), decision 021                                       | done   |
 | 18a | CI for UIs        | test and build folders with a `package.json` (Andrei), decision 023         | done   |
 | 18  | Teacher UI        | minimal: login, logout (Andrei), decision 022                               | done   |
-| 19  | Student UI        | minimal: login, logout (Dima)                                               | todo   |
+| 19  | Student UI        | minimal: login, logout (Dima), decision 026                                 | done   |
 | 20  | Admin UI          | minimal: login, logout (Dima)                                               | todo   |
 | 21  | Shared JWT check  | `auth.py` in people-service and class-service (Andrei), decision 024        | done   |
 | 22  | Seed data         | `make seed`: 300 students, 30 teachers, logins for all (Dima), decision 027 | done   |

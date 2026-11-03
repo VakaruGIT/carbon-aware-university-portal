@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import type { Me } from "../auth/types";
 import type { Session } from "../auth/session";
 import { describe } from "../messages";
+import { PORTAL } from "../portal";
 
 interface Props {
   session: Session;
@@ -35,7 +36,7 @@ export default function Login({ session, notice, onSignedIn }: Props) {
 
   return (
     <main className="card">
-      <h1>Teacher portal</h1>
+      <h1>{PORTAL.title}</h1>
       {message && <p role="alert">{message}</p>}
       <form onSubmit={submit}>
         <label>

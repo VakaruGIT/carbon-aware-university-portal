@@ -1,15 +1,16 @@
-// The login session: tokens, refresh and the teacher-only rule (decision 022).
+// The login session: tokens, refresh and the one-role rule (decisions 022, 026).
 //
 // - The access token lives only in memory. The refresh token lives in sessionStorage (never
 //   localStorage): a reload keeps the login, closing the tab ends it.
 // - A refresh token works once, so only one refresh runs at a time; parallel callers wait for
 //   the same answer.
-// - A valid login or refresh for a role other than `teacher` is undone at once (/logout).
+// - A valid login or refresh for a role other than `PORTAL.role` is undone at once (/logout).
 
 import * as api from "./api";
 import type { Me, Role, TokenPair } from "./types";
+import { PORTAL } from "../portal";
 
-export const REFRESH_KEY = "teacher-ui.refresh_token";
+export const REFRESH_KEY = PORTAL.storageKey;
 
 /** What the session needs from a storage; sessionStorage fits. */
 export interface TokenStore {
@@ -34,12 +35,10 @@ export function browserStore(): TokenStore {
   }
 }
 
-const ALLOWED_ROLE: Role = "teacher";
-
-/** The credentials are valid, but the account is not a teacher's. */
+/** The credentials are valid, but the account has another role than this portal's. */
 export class WrongRoleError extends Error {
   constructor(readonly role: Role) {
-    super("This portal is for teachers.");
+    super(PORTAL.deniedText);
     this.name = "WrongRoleError";
   }
 }
@@ -58,8 +57,8 @@ export function createSession(storage: TokenStore = browserStore()) {
     storage.removeItem(REFRESH_KEY);
   }
 
-  async function acceptOnlyTeachers(pair: TokenPair): Promise<void> {
-    if (pair.role === ALLOWED_ROLE) {
+  async function acceptOnlyPortalRole(pair: TokenPair): Promise<void> {
+    if (pair.role === PORTAL.role) {
       return;
     }
     forget();
@@ -81,7 +80,7 @@ export function createSession(storage: TokenStore = browserStore()) {
       }
       throw error;
     }
-    await acceptOnlyTeachers(pair);
+    await acceptOnlyPortalRole(pair);
     remember(pair);
     return pair;
   }
@@ -98,7 +97,7 @@ export function createSession(storage: TokenStore = browserStore()) {
     /** Log in. Throws ApiError (wrong credentials) or WrongRoleError. */
     async signIn(email: string, password: string): Promise<Me> {
       const pair = await api.login(email, password);
-      await acceptOnlyTeachers(pair);
+      await acceptOnlyPortalRole(pair);
       remember(pair);
       try {
         return await api.me(pair.access_token);
@@ -110,7 +109,7 @@ export function createSession(storage: TokenStore = browserStore()) {
       }
     },
 
-    /** The logged-in teacher, restoring the session after a reload when there is a
+    /** The logged-in user, restoring the session after a reload when there is a
      * refresh token. A 401 is retried once after a refresh; /login and /refresh never are. */
     async currentUser(): Promise<Me> {
       if (accessToken === null) {

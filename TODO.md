@@ -91,7 +91,13 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] chart tests: only listed routes, prefix stripped, no `/metrics` `/docs` `/health` outside, login limited, redirect on every UI host
   - [x] diagrams: gateway in `deployment.puml`, `component-portal.puml`, `seq-login.puml`
   - [x] live test (Windows 11, 2026-11-02): `http://` → `301`/`308` to `https://…:8443` (Traefik default cert); admin login, `/me`, students, rooms through the gateway; no token → `401`; `/metrics`, `/docs`, `/health`, JWKS, `/users`, `/openapi.json` → `404`; 70 KB body → `413`; quick logins: 5 pass, then `429`; region move west → south with 0 of 2703 requests failed
-- [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
+- [x] **Student UI** (React) — minimal: login, logout, "logged in as …" page ([decision 026](docs/decisions/026-student-ui.md))
+  - [x] docs approved: decision 026, spec, roadmap
+  - [x] teacher-ui: role settings moved to `src/portal.ts` (no behaviour change)
+  - [x] student-ui: copy with its own `portal.ts`, README, Vitest tests
+  - [x] chart `deploy/helm/student-ui/`, `student.localhost` in the gateway hosts, Makefile `SERVICES`
+  - [x] chart tests: `test_web_uis.py` over both UIs, copies stay identical except `portal.ts`
+  - [x] live test (Windows 11, 2026-11-03): `http://` → `301` to `https://student.localhost:8443`; bundle carries "This portal is for students."; student account logs in and `/me` works through the gateway; `/api/x`, `/api/people/metrics` → `404`; region move central/south → west with 0 of 2973 requests failed. Refusing a teacher, reload and logout are covered by Vitest (same code as teacher-ui), not clicked in a browser
 - [x] **Seed data** — `make seed`: many test users of every role ([decision 027](docs/decisions/027-make-seed.md))
   - [x] docs approved: decision 027, roadmap
   - [x] seed script (standard library): generated people, rooms, classes, logins; idempotent; vital tests

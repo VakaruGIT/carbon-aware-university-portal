@@ -49,13 +49,13 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 
 **Stage 2 — minimal portal**
 
-| ID  | Feature                                                                                                                                                                                          | Service        |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| P1  | Login / logout with roles: student, teacher, admin (JWT); people-service and class-service check the token themselves: reads for any login, writes for teacher and admin (decision 024)          | auth-service   |
-| P2  | Store and manage students and teachers                                                                                                                                                           | people-service |
-| P3  | Store and manage classes and rooms (weekly class: teacher, room, weekday, times; teacher checked in people-service)                                                                              | class-service  |
-| P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as" (teacher UI first: APIs through the gateway on the same origin, refresh token in sessionStorage, other roles refused) | web            |
-| P5  | PostgreSQL in its own container, one database per service                                                                                                                                        | postgres       |
+| ID  | Feature                                                                                                                                                                                                                                                                  | Service        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| P1  | Login / logout with roles: student, teacher, admin (JWT); people-service and class-service check the token themselves: reads for any login, writes for teacher and admin (decision 024)                                                                                  | auth-service   |
+| P2  | Store and manage students and teachers                                                                                                                                                                                                                                   | people-service |
+| P3  | Store and manage classes and rooms (weekly class: teacher, room, weekday, times; teacher checked in people-service)                                                                                                                                                      | class-service  |
+| P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as" (teacher and student UI: APIs through the gateway on the same origin, refresh token in sessionStorage, other roles refused; one code base copied, role settings in `portal.ts`, decision 026) | web            |
+| P5  | PostgreSQL in its own container, one database per service                                                                                                                                                                                                                | postgres       |
 
 **Stage 3+ (planned)**
 

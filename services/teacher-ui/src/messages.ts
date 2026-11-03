@@ -1,7 +1,7 @@
 import { ApiError } from "./auth/api";
 import { WrongRoleError } from "./auth/session";
 
-/** The text shown to the teacher for a failed login or a failed restore. */
+/** The text shown to the user for a failed login or a failed restore. */
 export function describe(error: unknown): string {
   if (error instanceof WrongRoleError) {
     return error.message;

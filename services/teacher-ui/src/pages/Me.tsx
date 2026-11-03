@@ -1,4 +1,5 @@
 import type { Me as User } from "../auth/types";
+import { PORTAL } from "../portal";
 
 interface Props {
   user: User;
@@ -8,7 +9,7 @@ interface Props {
 export default function Me({ user, onLogout }: Props) {
   return (
     <main className="card">
-      <h1>Teacher portal</h1>
+      <h1>{PORTAL.title}</h1>
       <p>
         Logged in as <strong>{user.email}</strong> · {user.role}
       </p>

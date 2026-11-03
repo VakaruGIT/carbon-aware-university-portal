@@ -1,6 +1,7 @@
 // Shapes of the auth-service answers (services/auth-service/README.md -> API).
 
-export type Role = "student" | "teacher" | "admin";
+export const ROLES = ["student", "teacher", "admin"] as const;
+export type Role = (typeof ROLES)[number];
 
 export interface TokenPair {
   access_token: string;

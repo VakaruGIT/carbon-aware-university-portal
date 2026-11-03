@@ -103,6 +103,7 @@ services/teacher-ui/
   tsconfig.json  vite.config.ts  index.html
   src/
     main.tsx  App.tsx  index.css # picks the screen from the session state
+    portal.ts                    # role, title, texts: the only file that differs from student-ui
     messages.ts                  # the texts shown for failed logins
     auth/types.ts                # Role, TokenPair, Me
     auth/api.ts                  # fetch calls to /api/auth, problem+json errors
@@ -116,6 +117,9 @@ services/teacher-ui/
 - **Why no proxy in nginx any more?** Decision 022 had one for `/api/auth` until the gateway
   existed. Decision 025's gateway routes all public APIs on the UI's own host, so nginx serves
   static files only and needs no CORS.
+- **Why is the role in `src/portal.ts`?** Decision 026: the Student and Admin UIs are copies of
+  this folder; only `portal.ts` differs, and `deploy/tests/test_web_uis.py` checks the rest stays
+  identical.
 - **Why is the refresh token in `sessionStorage`?** A reload keeps the teacher logged in and
   closing the tab ends the session. Memory only would log out on every reload.
 - **Why does the UI refuse students and admins?** One UI per role. It is a convenience; the
@@ -147,7 +151,7 @@ CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this fold
 `package.json` must define the scripts `typecheck` (`tsc --noEmit`) and `test` (Vitest), and
 `package-lock.json` is committed. The image is built from the `Dockerfile` here.
 
-`deploy/tests/test_teacher_ui.py` also reads `nginx.conf` and `security-headers.conf` (no
+`deploy/tests/test_web_uis.py` (all role UIs) also reads `nginx.conf` and `security-headers.conf` (no
 proxy, `404` for every `/api` path, headers on every answer with `always`) and checks the chart:
 carbon-aware without placement fields, HTTPS-only Ingress whose host is in the gateway's `hosts`,
 no secrets, non-root. The `/api` routes themselves are tested in `test_gateway.py`. `npm run typecheck` (`tsc --noEmit`) and

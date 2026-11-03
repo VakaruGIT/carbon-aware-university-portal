@@ -69,7 +69,8 @@ Docker Desktop must be running. All commands from the repo root; `make help` lis
 | `make dev SERVICE=<s>`    | run one service in plain Docker, no Kubernetes                                                             |
 | `make down`               | delete the cluster (all data in it is lost)                                                                |
 
-Then: showcase `http://demo.localhost:8080`, Teacher UI `https://teacher.localhost:8443` (self-signed certificate:
+Then: showcase `http://demo.localhost:8080`, Teacher UI `https://teacher.localhost:8443`, Student UI
+`https://student.localhost:8443` (self-signed certificate:
 accept the browser warning once; decision 025),
 Grafana `http://grafana.localhost:8080`.
 

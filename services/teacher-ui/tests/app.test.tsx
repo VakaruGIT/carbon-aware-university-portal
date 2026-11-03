@@ -5,6 +5,7 @@ import { vi } from "vitest";
 
 import App from "../src/App";
 import { REFRESH_KEY, createSession } from "../src/auth/session";
+import { OTHER_ROLES, PORTAL } from "../src/portal";
 import { count, fakeAuthService, json, me, pair, problem } from "./helpers";
 
 afterEach(() => {
@@ -19,9 +20,9 @@ async function logIn(email = "ana@uni.example", password = "correct horse batter
   return user;
 }
 
-test("a teacher logs in, sees who they are, and logs out", async () => {
+test(`a ${PORTAL.role} logs in, sees who they are, and logs out`, async () => {
   const calls = fakeAuthService({
-    "POST /login": () => json(200, pair("teacher")),
+    "POST /login": () => json(200, pair(PORTAL.role)),
     "GET /me": () => json(200, me()),
     "POST /logout": () => new Response(null, { status: 204 }),
   });
@@ -48,27 +49,24 @@ test("a wrong password shows an error and keeps the login form", async () => {
   expect(sessionStorage.length).toBe(0);
 });
 
-test.each(["student", "admin"] as const)(
-  "a %s is told the portal is for teachers",
-  async (role) => {
-    const calls = fakeAuthService({
-      "POST /login": () => json(200, pair(role)),
-      "POST /logout": () => new Response(null, { status: 204 }),
-    });
-    render(<App session={createSession()} />);
+test.each(OTHER_ROLES)("a %s is told the portal is for another role", async (role) => {
+  const calls = fakeAuthService({
+    "POST /login": () => json(200, pair(role)),
+    "POST /logout": () => new Response(null, { status: 204 }),
+  });
+  render(<App session={createSession()} />);
 
-    await logIn("stud@uni.example");
+  await logIn("stud@uni.example");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("This portal is for teachers.");
-    expect(screen.queryByText(/Logged in as/)).not.toBeInTheDocument();
-    expect(count(calls, "POST", "/logout")).toBe(1);
-  },
-);
+  expect(await screen.findByRole("alert")).toHaveTextContent(PORTAL.deniedText);
+  expect(screen.queryByText(/Logged in as/)).not.toBeInTheDocument();
+  expect(count(calls, "POST", "/logout")).toBe(1);
+});
 
 test("after a reload the stored session is restored without asking for a password", async () => {
   sessionStorage.setItem(REFRESH_KEY, "refresh-old");
   fakeAuthService({
-    "POST /refresh": () => json(200, pair("teacher", 2)),
+    "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
     "GET /me": () => json(200, me()),
   });
 
@@ -92,7 +90,7 @@ test("after a reload an expired session shows the login form", async () => {
 test("React's double effect in development restores the session with one refresh", async () => {
   sessionStorage.setItem(REFRESH_KEY, "refresh-old");
   const calls = fakeAuthService({
-    "POST /refresh": () => json(200, pair("teacher", 2)),
+    "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
     "GET /me": () => json(200, me()),
   });
 
