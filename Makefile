@@ -19,8 +19,9 @@ HELM_ARGS ?=
 DEMO ?=
 # make up FORCE=1: reinstall and rebuild everything, also what is already installed.
 FORCE ?=
-# First admin of auth-service; the password is random and lives only in the Secret auth-admin.
-AUTH_ADMIN_EMAIL ?= admin@uni.example
+# First admin of auth-service; the password is random and lives only in the Secret auth-admin
+# (make seed SEED_PASSWORD=... replaces it, decision 030).
+AUTH_ADMIN_EMAIL ?= admin@example.com
 # make seed SEED_PASSWORD=adminadmin: one chosen password (10+ characters) for every seed login.
 SEED_PASSWORD ?=
 M := "$(MAKE)" --no-print-directory
@@ -102,6 +103,11 @@ seed: ## Add many test users of every role with logins (about a minute). SEED_PA
 		--reset-values --set resetPasswords=$(if $(SEED_PASSWORD),true,false) >/dev/null; \
 		status=$$?; \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=13; \
+		if [ -n "$(SEED_PASSWORD)" ]; then \
+			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) patch secret auth-admin \
+				-p "{\"stringData\":{\"password\":\"$$SEED_PASSWORD\"}}" >/dev/null && \
+			echo "First admin uses the seed password too (Secret auth-admin updated, decision 030)."; \
+		fi; \
 		[ $$status -eq 0 ] || { echo "make seed failed: see the lines above; run it again to fill the gaps"; exit 1; }
 
 passwords: ## Print the logins: Grafana admin, the portal's first admin and the seed users
@@ -109,7 +115,7 @@ passwords: ## Print the logins: Grafana admin, the portal's first admin and the 
 	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
 	@printf "Portal   auth-service                   "
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret auth-admin -o go-template='{{index .data "email" | base64decode}}  {{index .data "password" | base64decode}}{{"\n"}}'
-	@printf "Seed     <name>@seed.example, admin.1@seed.example  "
+	@printf "Seed     firstname.lastname@example.com, admin.1@example.com  "
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users -o go-template='{{index .data "password" | base64decode}}{{"\n"}}' 2>/dev/null || echo "(run make seed first)"
 
 # ---------------------------------------------------------------------------------------

@@ -15,7 +15,7 @@ seed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(seed)
 
 AUTH, PEOPLE, CLASS = "http://auth", "http://people", "http://class"
-ADMIN = ("admin@uni.example", "admin-password-1")
+ADMIN = ("admin@example.com", "admin-password-1")
 
 
 def settings(password: str = "seed-password-1", **options) -> "seed.Settings":
@@ -35,6 +35,8 @@ class FakeServices:
             "classes": [],
         }
         self.fail = fail
+        self.admin_password = ADMIN[1]
+        self.patched: list[str] = []  # e-mails, in the order their password was changed
         self.posts = Counter()
         self.logins = 0
 
@@ -43,7 +45,7 @@ class FakeServices:
         path = parts.path.strip("/")
         if parts.netloc == "auth" and path == "login":
             self.logins += 1
-            if (body["email"], body["password"]) != ADMIN:
+            if (body["email"], body["password"]) != (ADMIN[0], self.admin_password):
                 return 401, {"title": "Unauthorized"}
             return 200, {"access_token": f"token-{self.logins}"}
         if token != f"token-{self.logins}":  # only the newest token is valid
@@ -55,6 +57,9 @@ class FakeServices:
             table, user_id = path.split("/")
             row = next(r for r in self.tables[table] if r["id"] == user_id)
             row.update(body)
+            self.patched.append(row["email"])
+            if row["email"] == ADMIN[0]:
+                self.admin_password = body["password"]
             return 200, row
         rows = self.tables[path]
         if method == "GET":
@@ -82,7 +87,7 @@ def test_generated_data_is_the_same_on_every_run_and_has_no_duplicate_emails():
     assert seed.students(300) == seed.students(300)
     emails = [p.email for p in seed.students(300) + seed.teachers(30)] + seed.admin_emails(3)
     assert len(emails) == len(set(emails)) == 333
-    assert all(email.endswith("@seed.example") and email.isascii() for email in emails)
+    assert all(email.endswith("@example.com") and email.isascii() for email in emails)
 
 
 def test_classes_never_overlap_in_a_room_or_for_a_teacher():
@@ -156,7 +161,7 @@ def test_wrong_admin_password_stops_before_any_write():
 
 def test_an_expired_token_logs_in_again_once():
     services = FakeServices()
-    api = seed.Api(services, AUTH, *ADMIN)
+    api = seed.Api(services, AUTH, ADMIN[0], [ADMIN[1]])
     services.logins += 1  # the current token is no longer valid
     status, _ = api.call("GET", f"{PEOPLE}/students?limit=1&offset=0")
     assert status == 200
@@ -239,3 +244,35 @@ def test_chart_passes_the_reset_flag_only_when_asked():
 
     assert flag() == "0"
     assert flag("--set", "resetPasswords=true") == "1"
+
+
+# --- decision 030: unique names, example.com, the first admin ---
+
+
+def test_every_student_and_teacher_has_a_different_full_name():
+    people = seed.students(300) + seed.teachers(30, after_students=300)
+    assert len({p.name.removeprefix("Dr. ") for p in people}) == 330
+    assert all(p.email.count(".") == 2 for p in people)  # firstname.lastname@example.com
+    with pytest.raises(seed.SeedError, match="unique names"):
+        seed.students(501)
+
+
+def test_the_first_admin_gets_the_seed_password_last():
+    services = FakeServices()
+    services.tables["users"].append(
+        {"id": "first", "email": ADMIN[0], "password": ADMIN[1], "role": "admin"}
+    )
+    seed.run(settings("adminadmin"), services)
+    assert services.patched == []  # without the flag nobody's password changes
+    report = seed.run(settings("adminadmin", reset_passwords=True), services)
+    assert services.patched[-1] == ADMIN[0]
+    assert services.admin_password == "adminadmin"
+    assert report[seed.Kind.LOGIN][seed.Outcome.UPDATED] == 334  # 333 seed logins + first admin
+
+
+def test_admin_login_falls_back_to_the_seed_password():
+    """A run that changed the first admin's password but ended before the Secret was updated."""
+    services = FakeServices()
+    services.admin_password = "adminadmin"
+    api = seed.Api(services, AUTH, ADMIN[0], ["old-secret-pass", "adminadmin"])
+    assert api.token == f"token-{services.logins}"
