@@ -57,6 +57,9 @@ The deployment diagram and the sequence diagrams (region move, grid API fallback
 
 Docker Desktop must be running. All commands from the repo root; `make help` lists them.
 
+Local settings go in `.env` (git ignores it): `cp .env.example .env`, then set
+`SEED_PASSWORD` (10+ characters, e.g. `adminadmin`). `make` reads it on every run.
+
 | Command                   | What it does                                                                                               |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `make up`                 | start everything that is not running yet: cluster, PostgreSQL, monitoring, all services (first run ~4 min) |
@@ -64,7 +67,7 @@ Docker Desktop must be running. All commands from the repo root; `make help` lis
 | `make up FORCE=1`         | reinstall and rebuild everything, also what is already running                                             |
 | `make deploy SERVICE=<s>` | rebuild one service after a code change and roll it out                                                    |
 | `make status`             | nodes with their region and where every pod runs                                                           |
-| `make seed`               | add many test users of every role with logins (decision 027; about a minute)                               |
+| `make seed`               | the only test data: 300 students, 30 teachers, rooms, classes, logins (decisions 027, 030; about a minute) |
 | `make passwords`          | logins: Grafana admin, the portal's first admin and the seed users                                         |
 | `make dev SERVICE=<s>`    | run one service in plain Docker, no Kubernetes                                                             |
 | `make down`               | delete the cluster (all data in it is lost)                                                                |

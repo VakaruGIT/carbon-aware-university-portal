@@ -1,3 +1,8 @@
+# Local settings (SEED_PASSWORD, AUTH_ADMIN_EMAIL) from .env, if it exists; git ignores it.
+# Template: .env.example. A value on the command line still wins: make seed SEED_PASSWORD=...
+-include .env
+export SEED_PASSWORD
+
 CLUSTER_NAME := carbon-portal
 CLUSTER_CONFIG := deploy/k3d/cluster.yaml
 KUBE_CONTEXT := k3d-$(CLUSTER_NAME)
