@@ -1,0 +1,11 @@
+{{- /* The seed script (decision 027), mounted into the Job. Source: files/seed.py */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Chart.Name }}-script
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  seed.py: |
+    {{- .Files.Get "files/seed.py" | nindent 4 }}

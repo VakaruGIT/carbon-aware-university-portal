@@ -25,7 +25,7 @@ M := "$(MAKE)" --no-print-directory
 # Shell test: is Helm release $(1) installed in namespace $(2)? Used by `make up` to skip it.
 installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2>&1
 
-.PHONY: help up down status deploy dev passwords \
+.PHONY: help up down status deploy dev seed passwords \
 	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up
 
 # ---------------------------------------------------------------------------------------
@@ -81,11 +81,25 @@ dev: ## Run one service in plain Docker, no Kubernetes (SERVICE=carbon-service P
 	@echo "$(SERVICE) on http://localhost:$(PORT)/docs  (Ctrl+C to stop)"
 	docker run --rm --name $(SERVICE)-dev -p $(PORT):8000 $(SERVICE):dev
 
-passwords: ## Print the logins: Grafana admin and the portal's first admin
+seed: ## Add many test users of every role: 300 students, 30 teachers, 3 admins, all with logins (takes minutes)
+	@# One password for every seed login, made once (decision 027); the script never sees it in the repo.
+	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users >/dev/null 2>&1 || \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic seed-users \
+			--from-literal=password=$$(openssl rand -hex 12)
+	@echo "Seeding through the service APIs, one login after the other (a few minutes) ..."
+	@helm upgrade --install seed deploy/helm/seed \
+		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 20m >/dev/null; \
+		status=$$?; \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=12; \
+		[ $$status -eq 0 ] || { echo "make seed failed: see the lines above; run it again to fill the gaps"; exit 1; }
+
+passwords: ## Print the logins: Grafana admin, the portal's first admin and the seed users
 	@printf "Grafana  http://grafana.localhost:8080  admin  "
 	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
 	@printf "Portal   auth-service                   "
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret auth-admin -o go-template='{{index .data "email" | base64decode}}  {{index .data "password" | base64decode}}{{"\n"}}'
+	@printf "Seed     <name>@seed.example, admin.1@seed.example  "
+	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users -o go-template='{{index .data "password" | base64decode}}{{"\n"}}' 2>/dev/null || echo "(run make seed first)"
 
 # ---------------------------------------------------------------------------------------
 # Steps of `make up`. Each one is safe to run again and can be run alone, e.g. after
