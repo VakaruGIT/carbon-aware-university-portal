@@ -21,6 +21,8 @@ DEMO ?=
 FORCE ?=
 # First admin of auth-service; the password is random and lives only in the Secret auth-admin.
 AUTH_ADMIN_EMAIL ?= admin@uni.example
+# make seed SEED_PASSWORD=adminadmin: one chosen password (10+ characters) for every seed login.
+SEED_PASSWORD ?=
 M := "$(MAKE)" --no-print-directory
 # Shell test: is Helm release $(1) installed in namespace $(2)? Used by `make up` to skip it.
 installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2>&1
@@ -81,16 +83,25 @@ dev: ## Run one service in plain Docker, no Kubernetes (SERVICE=carbon-service P
 	@echo "$(SERVICE) on http://localhost:$(PORT)/docs  (Ctrl+C to stop)"
 	docker run --rm --name $(SERVICE)-dev -p $(PORT):8000 $(SERVICE):dev
 
-seed: ## Add many test users of every role: 300 students, 30 teachers, 3 admins, all with logins (about a minute)
-	@# One password for every seed login, made once (decision 027); the script never sees it in the repo.
-	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users >/dev/null 2>&1 || \
+seed: ## Add many test users of every role with logins (about a minute). SEED_PASSWORD=<10+ chars>
+	@# One password for every seed login (decisions 027, 028); it lives only in the Secret seed-users.
+	@if [ -n "$(SEED_PASSWORD)" ]; then \
+		[ $${#SEED_PASSWORD} -ge 10 ] || { echo "SEED_PASSWORD needs at least 10 characters (auth-service rule)"; exit 1; }; \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic seed-users \
-			--from-literal=password=$$(openssl rand -hex 12)
+			--from-literal=password="$$SEED_PASSWORD" --dry-run=client -o yaml | \
+			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) apply -f - >/dev/null; \
+		echo "Seed password set; existing seed logins get it too (decision 028)."; \
+	elif ! kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users >/dev/null 2>&1; then \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic seed-users \
+			--from-literal=password=$$(openssl rand -hex 12) >/dev/null; \
+	fi
 	@echo "Seeding through the service APIs, one login after the other (about a minute) ..."
+	@# --reset-values: without it Helm would keep resetPasswords=true from the last run.
 	@helm upgrade --install seed deploy/helm/seed \
-		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 20m >/dev/null; \
+		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 20m \
+		--reset-values --set resetPasswords=$(if $(SEED_PASSWORD),true,false) >/dev/null; \
 		status=$$?; \
-		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=12; \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=13; \
 		[ $$status -eq 0 ] || { echo "make seed failed: see the lines above; run it again to fill the gaps"; exit 1; }
 
 passwords: ## Print the logins: Grafana admin, the portal's first admin and the seed users
