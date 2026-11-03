@@ -41,7 +41,7 @@ spec:
           env:
             - name: PORT
               value: {{ .Values.port | quote }}
-            {{- include "class-service.databaseEnv" . | nindent 12 }}
+            {{- include "schedule-service.databaseEnv" . | nindent 12 }}
           # Keep serving 5 s after "stop" while Service routing drops this pod,
           # otherwise requests in flight fail during a region move.
           lifecycle:

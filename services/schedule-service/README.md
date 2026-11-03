@@ -1,6 +1,9 @@
-# class-service
+# schedule-service
 
-Roadmap step 17. Decisions: [021 — class-service](../../docs/decisions/021-class-service.md),
+Formerly **class-service** (renamed in decision 029; behaviour unchanged).
+
+Roadmap step 17. Decisions: [029 — renamed from class-service](../../docs/decisions/029-schedule-service.md),
+[021 — class-service](../../docs/decisions/021-class-service.md),
 [013 — database per service](../../docs/decisions/013-postgres-one-instance-db-per-service.md),
 [012 — HTTP between services](../../docs/decisions/012-http-rest-between-services.md),
 [017 — API conventions](../../docs/decisions/017-api-conventions.md),
@@ -9,11 +12,11 @@ Roadmap step 17. Decisions: [021 — class-service](../../docs/decisions/021-cla
 Spec: P3 in [spec.md](../../docs/spec.md). Database: [postgres chart](../../deploy/helm/postgres/README.md).
 
 Stores **rooms** and weekly **classes** (one teacher, one room, one weekday, start and end
-time) and serves them over REST. A class refers to its teacher by id; class-service asks
+time) and serves them over REST. A class refers to its teacher by id; schedule-service asks
 [people-service](../people-service/README.md) whether that teacher exists before it saves.
 
 Stateless, so it is **carbon-aware** and the region-scheduler moves it between regions; its
-data lives in PostgreSQL on the platform node (database `classes`, role `classes`).
+data lives in PostgreSQL on the platform node (database `schedule`, role `schedule`).
 
 > Status: implemented. Automated tests pass; live-tested on Linux in k3d on 2026-10-27: south → west move with 0 of 1421 requests failed, people-service at 0 replicas → `POST /classes` gives `503` while reads stay `200`, `postgres-0` deleted → `/ready` `503`, no restarts, data kept. macOS and Windows are untested.
 
@@ -106,7 +109,7 @@ people-service in the teacher check; if people-service refuses it (`401`) the an
 
 ## Data
 
-Two tables in the database `classes`.
+Two tables in the database `schedule`.
 
 | Table     | Columns                                                                                                                                                                                                                                                                            |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -135,41 +138,41 @@ Other services keep only the **id** of a class or room and never read these tabl
 
 ## Configuration (environment variables)
 
-| Variable                                  | Default                      | Meaning                                                                                                                |
-| ----------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                            | —                            | `postgresql+psycopg://classes:<password>@postgres:5432/classes`, built by the chart from the Secret `postgres-classes` |
-| `PEOPLE_SERVICE_URL`                      | `http://people-service:8000` | where to check teachers                                                                                                |
-| `PEOPLE_TIMEOUT`                          | `2`                          | seconds to wait for people-service before answering `503`                                                              |
-| `AUTH_SERVICE_URL`                        | `http://auth-service:8000`   | where the public key is fetched (`/.well-known/jwks.json`); set by the chart                                           |
-| `AUTH_TIMEOUT`                            | `2`                          | seconds to wait for auth-service                                                                                       |
-| `AUTH_ADMIN_EMAIL`, `AUTH_ADMIN_PASSWORD` | —                            | seed Job only, from Secret `auth-admin`                                                                                |
-| `PORT`                                    | `8000`                       | HTTP port                                                                                                              |
+| Variable                                  | Default                      | Meaning                                                                                                                  |
+| ----------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                            | —                            | `postgresql+psycopg://schedule:<password>@postgres:5432/classes`, built by the chart from the Secret `postgres-schedule` |
+| `PEOPLE_SERVICE_URL`                      | `http://people-service:8000` | where to check teachers                                                                                                  |
+| `PEOPLE_TIMEOUT`                          | `2`                          | seconds to wait for people-service before answering `503`                                                                |
+| `AUTH_SERVICE_URL`                        | `http://auth-service:8000`   | where the public key is fetched (`/.well-known/jwks.json`); set by the chart                                             |
+| `AUTH_TIMEOUT`                            | `2`                          | seconds to wait for auth-service                                                                                         |
+| `AUTH_ADMIN_EMAIL`, `AUTH_ADMIN_PASSWORD` | —                            | seed Job only, from Secret `auth-admin`                                                                                  |
+| `PORT`                                    | `8000`                       | HTTP port                                                                                                                |
 
 No password is in the repo or the image. The service starts even when PostgreSQL or
 people-service is not reachable and recovers without a restart.
 
 ## Metrics
 
-| Metric                 | Labels                      | Meaning                                                                      |
-| ---------------------- | --------------------------- | ---------------------------------------------------------------------------- |
-| `class_requests_total` | `method`, `route`, `status` | requests served; `route` is the pattern (`/classes/{id}`), never the real id |
-| `class_up`             | —                           | `1` when the last database check worked                                      |
+| Metric                    | Labels                      | Meaning                                                                      |
+| ------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| `schedule_requests_total` | `method`, `route`, `status` | requests served; `route` is the pattern (`/classes/{id}`), never the real id |
+| `schedule_up`             | —                           | `1` when the last database check worked                                      |
 
 OpenTelemetry tracing is not part of this step; it comes with the later "Logs + traces" item.
 
-## Kubernetes (chart `deploy/helm/class-service/`)
+## Kubernetes (chart `deploy/helm/schedule-service/`)
 
 Same as [people-service](../people-service/README.md#kubernetes-chart-deployhelmpeople-service):
 `carbon-aware: "true"` on the Deployment, **no** `affinity` or `nodeSelector` (rule 6), 2
 replicas, `RollingUpdate` with `maxUnavailable: 0`, readiness `GET /ready`, liveness
-`GET /health`, ClusterIP `class-service:8000` without Ingress, `ServiceMonitor`, migration hook
+`GET /health`, ClusterIP `schedule-service:8000` without Ingress, `ServiceMonitor`, migration hook
 Job pinned to `role=platform`, non-root with read-only filesystem. The database password comes
-from the Secret `postgres-classes` only.
+from the Secret `postgres-schedule` only.
 
 ```sh
 make postgres-up
-make deploy SERVICE=class-service     # builds the image, loads it into k3d, installs the chart
-kubectl -n carbon-portal port-forward svc/class-service 8002:8000   # then http://localhost:8002/docs
+make deploy SERVICE=schedule-service     # builds the image, loads it into k3d, installs the chart
+kubectl -n carbon-portal port-forward svc/schedule-service 8002:8000   # then http://localhost:8002/docs
 ```
 
 ## Why
@@ -215,11 +218,11 @@ Docker (as people-service) and apply the real Alembic migrations. people-service
 | readiness            | `/ready` is `200` with the database and `503` when it is unreachable                                                                                                              |
 
 `deploy/tests` also checks the chart (carbon-aware without placement fields, migration Job on
-the platform node, only `postgres-classes` is read, `ServiceMonitor` guard).
+the platform node, only `postgres-schedule` is read, `ServiceMonitor` guard).
 
 ## Done when (tested locally before merge)
 
-1. `make postgres-up`, then `make deploy SERVICE=class-service`: 2 pods `Ready`, migration Job
+1. `make postgres-up`, then `make deploy SERVICE=schedule-service`: 2 pods `Ready`, migration Job
    completed, demo data present.
 2. Through a port-forward: create, read, change and delete a room and a class; a class with a
    random `teacher_id` gives `422`.

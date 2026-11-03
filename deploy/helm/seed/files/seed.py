@@ -1,7 +1,7 @@
 """Many test users through the service APIs (decision 027). Standard library only: it runs from a
 ConfigMap on the plain python image.
 
-Creates students and teachers (people-service), rooms and classes (class-service) and one login
+Creates students and teachers (people-service), rooms and classes (schedule-service) and one login
 per person plus a few admins (auth-service), as the first admin. Only what is missing is added,
 so it can run again. Settings come from the environment (see deploy/helm/seed/values.yaml).
 """
@@ -250,7 +250,7 @@ def ensure(
 class Settings:
     auth_url: str
     people_url: str
-    class_url: str
+    schedule_url: str
     admin_email: str
     admin_password: str
     seed_password: str
@@ -270,7 +270,7 @@ class Settings:
             return cls(
                 auth_url=env["AUTH_SERVICE_URL"].rstrip("/"),
                 people_url=env["PEOPLE_SERVICE_URL"].rstrip("/"),
-                class_url=env["CLASS_SERVICE_URL"].rstrip("/"),
+                schedule_url=env["SCHEDULE_SERVICE_URL"].rstrip("/"),
                 admin_email=env["AUTH_ADMIN_EMAIL"],
                 admin_password=env["AUTH_ADMIN_PASSWORD"],
                 seed_password=env["SEED_PASSWORD"],
@@ -295,7 +295,7 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
         raise SeedError("SEED_PASSWORD must have at least 10 characters (auth-service rule)")
     api = Api(send, settings.auth_url, settings.admin_email, settings.admin_password)
     report = {kind: Counter() for kind in Kind}
-    people, klass = settings.people_url, settings.class_url
+    people, klass = settings.people_url, settings.schedule_url
     student_list, teacher_list = students(settings.students), teachers(settings.teachers)
     room_list = rooms(settings.rooms)
     lesson_list = lessons(settings.classes, teacher_list, room_list)

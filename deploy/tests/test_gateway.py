@@ -17,8 +17,8 @@ PUBLIC_ROUTES = {
     ("/api/auth/me", "Exact", "auth-service"),
     ("/api/people/students", "Prefix", "people-service"),
     ("/api/people/teachers", "Prefix", "people-service"),
-    ("/api/class/classes", "Prefix", "class-service"),
-    ("/api/class/rooms", "Prefix", "class-service"),
+    ("/api/schedule/classes", "Prefix", "schedule-service"),
+    ("/api/schedule/rooms", "Prefix", "schedule-service"),
 }
 # Routes every service has that must never be reachable from outside.
 INTERNAL_PATHS = [
@@ -87,7 +87,7 @@ def test_only_the_listed_routes_are_public_on_every_ui_host(objects):
     assert set(found) == expected
 
 
-@pytest.mark.parametrize("name", ["auth", "people", "class"])
+@pytest.mark.parametrize("name", ["auth", "people", "schedule"])
 @pytest.mark.parametrize("internal", INTERNAL_PATHS)
 def test_internal_routes_of_the_services_are_not_reachable(objects, name, internal):
     """/metrics, /docs, the JWKS ... stay inside the cluster (decision 025, allow-list)."""
@@ -106,7 +106,7 @@ def test_services_see_their_own_paths_without_the_api_prefix(objects):
     """Decision 017: services know no prefix; /api/<name> is cut off by the gateway."""
     assert strip(objects, "/api/auth/login") == "/login"
     assert strip(objects, "/api/people/students/0b4c") == "/students/0b4c"
-    assert strip(objects, "/api/class/rooms") == "/rooms"
+    assert strip(objects, "/api/schedule/rooms") == "/rooms"
     for _, path, _, _ in routes(objects):
         assert strip(objects, path).count("/api") == 0
 

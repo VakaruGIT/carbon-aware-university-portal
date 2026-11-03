@@ -9,7 +9,7 @@ import httpx
 from app import config
 from app.errors import ApiError, ErrorType
 
-log = logging.getLogger("class-service")
+log = logging.getLogger("schedule-service")
 
 # Tests put an httpx.MockTransport here; in the cluster it stays None (real network).
 TRANSPORT: httpx.BaseTransport | None = None

@@ -1,4 +1,4 @@
-"""Tables of the database `classes`. Docs: services/class-service/README.md -> Data."""
+"""Tables of the database `schedule`. Docs: services/schedule-service/README.md -> Data."""
 
 import uuid
 from datetime import datetime, time

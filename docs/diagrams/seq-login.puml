@@ -6,7 +6,7 @@ participant "teacher-ui\n(in the browser)" as UI
 participant "gateway\n(Traefik, HTTPS)" as GW
 participant "Swagger UI /docs\n(port-forward)" as SW
 participant "auth-service" as AU
-participant "class-service" as CL
+participant "schedule-service" as CL
 participant "people-service" as PS
 database "PostgreSQL\n(one db per service)" as DB
 
@@ -27,7 +27,7 @@ UI --> Teacher : "Logged in as <e-mail> · teacher"
 Teacher -> SW : POST /login in the auth-service /docs
 SW -> AU : POST /login
 AU --> SW : access token
-Teacher -> SW : Authorize (paste token);\nnew class in the class-service /docs
+Teacher -> SW : Authorize (paste token);\nnew class in the schedule-service /docs
 SW -> CL : POST /classes\nAuthorization: Bearer <token>
 CL -> AU : GET /.well-known/jwks.json\n(only if the key id is not cached)
 alt auth-service down and key not cached

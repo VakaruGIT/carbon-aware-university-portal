@@ -2,7 +2,7 @@ import pytest
 
 from helm import of_kind, pod_spec, render, secret_refs
 
-CHART = "class-service"
+CHART = "schedule-service"
 
 
 @pytest.fixture(scope="module")
@@ -34,8 +34,8 @@ def test_stateless_service_is_carbon_aware_with_two_replicas(objects):
 
 def test_service_reads_only_its_own_database_secret(objects):
     """Rule 2: a service never gets another service's password."""
-    assert secret_refs(deployment(objects)) == {"postgres-classes"}
-    assert secret_refs(migrate_job(objects)) == {"postgres-classes", "auth-admin"}  # seed login
+    assert secret_refs(deployment(objects)) == {"postgres-schedule"}
+    assert secret_refs(migrate_job(objects)) == {"postgres-schedule", "auth-admin"}  # seed login
 
 
 def test_password_is_not_written_into_the_url(objects):

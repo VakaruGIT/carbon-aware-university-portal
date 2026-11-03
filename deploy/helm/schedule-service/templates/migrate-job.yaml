@@ -1,6 +1,6 @@
 {{- /* Runs before every install/upgrade, before the new pods start: creates or changes the
        tables (Alembic) and adds the demo data. If it fails, Helm stops the release and the
-       old pods keep running. Why a Job and not "migrate at start-up": services/class-service/README.md */}}
+       old pods keep running. Why a Job and not "migrate at start-up": services/schedule-service/README.md */}}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -34,7 +34,7 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
-            {{- include "class-service.databaseEnv" . | nindent 12 }}
+            {{- include "schedule-service.databaseEnv" . | nindent 12 }}
             {{- if .Values.seed.enabled }}
             # Only this Job gets the admin login, never the service pods (decision 024).
             - name: AUTH_ADMIN_EMAIL

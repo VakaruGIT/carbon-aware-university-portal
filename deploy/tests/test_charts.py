@@ -10,7 +10,7 @@ MONITORED = [
     "region-scheduler",
     "people-service",
     "auth-service",
-    "class-service",
+    "schedule-service",
 ]
 
 

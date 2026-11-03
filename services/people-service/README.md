@@ -7,7 +7,7 @@ Roadmap step 15. Decisions: [013 — database per service](../../docs/decisions/
 Spec: P2 in [spec.md](../../docs/spec.md). Database: [postgres chart](../../deploy/helm/postgres/README.md).
 
 Stores **students and teachers** of the university and serves them over REST. Other
-services refer to a person by id and ask this service about them (class-service checks a
+services refer to a person by id and ask this service about them (schedule-service checks a
 teacher before it creates a class). It is the first portal service, so it also sets the
 pattern for the next ones: layout, errors, tests, chart.
 
@@ -97,7 +97,7 @@ no trigger, so a hand-written `UPDATE` in psql does not move it. The unique rule
 on `lower(email)`, so `A@x.org` next to `a@x.org` is refused for every writer, not only the API.
 
 Other services keep only the **id** of a person and never read these tables (rule 2).
-Deleting a teacher does not know about classes: class-service must handle a `teacher_id`
+Deleting a teacher does not know about classes: schedule-service must handle a `teacher_id`
 that no longer exists (it asks `GET /teachers/{id}` and gets `404`).
 
 ## Migrations and demo data

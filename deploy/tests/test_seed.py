@@ -23,7 +23,7 @@ def settings(password: str = "seed-password-1", **options) -> "seed.Settings":
 
 
 class FakeServices:
-    """auth-, people- and class-service in memory: the routes the seed uses, with their 201/409
+    """auth-, people- and schedule-service in memory: the routes the seed uses, with their 201/409
     answers, paging, the admin-only token check and an optional failing route."""
 
     def __init__(self, fail: str | None = None):
@@ -222,7 +222,7 @@ def test_reset_flag_comes_from_the_environment():
     env = {
         "AUTH_SERVICE_URL": AUTH,
         "PEOPLE_SERVICE_URL": PEOPLE,
-        "CLASS_SERVICE_URL": CLASS,
+        "SCHEDULE_SERVICE_URL": CLASS,
         "AUTH_ADMIN_EMAIL": ADMIN[0],
         "AUTH_ADMIN_PASSWORD": ADMIN[1],
         "SEED_PASSWORD": "adminadmin",

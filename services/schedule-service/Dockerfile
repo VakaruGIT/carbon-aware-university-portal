@@ -1,4 +1,4 @@
-# class-service image. Build: docker build -t class-service services/class-service
+# schedule-service image. Build: docker build -t schedule-service services/schedule-service
 
 # --- stage 1: install dependencies with uv ---
 FROM python:3.12-slim AS build

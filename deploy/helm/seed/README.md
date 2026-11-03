@@ -6,8 +6,8 @@
 | -------- | ------: | ---------------------------------------------------------------------------------------- |
 | students |     300 | people-service `POST /students` (10 groups)                                              |
 | teachers |      30 | people-service `POST /teachers` (6 departments)                                          |
-| rooms    |      20 | class-service `POST /rooms`                                                              |
-| classes  |      60 | class-service `POST /classes`, never two in a room or for a teacher at once              |
+| rooms    |      20 | schedule-service `POST /rooms`                                                           |
+| classes  |      60 | schedule-service `POST /classes`, never two in a room or for a teacher at once           |
 | logins   |     333 | auth-service `POST /users`: every student and teacher (linked by `person_id`) + 3 admins |
 
 Everything goes **through the service APIs**, logged in as the first admin (rule 2: no script

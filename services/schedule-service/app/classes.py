@@ -1,4 +1,4 @@
-"""Routes for /classes (decision 017, 021). Docs: services/class-service/README.md -> API."""
+"""Routes for /classes (decision 017, 021). Docs: services/schedule-service/README.md -> API."""
 
 import uuid
 from typing import Annotated

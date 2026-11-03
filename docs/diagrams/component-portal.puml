@@ -8,7 +8,7 @@ actor "Browser /\nAPI client" as User
 
 package "Movable" {
   [teacher-ui\n(React + nginx)] as TU
-  [class-service] as CL
+  [schedule-service] as CL
   [people-service] as PS
   [auth-service] as AU
   () "/login, JWKS" as IAuth
@@ -20,7 +20,7 @@ User -down-> ING : HTTPS
 ING -down-> TU : teacher.localhost
 ING -down-> AU : /api/auth
 ING -down-> PS : /api/people
-ING -down-> CL : /api/class
+ING -down-> CL : /api/schedule
 User -down-> CL : port-forward\n(Swagger /docs)
 
 IAuth - AU

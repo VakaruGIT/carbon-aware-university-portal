@@ -138,14 +138,14 @@ UC12 was added after UC7–UC11 were planned.
 - **Flow:**
   1. The teacher signs in in the teacher UI. It calls `POST /login` on auth-service, which
      returns an RS256 access token (15 min) and a refresh token (7 days).
-  2. A client calls `POST /classes` on class-service with an access token. Today this client is
-     the Swagger UI (`/docs`) of class-service, reached by port-forward. teacher-ui keeps its token
+  2. A client calls `POST /classes` on schedule-service with an access token. Today this client is
+     the Swagger UI (`/docs`) of schedule-service, reached by port-forward. teacher-ui keeps its token
      in memory and does not show it, so the token for Swagger comes from `POST /login` in the
      Swagger UI of auth-service (decision 024). The class pages of the teacher UI come later.
-  3. class-service checks the token itself with the cached public key of auth-service (no
+  3. schedule-service checks the token itself with the cached public key of auth-service (no
      call per request) and requires the role teacher or admin.
-  4. class-service forwards the same token to people-service (`GET /teachers/{id}`), which
-     checks it too, to confirm that the teacher exists. Then class-service saves the class
+  4. schedule-service forwards the same token to people-service (`GET /teachers/{id}`), which
+     checks it too, to confirm that the teacher exists. Then schedule-service saves the class
      in its own database.
   5. When the access token expires, the client uses `POST /refresh`.
 - **Failure paths:** no or bad token → `401`; wrong role (student) → `403`; public key not cached

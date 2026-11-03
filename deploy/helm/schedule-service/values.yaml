@@ -1,7 +1,7 @@
-# Settings for the class-service chart. Docs: services/class-service/README.md
+# Settings for the schedule-service chart. Docs: services/schedule-service/README.md
 
 image:
-  repository: class-service # CD: ghcr.io/dumitrulunic/class-service
+  repository: schedule-service # CD: ghcr.io/dumitrulunic/schedule-service
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 
@@ -11,13 +11,13 @@ port: 8000
 replicas: 2
 
 # The database lives on the platform node (deploy/helm/postgres). The password is read from the
-# Secret postgres-classes, which `make postgres-up` creates; it is never in this file.
+# Secret postgres-schedule, which `make postgres-up` creates; it is never in this file.
 database:
   host: postgres
   port: 5432
-  name: classes
-  user: classes
-  secret: postgres-classes
+  name: schedule
+  user: schedule
+  secret: postgres-schedule
 
 # The migration Job also inserts the demo data (4 rooms, 5 classes); safe to run again.
 seed:

@@ -12,7 +12,7 @@ port: 5432
 databases:
   - auth
   - people
-  - classes
+  - schedule
 
 storage:
   size: 2Gi

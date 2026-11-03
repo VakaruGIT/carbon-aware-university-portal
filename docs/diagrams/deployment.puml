@@ -24,7 +24,7 @@ node "Developer PC (Docker Desktop), k3d cluster" {
       best region now (example)
       ----
       carbon-aware pods: demo, teacher-ui,
-      auth-, people-, class-service
+      auth-, people-, schedule-service
     ]
     node "south (ES)\nregion=south" as S
   }
@@ -32,7 +32,7 @@ node "Developer PC (Docker Desktop), k3d cluster" {
 
 User -down-> LB : https teacher.localhost\nhttp demo, grafana.localhost
 LB -down-> ING
-ING -down-> C : demo, teacher-ui,\n/api/auth, /api/people, /api/class
+ING -down-> C : demo, teacher-ui,\n/api/auth, /api/people, /api/schedule
 ING -down-> MON : grafana
 RS -left-> CS : read scores
 RS -down-> C : place (nodeAffinity)
