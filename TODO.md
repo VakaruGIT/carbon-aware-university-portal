@@ -103,6 +103,16 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] seed script (standard library): generated people, rooms, classes, logins; idempotent; vital tests
   - [x] chart `deploy/helm/seed/` (Job + ConfigMap), Secret `seed-users`, `make seed`, `make passwords`, README
   - [x] live test (Windows 11, 2026-11-03): 300 students, 30 teachers, 20 rooms, 60 classes, 333 logins in 38 s; second run adds nothing; a seed student, teacher and admin log in through the gateway; no auth-service restart
+- [ ] **Rename class-service → schedule-service** ([decision 029](docs/decisions/029-schedule-service.md))
+  - [x] docs approved: decisions 029, 030, roadmap
+  - [ ] folder, chart, image, database `schedule`, Secret, gateway `/api/schedule`, Makefile, CI, metrics
+  - [ ] tests, READMEs, spec, use cases, diagrams
+  - [ ] live test: fresh cluster, schedule-service answers through the gateway, region move
+- [ ] **One seed** ([decision 030](docs/decisions/030-one-seed.md))
+  - [ ] people-service and schedule-service: demo seeds removed
+  - [ ] `make seed`: unique names, `@example.com`, first admin `admin@example.com` gets `SEED_PASSWORD`
+  - [ ] unit tests and UI tests use `@example.com`
+  - [ ] live test: fresh cluster, `make seed SEED_PASSWORD=adminadmin`, every role logs in
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
 
 ---
