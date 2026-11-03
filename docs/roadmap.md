@@ -18,7 +18,7 @@ for approval) → `approved` → `in progress` → `done`.
 
 | #   | Step                   | Output                                                                                                                                                 | Status |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–024), diagrams, roadmap, repo config files                                                              | done   |
+| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–025), diagrams, roadmap, repo config files                                                              | done   |
 | 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done   |
 | 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done   |
 | 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done   |
@@ -38,7 +38,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 13  | PostgreSQL        | separate container, one database per service (Andrei)                | done   |
 | 14  | auth-service      | JWT, roles student/teacher/admin (Dima), decision 019                | done   |
 | 15  | people-service    | students, teachers (Andrei)                                          | done   |
-| 16  | Ingress / gateway | single HTTPS entry point (Dima)                                      | todo   |
+| 16  | Ingress / gateway | single HTTPS entry point (Dima), decision 025                        | done   |
 | 17  | class-service     | classes, rooms (Andrei), decision 021                                | done   |
 | 18a | CI for UIs        | test and build folders with a `package.json` (Andrei), decision 023  | done   |
 | 18  | Teacher UI        | minimal: login, logout (Andrei), decision 022                        | done   |

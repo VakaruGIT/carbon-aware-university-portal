@@ -1,8 +1,9 @@
 import re
 
 import pytest
+import yaml
 
-from helm import DEPLOY, SERVICE_MONITOR_API, of_kind, pod_spec, render
+from helm import CHARTS_DIR, DEPLOY, SERVICE_MONITOR_API, of_kind, pod_spec, render
 
 CHART = "teacher-ui"
 NGINX_CONF = DEPLOY.parent / "services" / "teacher-ui" / "nginx.conf"
@@ -63,6 +64,17 @@ def test_ingress_host_is_teacher_localhost(objects):
     assert [rule["host"] for rule in ingress["spec"]["rules"]] == ["teacher.localhost"]
 
 
+def test_ui_is_served_over_https_only_and_its_host_is_in_the_gateway(objects):
+    """Decision 025: the UI router listens on websecure only; plain HTTP for the host and its
+    /api routes come from the gateway chart, which must list the same host."""
+    (ingress,) = of_kind(objects, "Ingress")
+    notes = ingress["metadata"]["annotations"]
+    assert notes["traefik.ingress.kubernetes.io/router.entrypoints"] == "websecure"
+    assert notes["traefik.ingress.kubernetes.io/router.tls"] == "true"
+    gateway = yaml.safe_load((CHARTS_DIR / "gateway" / "values.yaml").read_text(encoding="utf-8"))
+    assert ingress["spec"]["rules"][0]["host"] in gateway["hosts"]
+
+
 def nginx_locations() -> dict[str, str]:
     """Map each `location` of nginx.conf to the text of its block (no nested blocks there)."""
     text = NGINX_CONF.read_text(encoding="utf-8")
@@ -72,18 +84,11 @@ def nginx_locations() -> dict[str, str]:
     }
 
 
-def test_nginx_forwards_only_the_four_auth_routes_to_auth_service():
-    """Admin routes (/users), /docs and /metrics of auth-service must stay unreachable."""
-    proxied = {
-        location: re.search(r"proxy_pass\s+(\S+);", body).group(1)
-        for location, body in nginx_locations().items()
-        if "proxy_pass" in body
-    }
-    assert proxied == {
-        f"= /api/auth/{name}": f"http://auth-service:8000/{name}"
-        for name in ("login", "refresh", "logout", "me")
-    }
-    assert "return 404" in nginx_locations()["/api/auth/"]
+def test_nginx_forwards_nothing_the_gateway_routes_the_apis():
+    """Decision 025 removed the proxy: nginx serves static files only, no service name in it."""
+    text = NGINX_CONF.read_text(encoding="utf-8")
+    assert "proxy_pass" not in text
+    assert "auth-service" not in text
 
 
 def test_security_headers_are_sent_on_every_answer_including_errors():
@@ -105,15 +110,10 @@ def test_security_headers_are_sent_on_every_answer_including_errors():
             assert "security-headers.conf" in body, f"{location} would lose the security headers"
 
 
-def test_answers_with_tokens_are_not_cached():
-    for name in ("login", "refresh", "logout", "me"):
-        body = nginx_locations()[f"= /api/auth/{name}"]
-        assert 'add_header Cache-Control "no-store" always' in body
-
-
-def test_unknown_auth_paths_and_missing_assets_are_404():
+def test_unknown_api_paths_and_missing_assets_are_404():
+    """An /api path the gateway does not route must not get the app page with 200."""
     locations = nginx_locations()
-    assert "return 404" in locations["= /api/auth"]
-    assert "return 404" in locations["/api/auth/"]
+    assert "return 404" in locations["= /api"]
+    assert "return 404" in locations["/api/"]
     assert "=404" in locations["/assets/"]
     assert "= /health" in locations

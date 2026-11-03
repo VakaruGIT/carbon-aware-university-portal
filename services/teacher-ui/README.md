@@ -3,7 +3,8 @@
 Roadmap step 18. Decisions: [022 — Teacher UI](../../docs/decisions/022-teacher-ui.md),
 [019 — auth-service](../../docs/decisions/019-auth-service-jwt.md),
 [012 — HTTP/REST between services](../../docs/decisions/012-http-rest-between-services.md),
-[007 — only stateless services move](../../docs/decisions/007-stateless-moves-stateful-home.md).
+[007 — only stateless services move](../../docs/decisions/007-stateless-moves-stateful-home.md),
+[025 — gateway](../../docs/decisions/025-gateway.md).
 Spec: P4 in [spec.md](../../docs/spec.md). Talks to [auth-service](../auth-service/README.md).
 
 The **web UI for teachers**: log in, see "Logged in as …", log out. Nothing else yet; the
@@ -42,36 +43,37 @@ Tokens: access token in memory only; refresh token in `sessionStorage` (never `l
 never a cookie). The role is a TypeScript union `Role = "student" | "teacher" | "admin"`.
 Details and reasons: decision 022.
 
-## How it reaches auth-service
+## How it reaches the APIs
 
-The browser only talks to the UI's own origin. nginx forwards the rest:
+The browser only talks to the UI's own origin, `https://teacher.localhost:8443`. The
+[gateway](../../deploy/helm/gateway/README.md) (decision 025) sends the public `/api/...` routes
+of that host to the services, with HTTPS at the edge; everything else reaches this nginx:
 
-| Path                                            | Served by                                                     |
-| ----------------------------------------------- | ------------------------------------------------------------- |
-| `/`                                             | the built React app; unknown paths return `index.html` (SPA)  |
-| `/api/auth/login`, `/refresh`, `/logout`, `/me` | proxied to `http://auth-service:8000/<name>` (prefix removed) |
-| `/api/auth` and other `/api/auth/*`             | `404` (admin `/users`, `/docs`, `/metrics` stay unreachable)  |
-| `/assets/*`                                     | the built files; a missing one is `404`, not the app page     |
-| `/health`                                       | nginx answers `200 ok` (Kubernetes liveness and readiness)    |
+| Path                            | Served by                                                             |
+| ------------------------------- | --------------------------------------------------------------------- |
+| public `/api/...` routes        | the gateway → auth-service, people-service, class-service             |
+| `/`                             | nginx: the built React app; unknown paths return `index.html` (SPA)   |
+| any other `/api` or `/api/*`    | nginx: `404` (an API path that is not public never gets the app page) |
+| `/assets/*`                     | nginx: the built files; a missing one is `404`, not the app page      |
+| `/health`                       | nginx answers `200 ok` (Kubernetes liveness and readiness)            |
+| `http://teacher.localhost:8080` | the gateway: permanent redirect to `https://teacher.localhost:8443`   |
 
 On every answer nginx sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none';
 base-uri 'self'; form-action 'self'`, `X-Frame-Options: DENY` and `X-Content-Type-Options:
-nosniff` (file `security-headers.conf`, included in each location). The answers that carry tokens
-also send `Cache-Control: no-store`.
+nosniff` (file `security-headers.conf`, included in each location). API answers get
+`Cache-Control: no-store` from the gateway.
 
-No `/metrics`: UIs are exempt from rule 3's metrics endpoint (decision 022). When the gateway
-(roadmap 16) routes `/api/auth`, the proxy block is removed.
+No `/metrics`: UIs are exempt from rule 3's metrics endpoint (decision 022).
 
 ## Configuration
 
-The image has no runtime settings. The address of auth-service (`http://auth-service:8000`) is
-written in `nginx.conf`; changing it means rebuilding the image. The chart has these values:
+The image has no runtime settings and knows no service address. The chart has these values:
 
-| Setting        | Default             | Meaning                                           |
-| -------------- | ------------------- | ------------------------------------------------- |
-| `ingress.host` | `teacher.localhost` | `http://teacher.localhost:8080` (Traefik ingress) |
-| `replicas`     | `2`                 | one pod can move while the other serves           |
-| `resources`    | 20m CPU / 32Mi      | small; limit 128Mi                                |
+| Setting        | Default             | Meaning                                                                                              |
+| -------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ingress.host` | `teacher.localhost` | `https://teacher.localhost:8443` (Traefik ingress, HTTPS only); also listed in the gateway's `hosts` |
+| `replicas`     | `2`                 | one pod can move while the other serves                                                              |
+| `resources`    | 20m CPU / 32Mi      | small; limit 128Mi                                                                                   |
 
 No secrets in the image or the chart: the UI holds no password or key. The pods run as the
 nginx user (uid 101) with a read-only filesystem; only `/tmp` is writable (pid and temp files).
@@ -79,9 +81,9 @@ nginx user (uid 101) with a read-only filesystem; only `/tmp` is writable (pid a
 ## Run it
 
 ```sh
-make auth-up                          # auth-service and its first admin (needs make postgres-up)
-make deploy SERVICE=teacher-ui        # builds the image, loads it into k3d, installs the chart
-# then open http://teacher.localhost:8080
+make up                               # cluster, Postgres, gateway, services (teacher-ui included)
+make deploy SERVICE=teacher-ui        # after a code change: rebuild and roll out
+# then open https://teacher.localhost:8443 (accept the self-signed certificate once)
 ```
 
 **A teacher login does not exist yet.** An admin creates it in the auth-service Swagger
@@ -111,8 +113,9 @@ services/teacher-ui/
 
 ## Why
 
-- **Why an nginx proxy and not CORS or the gateway?** Decision 022: no change to
-  auth-service, no wait for step 16, removed when the gateway arrives.
+- **Why no proxy in nginx any more?** Decision 022 had one for `/api/auth` until the gateway
+  existed. Decision 025's gateway routes all public APIs on the UI's own host, so nginx serves
+  static files only and needs no CORS.
 - **Why is the refresh token in `sessionStorage`?** A reload keeps the teacher logged in and
   closing the tab ends the session. Memory only would log out on every reload.
 - **Why does the UI refuse students and admins?** One UI per role. It is a convenience; the
@@ -144,19 +147,20 @@ CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this fold
 `package.json` must define the scripts `typecheck` (`tsc --noEmit`) and `test` (Vitest), and
 `package-lock.json` is committed. The image is built from the `Dockerfile` here.
 
-`deploy/tests/test_teacher_ui.py` also reads `nginx.conf` and `security-headers.conf` (the four routes only, headers on every answer with `always`, `no-store` for token answers, `404` for the rest) and checks the chart: carbon-aware without placement fields, the proxy target is
-`auth-service`, only `/login`, `/refresh`, `/logout`, `/me` are proxied, the security headers
-are set, no secrets, non-root. `npm run typecheck` (`tsc --noEmit`) and
+`deploy/tests/test_teacher_ui.py` also reads `nginx.conf` and `security-headers.conf` (no
+proxy, `404` for every `/api` path, headers on every answer with `always`) and checks the chart:
+carbon-aware without placement fields, HTTPS-only Ingress whose host is in the gateway's `hosts`,
+no secrets, non-root. The `/api` routes themselves are tested in `test_gateway.py`. `npm run typecheck` (`tsc --noEmit`) and
 `npx prettier --check .` must be clean.
 
 ## Done when (tested locally before merge)
 
-1. `make deploy SERVICE=teacher-ui`: 2 pods `Ready`; `http://teacher.localhost:8080` shows the
-   login page.
+1. `make deploy SERVICE=teacher-ui`: 2 pods `Ready`; `https://teacher.localhost:8443` shows the
+   login page; `http://teacher.localhost:8080` redirects there.
 2. A wrong password shows the error; a student account is refused; a teacher account shows
    "Logged in as …"; a reload keeps the login; "Log out" returns to the login page.
-3. `curl -s -X POST -H "Host: teacher.localhost" http://127.0.0.1:8080/api/auth/login ...` reaches
-   auth-service, and the same call for `/api/auth/users` gives `404`.
+3. Through the gateway (`curl -k --resolve teacher.localhost:8443:127.0.0.1 ...`):
+   `POST /api/auth/login` reaches auth-service, `/api/auth/users` gives `404`.
 4. **Region move** with the region-scheduler: a request loop against the UI shows 0 failed
    requests.
 5. All tests pass; `tsc`, `prettier` and `helm lint` are clean; checked on Linux (macOS and
@@ -166,8 +170,5 @@ are set, no secrets, non-root. `npm run typecheck` (`tsc --noEmit`) and
 
 - Any script running in the page can read `sessionStorage` (XSS). The app renders no
   user-supplied HTML.
-- The proxy and the name `auth-service` are temporary (gateway, step 16).
 - No `/metrics`: Prometheus cannot see the UI; only Kubernetes probes do.
-- Plain HTTP until the gateway adds TLS (decision 019).
-- nginx resolves `auth-service` when it starts, so the UI pod restarts until the Service
-  `auth-service` exists: deploy auth-service first (`make auth-up`).
+- The certificate is self-signed (decision 025): the browser warns once per host.

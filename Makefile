@@ -26,7 +26,7 @@ M := "$(MAKE)" --no-print-directory
 installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2>&1
 
 .PHONY: help up down status deploy dev passwords \
-	cluster-up cluster-rename postgres-up monitoring-up dashboard-up auth-secrets auth-up
+	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up
 
 # ---------------------------------------------------------------------------------------
 # Commands you use. `make help` lists only these (the lines with "## ").
@@ -45,6 +45,9 @@ up: ## Start everything that is not running yet (cluster, Postgres, monitoring, 
 		$(M) monitoring-up; else echo "monitoring: installed, skipped"; fi
 	@if [ -n "$(FORCE)" ] || ! $(call installed,carbon-dashboard,$(MONITORING_NAMESPACE)); then \
 		$(M) dashboard-up; else echo "carbon-dashboard: installed, skipped"; fi
+	@# gateway before the services: the outside routes and HTTPS (decision 025)
+	@if [ -n "$(FORCE)" ] || ! $(call installed,gateway,$(NAMESPACE)); then \
+		$(M) gateway-up; else echo "gateway: installed, skipped (after a change: make gateway-up)"; fi
 	@$(M) auth-secrets
 	@for s in $(SERVICES); do \
 		args=""; \
@@ -56,7 +59,7 @@ up: ## Start everything that is not running yet (cluster, Postgres, monitoring, 
 		$(M) deploy SERVICE=$$s HELM_ARGS="$$args" || exit 1; \
 	done
 	@$(M) status
-	@echo "Ready. Showcase: http://demo.localhost:8080  Teacher UI: http://teacher.localhost:8080  Grafana: http://grafana.localhost:8080  Logins: make passwords"
+	@echo "Ready. Showcase: http://demo.localhost:8080  Teacher UI: https://teacher.localhost:8443  Grafana: http://grafana.localhost:8080  Logins: make passwords"
 
 down: ## Delete the cluster (all data in it is lost)
 	k3d cluster delete $(CLUSTER_NAME)
@@ -135,6 +138,11 @@ monitoring-up:
 dashboard-up:
 	helm upgrade --install carbon-dashboard deploy/helm/carbon-dashboard \
 		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) --wait --timeout 3m
+
+# Gateway: /api routes and HTTPS on the k3s Traefik (decision 025); no image, no pods.
+gateway-up:
+	helm upgrade --install gateway deploy/helm/gateway \
+		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --create-namespace --wait --timeout 2m
 
 # auth-service Secrets, created once: RSA signing key and the first admin (decision 019).
 auth-secrets:

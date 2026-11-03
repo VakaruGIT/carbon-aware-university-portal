@@ -49,13 +49,13 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 
 **Stage 2 — minimal portal**
 
-| ID  | Feature                                                                                                                                                                                 | Service        |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| P1  | Login / logout with roles: student, teacher, admin (JWT); people-service and class-service check the token themselves: reads for any login, writes for teacher and admin (decision 024) | auth-service   |
-| P2  | Store and manage students and teachers                                                                                                                                                  | people-service |
-| P3  | Store and manage classes and rooms (weekly class: teacher, room, weekday, times; teacher checked in people-service)                                                                     | class-service  |
-| P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as" (teacher UI first: nginx proxy to auth-service, refresh token in sessionStorage, other roles refused)        | web            |
-| P5  | PostgreSQL in its own container, one database per service                                                                                                                               | postgres       |
+| ID  | Feature                                                                                                                                                                                          | Service        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| P1  | Login / logout with roles: student, teacher, admin (JWT); people-service and class-service check the token themselves: reads for any login, writes for teacher and admin (decision 024)          | auth-service   |
+| P2  | Store and manage students and teachers                                                                                                                                                           | people-service |
+| P3  | Store and manage classes and rooms (weekly class: teacher, room, weekday, times; teacher checked in people-service)                                                                              | class-service  |
+| P4  | Minimal React UIs (student, teacher, admin): login, logout, "logged in as" (teacher UI first: APIs through the gateway on the same origin, refresh token in sessionStorage, other roles refused) | web            |
+| P5  | PostgreSQL in its own container, one database per service                                                                                                                                        | postgres       |
 
 **Stage 3+ (planned)**
 
@@ -86,6 +86,7 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 | N13 | Security       | No secrets in the repo; scheduler RBAC limited to get/list/patch Deployments.                                                                                                                                                                                                                                                                                  |
 | N14 | Licensing      | Energy-Charts attribution (CC BY 4.0) shown in docs and dashboard.                                                                                                                                                                                                                                                                                             |
 | N15 | Security       | RS256 JWT: access token 15 min, refresh token 7 days (stored hashed, rotated on use); passwords hashed with argon2id; each portal service checks the token itself: 401 = missing or bad token, 403 = wrong role (decisions 019, 024).                                                                                                                          |
+| N16 | Security       | One entry point for the portal APIs: only listed routes under `/api/<service>` are reachable from outside; HTTPS at the edge (`http://` is redirected to `https://`); logins limited per host (5 at once, then 10 per minute), then `429` (decision 025).                                                                                                      |
 
 ## 6. Constraints
 

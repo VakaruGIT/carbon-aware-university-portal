@@ -84,7 +84,13 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] shared JWT check for other services (verify signature + role) — Andrei does it in roadmap step 21 (people-service and class-service, [decision 024](docs/decisions/024-shared-jwt-check.md))
   - [x] vital tests: wrong password rejected, expired token rejected, role checks
 - [x] CI: tests run only on the affected service ([decision 020](docs/decisions/020-ci-affected-services-only.md))
-- [ ] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge
+- [x] **Ingress / gateway** — one entry point, routes `/api/<service>`, TLS at the edge ([decision 025](docs/decisions/025-gateway.md))
+  - [x] docs approved: decision 025, spec, roadmap, k3d README
+  - [x] chart `deploy/helm/gateway/`: Ingress allow-list, middlewares (strip prefix, redirect, login rate limit, headers, body size), README; `make up` installs it before the services
+  - [x] teacher-ui: nginx proxy removed (`/api/` → 404), HTTPS-only Ingress, README
+  - [x] chart tests: only listed routes, prefix stripped, no `/metrics` `/docs` `/health` outside, login limited, redirect on every UI host
+  - [x] diagrams: gateway in `deployment.puml`, `component-portal.puml`, `seq-login.puml`
+  - [x] live test (Windows 11, 2026-11-02): `http://` → `301`/`308` to `https://…:8443` (Traefik default cert); admin login, `/me`, students, rooms through the gateway; no token → `401`; `/metrics`, `/docs`, `/health`, JWKS, `/users`, `/openapi.json` → `404`; 70 KB body → `413`; quick logins: 5 pass, then `429`; region move west → south with 0 of 2703 requests failed
 - [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
 

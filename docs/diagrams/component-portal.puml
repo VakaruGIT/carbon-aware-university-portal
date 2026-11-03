@@ -4,7 +4,7 @@ skinparam componentStyle uml2
 skinparam packageStyle rectangle
 
 actor "Browser /\nAPI client" as User
-[Traefik ingress] as ING
+[Traefik ingress = gateway\n(HTTPS, allow-list)] as ING
 
 package "Movable" {
   [teacher-ui\n(React + nginx)] as TU
@@ -16,12 +16,14 @@ package "Movable" {
 
 database "PostgreSQL\n(home region, never moves)\ndb auth, people, class" as PG
 
-User -down-> ING : HTTP
+User -down-> ING : HTTPS
 ING -down-> TU : teacher.localhost
+ING -down-> AU : /api/auth
+ING -down-> PS : /api/people
+ING -down-> CL : /api/class
 User -down-> CL : port-forward\n(Swagger /docs)
 
 IAuth - AU
-TU ..> IAuth : login
 CL ..> IAuth : JWKS
 PS ..> IAuth : JWKS
 CL -right-> PS : GET /teachers/{id}\n(token forwarded)
@@ -33,7 +35,8 @@ PS -down-> PG : SQL
 note right of PG
   One instance, one database per service:
   no service reads another one's database.
-  auth, people, class: ClusterIP only.
+  auth, people, class: ClusterIP only; from outside
+  only the listed /api routes of the gateway.
   Movable = stateless, label carbon-aware=true:
   the region-scheduler moves them (diagram 2/2),
   and Prometheus scrapes their /metrics.

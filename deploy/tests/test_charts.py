@@ -48,9 +48,12 @@ def test_deployment_placement(chart):
             assert pod.get("nodeSelector") == PLATFORM
 
 
-@pytest.mark.parametrize("chart", [c for c in chart_names() if of_kind(render(c), "Ingress")])
+@pytest.mark.parametrize(
+    "chart", [c for c in chart_names() if c != "gateway" and of_kind(render(c), "Ingress")]
+)
 def test_ingress_points_at_the_chart_service(chart):
-    """Every Ingress routes to a Service and port name of the same chart."""
+    """Every Ingress routes to a Service and port name of the same chart. The gateway routes to
+    other charts' Services on purpose; test_gateway.py checks those."""
     objects = render(chart)
     services = {s["metadata"]["name"]: s for s in of_kind(objects, "Service")}
     for ingress in of_kind(objects, "Ingress"):
