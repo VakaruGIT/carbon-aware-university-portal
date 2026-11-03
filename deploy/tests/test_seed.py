@@ -1,0 +1,241 @@
+"""`make seed` (decision 027): generated data, idempotent runs, error handling, the chart."""
+
+import importlib.util
+import uuid
+from collections import Counter
+from urllib.parse import urlsplit
+
+import pytest
+
+from helm import CHARTS_DIR, of_kind, pod_spec, render, secret_refs
+
+SCRIPT = CHARTS_DIR / "seed" / "files" / "seed.py"
+_spec = importlib.util.spec_from_file_location("seed_script", SCRIPT)
+seed = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(seed)
+
+AUTH, PEOPLE, CLASS = "http://auth", "http://people", "http://class"
+ADMIN = ("admin@uni.example", "admin-password-1")
+
+
+def settings(password: str = "seed-password-1", **options) -> "seed.Settings":
+    return seed.Settings(AUTH, PEOPLE, CLASS, *ADMIN, password, **options)
+
+
+class FakeServices:
+    """auth-, people- and class-service in memory: the routes the seed uses, with their 201/409
+    answers, paging, the admin-only token check and an optional failing route."""
+
+    def __init__(self, fail: str | None = None):
+        self.tables: dict[str, list[dict]] = {
+            "users": [],
+            "students": [],
+            "teachers": [],
+            "rooms": [],
+            "classes": [],
+        }
+        self.fail = fail
+        self.posts = Counter()
+        self.logins = 0
+
+    def __call__(self, method, url, body, token):
+        parts = urlsplit(url)
+        path = parts.path.strip("/")
+        if parts.netloc == "auth" and path == "login":
+            self.logins += 1
+            if (body["email"], body["password"]) != ADMIN:
+                return 401, {"title": "Unauthorized"}
+            return 200, {"access_token": f"token-{self.logins}"}
+        if token != f"token-{self.logins}":  # only the newest token is valid
+            return 401, None
+        if path == self.fail:
+            return 500, None
+        if method == "PATCH":  # PATCH /users/{id}
+            self.posts["patch"] += 1
+            table, user_id = path.split("/")
+            row = next(r for r in self.tables[table] if r["id"] == user_id)
+            row.update(body)
+            return 200, row
+        rows = self.tables[path]
+        if method == "GET":
+            query = dict(p.split("=") for p in parts.query.split("&"))
+            limit, offset = int(query["limit"]), int(query["offset"])
+            return 200, {
+                "items": rows[offset : offset + limit],
+                "total": len(rows),
+                "limit": limit,
+                "offset": offset,
+            }
+        self.posts[path] += 1
+        key = "email" if "email" in body else "name"
+        if any(row[key].lower() == body[key].lower() for row in rows):
+            return 409, {"title": "Conflict"}
+        row = {**body, "id": str(uuid.uuid4())}
+        rows.append(row)
+        return 201, row
+
+
+# --- the generated data ---
+
+
+def test_generated_data_is_the_same_on_every_run_and_has_no_duplicate_emails():
+    assert seed.students(300) == seed.students(300)
+    emails = [p.email for p in seed.students(300) + seed.teachers(30)] + seed.admin_emails(3)
+    assert len(emails) == len(set(emails)) == 333
+    assert all(email.endswith("@seed.example") and email.isascii() for email in emails)
+
+
+def test_classes_never_overlap_in_a_room_or_for_a_teacher():
+    teachers, rooms = seed.teachers(30), seed.rooms(20)
+    lessons = seed.lessons(60, teachers, rooms)
+    assert len({(c.room_name, c.weekday, c.start_time) for c in lessons}) == 60
+    assert len({(c.teacher_email, c.weekday, c.start_time) for c in lessons}) == 60
+    assert len({c.name for c in lessons}) == 60  # matched by name on the next run
+
+
+def test_too_many_classes_or_too_few_teachers_stop_with_a_message():
+    with pytest.raises(seed.SeedError, match="do not fit"):
+        seed.lessons(500, seed.teachers(30), seed.rooms(2))
+    with pytest.raises(seed.SeedError, match="not enough teachers"):
+        seed.lessons(10, seed.teachers(1), seed.rooms(5))
+
+
+# --- creating ---
+
+
+def test_409_counts_as_already_there_and_is_not_retried():
+    calls = []
+
+    def create(body):
+        calls.append(body)
+        return (409, None) if body["n"] == 2 else (201, body)
+
+    counts = Counter()
+    wanted = [("a", {"n": 1}), ("b", {"n": 2}), ("c", {"n": 3}), ("known", {"n": 4})]
+    seed.ensure(wanted, {"known"}, create, counts)
+    assert counts == {seed.Outcome.ADDED: 2, seed.Outcome.EXISTS: 2}
+    assert [c["n"] for c in calls] == [1, 2, 3]  # "known" not sent, nothing sent twice
+
+
+def test_a_full_run_creates_everything_and_a_second_run_adds_nothing():
+    services = FakeServices()
+    first = seed.run(settings(), services)
+    assert first[seed.Kind.STUDENT][seed.Outcome.ADDED] == 300
+    assert first[seed.Kind.TEACHER][seed.Outcome.ADDED] == 30
+    assert first[seed.Kind.ROOM][seed.Outcome.ADDED] == 20
+    assert first[seed.Kind.CLASS][seed.Outcome.ADDED] == 60
+    assert first[seed.Kind.LOGIN][seed.Outcome.ADDED] == 333
+    assert not any(c[seed.Outcome.FAILED] for c in first.values())
+
+    users = services.tables["users"]
+    student_ids = {s["id"] for s in services.tables["students"]}
+    assert all(u["person_id"] in student_ids for u in users if u["role"] == "student")
+    assert sum(u["role"] == "admin" and u["person_id"] is None for u in users) == 3
+    assert {u["password"] for u in users} == {"seed-password-1"}
+
+    posts = sum(services.posts.values())
+    second = seed.run(settings(), services)
+    assert all(c[seed.Outcome.ADDED] == 0 for c in second.values())
+    assert sum(services.posts.values()) == posts  # nothing was sent again
+
+
+def test_a_failing_list_call_stops_with_a_message_and_keeps_what_was_added():
+    services = FakeServices(fail="rooms")
+    with pytest.raises(seed.SeedError, match="GET .*rooms"):
+        seed.run(settings(), services)
+    assert len(services.tables["students"]) == 300  # people were added before the failure
+
+
+def test_wrong_admin_password_stops_before_any_write():
+    services = FakeServices()
+    bad = seed.Settings(AUTH, PEOPLE, CLASS, ADMIN[0], "wrong-password", "seed-password-1")
+    with pytest.raises(seed.SeedError, match="admin login failed"):
+        seed.run(bad, services)
+    assert sum(services.posts.values()) == 0
+
+
+def test_an_expired_token_logs_in_again_once():
+    services = FakeServices()
+    api = seed.Api(services, AUTH, *ADMIN)
+    services.logins += 1  # the current token is no longer valid
+    status, _ = api.call("GET", f"{PEOPLE}/students?limit=1&offset=0")
+    assert status == 200
+    assert api.token == f"token-{services.logins}"
+
+
+def test_missing_settings_and_a_short_password_are_refused():
+    with pytest.raises(seed.SeedError, match="AUTH_SERVICE_URL"):
+        seed.Settings.from_env({})
+    with pytest.raises(seed.SeedError, match="10 characters"):
+        seed.run(seed.Settings(AUTH, PEOPLE, CLASS, *ADMIN, "short"), FakeServices())
+
+
+# --- the chart ---
+
+
+@pytest.fixture(scope="module")
+def objects() -> list[dict]:
+    return render("seed")
+
+
+def test_job_runs_the_script_from_the_configmap_as_non_root_on_the_platform_node(objects):
+    (job,) = of_kind(objects, "Job")
+    pod = pod_spec(job)
+    assert pod["nodeSelector"] == {"role": "platform"}
+    assert pod["securityContext"]["runAsNonRoot"] is True
+    assert pod["automountServiceAccountToken"] is False
+    assert job["spec"]["backoffLimit"] == 0  # a failed run is reported, not repeated
+    (configmap,) = of_kind(objects, "ConfigMap")
+    assert configmap["data"]["seed.py"].strip() == SCRIPT.read_text(encoding="utf-8").strip()
+
+
+def test_job_reads_the_admin_login_and_the_seed_password_from_secrets(objects):
+    (job,) = of_kind(objects, "Job")
+    assert secret_refs(job) == {"auth-admin", "seed-users"}
+
+
+# --- decision 028: SEED_PASSWORD resets the existing seed logins ---
+
+
+def test_a_new_seed_password_reaches_existing_seed_logins_only():
+    services = FakeServices()
+    seed.run(settings(), services)
+    services.tables["users"].append(
+        {"id": "real", "email": "irina@uni.example", "password": "her-own-pass", "role": "teacher"}
+    )
+    report = seed.run(settings("adminadmin", reset_passwords=True), services)
+    assert report[seed.Kind.LOGIN][seed.Outcome.UPDATED] == 333
+    assert report[seed.Kind.LOGIN][seed.Outcome.ADDED] == 0
+    passwords = {u["email"]: u["password"] for u in services.tables["users"]}
+    assert passwords.pop("irina@uni.example") == "her-own-pass"  # not a seed login: untouched
+    assert set(passwords.values()) == {"adminadmin"}
+
+
+def test_without_a_new_password_no_login_is_changed():
+    services = FakeServices()
+    seed.run(settings(), services)
+    seed.run(settings(), services)
+    assert services.posts["patch"] == 0
+
+
+def test_reset_flag_comes_from_the_environment():
+    env = {
+        "AUTH_SERVICE_URL": AUTH,
+        "PEOPLE_SERVICE_URL": PEOPLE,
+        "CLASS_SERVICE_URL": CLASS,
+        "AUTH_ADMIN_EMAIL": ADMIN[0],
+        "AUTH_ADMIN_PASSWORD": ADMIN[1],
+        "SEED_PASSWORD": "adminadmin",
+    }
+    assert seed.Settings.from_env(env).reset_passwords is False
+    assert seed.Settings.from_env({**env, "SEED_RESET_PASSWORDS": "1"}).reset_passwords is True
+
+
+def test_chart_passes_the_reset_flag_only_when_asked():
+    def flag(*args) -> str:
+        (job,) = of_kind(render("seed", *args), "Job")
+        env = pod_spec(job)["containers"][0]["env"]
+        return next(e["value"] for e in env if e["name"] == "SEED_RESET_PASSWORDS")
+
+    assert flag() == "0"
+    assert flag("--set", "resetPasswords=true") == "1"

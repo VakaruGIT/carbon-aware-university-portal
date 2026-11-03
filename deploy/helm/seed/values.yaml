@@ -1,0 +1,39 @@
+# Settings for the seed chart (decision 027). Docs: deploy/helm/seed/README.md
+
+# The plain Python image: the script needs only the standard library, so nothing is built.
+image:
+  repository: python
+  tag: 3.12-slim # same base as our services
+  pullPolicy: IfNotPresent
+
+# How much to create. Logins = students + teachers + admins (one argon2 hash each, a few
+# minutes for the defaults).
+counts:
+  students: 300
+  teachers: 30
+  admins: 3
+  rooms: 20
+  classes: 60 # must fit: rooms x 20 weekly slots, and not more per slot than teachers
+
+services:
+  auth: http://auth-service:8000
+  people: http://people-service:8000
+  class: http://class-service:8000
+
+# Secrets, created by the Makefile, never by this chart (rule 8).
+secrets:
+  admin: auth-admin # first admin: keys email, password (make auth-secrets)
+  seed: seed-users # one password for every seed login: key password (make seed)
+
+# make seed SEED_PASSWORD=... sets this: existing seed logins get the new password (decision 028).
+resetPasswords: false
+
+# 333 logins one after the other; never hang longer than this.
+deadlineSeconds: 900
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 32Mi
+  limits:
+    memory: 128Mi

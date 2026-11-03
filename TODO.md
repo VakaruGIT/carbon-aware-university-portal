@@ -98,6 +98,11 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] chart `deploy/helm/student-ui/`, `student.localhost` in the gateway hosts, Makefile `SERVICES`
   - [x] chart tests: `test_web_uis.py` over both UIs, copies stay identical except `portal.ts`
   - [x] live test (Windows 11, 2026-11-03): `http://` → `301` to `https://student.localhost:8443`; bundle carries "This portal is for students."; student account logs in and `/me` works through the gateway; `/api/x`, `/api/people/metrics` → `404`; region move central/south → west with 0 of 2973 requests failed. Refusing a teacher, reload and logout are covered by Vitest (same code as teacher-ui), not clicked in a browser
+- [x] **Seed data** — `make seed`: many test users of every role ([decision 027](docs/decisions/027-make-seed.md))
+  - [x] docs approved: decision 027, roadmap
+  - [x] seed script (standard library): generated people, rooms, classes, logins; idempotent; vital tests
+  - [x] chart `deploy/helm/seed/` (Job + ConfigMap), Secret `seed-users`, `make seed`, `make passwords`, README
+  - [x] live test (Windows 11, 2026-11-03): 300 students, 30 teachers, 20 rooms, 60 classes, 333 logins in 38 s; second run adds nothing; a seed student, teacher and admin log in through the gateway; no auth-service restart
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
 
 ---
