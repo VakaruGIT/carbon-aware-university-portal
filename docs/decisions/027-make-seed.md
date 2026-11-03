@@ -48,7 +48,7 @@ service APIs, as the first admin.** It can run again: it only adds what is missi
   Job; the Job's log prints a summary (`added`, `already there`, `failed` per kind).
 - **Slow on purpose:** logins are created one after the other. Each one costs auth-service an
   argon2 hash (64 MiB); parallel creates got a pod killed for memory in the decision 025 live test.
-  About 333 hashes take a few minutes; the Job has a 15 min deadline.
+  The 333 logins took about 40 s on the dev PC (Windows 11); the Job has a 15 min deadline.
 - **Not part of `make up`.** Seeding is a choice: `make up` keeps a clean cluster with the small
   demo data; `make seed` adds the crowd.
 - **Vital tests** (pytest, no cluster): the generated data is the same on every run and has no
@@ -80,4 +80,4 @@ service APIs, as the first admin.** It can run again: it only adds what is missi
   second `make seed` fills the gaps.
 - Everyone who can read the Secret `seed-users` can log in as any seed user, admins included.
   Acceptable on a PC-only cluster; never run `make seed` on a shared cluster.
-- 333 argon2 hashes make `make seed` take minutes, not seconds.
+- 333 argon2 hashes make `make seed` take about 40 s, longer on a slower PC.

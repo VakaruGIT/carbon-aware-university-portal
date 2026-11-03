@@ -81,12 +81,12 @@ dev: ## Run one service in plain Docker, no Kubernetes (SERVICE=carbon-service P
 	@echo "$(SERVICE) on http://localhost:$(PORT)/docs  (Ctrl+C to stop)"
 	docker run --rm --name $(SERVICE)-dev -p $(PORT):8000 $(SERVICE):dev
 
-seed: ## Add many test users of every role: 300 students, 30 teachers, 3 admins, all with logins (takes minutes)
+seed: ## Add many test users of every role: 300 students, 30 teachers, 3 admins, all with logins (about a minute)
 	@# One password for every seed login, made once (decision 027); the script never sees it in the repo.
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users >/dev/null 2>&1 || \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic seed-users \
 			--from-literal=password=$$(openssl rand -hex 12)
-	@echo "Seeding through the service APIs, one login after the other (a few minutes) ..."
+	@echo "Seeding through the service APIs, one login after the other (about a minute) ..."
 	@helm upgrade --install seed deploy/helm/seed \
 		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 20m >/dev/null; \
 		status=$$?; \

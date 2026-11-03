@@ -64,7 +64,7 @@ Docker Desktop must be running. All commands from the repo root; `make help` lis
 | `make up FORCE=1`         | reinstall and rebuild everything, also what is already running                                             |
 | `make deploy SERVICE=<s>` | rebuild one service after a code change and roll it out                                                    |
 | `make status`             | nodes with their region and where every pod runs                                                           |
-| `make seed`               | add many test users of every role with logins (decision 027; takes minutes)                                |
+| `make seed`               | add many test users of every role with logins (decision 027; about a minute)                               |
 | `make passwords`          | logins: Grafana admin, the portal's first admin and the seed users                                         |
 | `make dev SERVICE=<s>`    | run one service in plain Docker, no Kubernetes                                                             |
 | `make down`               | delete the cluster (all data in it is lost)                                                                |

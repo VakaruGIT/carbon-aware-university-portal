@@ -92,11 +92,11 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] diagrams: gateway in `deployment.puml`, `component-portal.puml`, `seq-login.puml`
   - [x] live test (Windows 11, 2026-11-02): `http://` → `301`/`308` to `https://…:8443` (Traefik default cert); admin login, `/me`, students, rooms through the gateway; no token → `401`; `/metrics`, `/docs`, `/health`, JWKS, `/users`, `/openapi.json` → `404`; 70 KB body → `413`; quick logins: 5 pass, then `429`; region move west → south with 0 of 2703 requests failed
 - [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
-- [ ] **Seed data** — `make seed`: many test users of every role ([decision 027](docs/decisions/027-make-seed.md))
+- [x] **Seed data** — `make seed`: many test users of every role ([decision 027](docs/decisions/027-make-seed.md))
   - [x] docs approved: decision 027, roadmap
-  - [ ] seed script (standard library): generated people, rooms, classes, logins; idempotent; vital tests
-  - [ ] chart `deploy/helm/seed/` (Job + ConfigMap), Secret `seed-users`, `make seed`, `make passwords`, README
-  - [ ] live test: 333 logins, a second run adds nothing, a seed student logs in
+  - [x] seed script (standard library): generated people, rooms, classes, logins; idempotent; vital tests
+  - [x] chart `deploy/helm/seed/` (Job + ConfigMap), Secret `seed-users`, `make seed`, `make passwords`, README
+  - [x] live test (Windows 11, 2026-11-03): 300 students, 30 teachers, 20 rooms, 60 classes, 333 logins in 38 s; second run adds nothing; a seed student, teacher and admin log in through the gateway; no auth-service restart
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
 
 ---

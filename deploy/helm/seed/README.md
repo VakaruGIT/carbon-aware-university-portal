@@ -18,7 +18,7 @@ library only) on the plain `python:3.12-slim` image, from a ConfigMap; nothing i
 
 ```sh
 make up        # the services must run
-make seed      # a few minutes: 333 password hashes, one after the other
+make seed      # about 40 s: 333 password hashes, one after the other
 make passwords # the seed password (Secret seed-users)
 ```
 
