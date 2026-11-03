@@ -51,6 +51,7 @@ class Kind(StrEnum):
 
 class Outcome(StrEnum):
     ADDED = "added"
+    UPDATED = "updated"  # an existing seed login got the new password (decision 028)
     EXISTS = "already there"
     FAILED = "failed"
 
@@ -258,6 +259,7 @@ class Settings:
     admins: int = 3
     rooms: int = 20
     classes: int = 60
+    reset_passwords: bool = False  # decision 028: set by make seed SEED_PASSWORD=...
 
     @classmethod
     def from_env(cls, env: dict[str, str]) -> "Settings":
@@ -277,6 +279,7 @@ class Settings:
                 admins=number("SEED_ADMINS", 3),
                 rooms=number("SEED_ROOMS", 20),
                 classes=number("SEED_CLASSES", 60),
+                reset_passwords=env.get("SEED_RESET_PASSWORDS", "") == "1",
             )
         except KeyError as missing:
             raise SeedError(f"setting {missing} is missing") from None
@@ -342,7 +345,8 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
 
     # One login per person, one after the other: each costs auth-service an argon2 hash.
     print("logins (slow: one password hash each) ...", flush=True)
-    existing = set(by_email(api.all_items(f"{settings.auth_url}/users")))
+    known_users = by_email(api.all_items(f"{settings.auth_url}/users"))
+    existing = set(known_users)
     wanted = []
     for role, people_list, ids in (
         (Role.STUDENT, student_list, student_ids),
@@ -359,7 +363,26 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
         wanted.append((email, login_body(email, settings.seed_password, Role.ADMIN, None)))
     users = f"{settings.auth_url}/users"
     ensure(wanted, existing, lambda b: api.call("POST", users, b), report[Kind.LOGIN])
+    if settings.reset_passwords:
+        print("resetting the password of existing seed logins ...", flush=True)
+        reset_passwords(api, users, known_users, settings.seed_password, report[Kind.LOGIN])
     return report
+
+
+def reset_passwords(
+    api: Api, users_url: str, known: dict[str, str], password: str, counts: Counter
+) -> None:
+    """Give every login of the seed domain that existed before this run the new password.
+    Other users (the first admin, real accounts) are never touched (decision 028)."""
+    for email, user_id in known.items():
+        if not email.endswith(f"@{DOMAIN}"):
+            continue
+        status, _ = api.call("PATCH", f"{users_url}/{user_id}", {"password": password})
+        if status == 200:
+            counts[Outcome.UPDATED] += 1
+        else:
+            counts[Outcome.FAILED] += 1
+            print(f"  failed ({status}): new password for {email}", flush=True)
 
 
 def login_body(email: str, password: str, role: Role, person_id: str | None) -> dict:

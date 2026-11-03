@@ -1,6 +1,6 @@
 # 027. `make seed`: many test users through the service APIs
 
-- Status: Accepted
+- Status: Accepted (the password part is replaced by [decision 028](028-seed-password-choice.md))
 - Date: 2026-11-03
 
 ## Context

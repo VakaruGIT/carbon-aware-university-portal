@@ -4,34 +4,35 @@ One file per decision: `NNN-short-title.md`. A decision is written **before** th
 that implements it. Accepted decisions are never rewritten — a new decision
 supersedes the old one (set the old one's status to `Superseded by NNN`).
 
-| #   | Decision                                                                                        | Status            |
-| --- | ----------------------------------------------------------------------------------------------- | ----------------- |
-| 001 | [Microservices in one monorepo](001-microservices-monorepo.md)                                  | Accepted          |
-| 002 | [Python + FastAPI for services](002-python-fastapi.md)                                          | Accepted          |
-| 003 | [Local k3d cluster, regions as node labels](003-k3d-regions-as-node-labels.md)                  | Accepted          |
-| 004 | [Helm for all deployments](004-helm.md)                                                         | Accepted          |
-| 005 | [Energy-Charts as carbon and price source](005-energy-charts-data-source.md)                    | Accepted          |
-| 006 | [Region score and anti-flapping rules](006-region-score-anti-flapping.md)                       | Accepted          |
-| 007 | [Only stateless services move](007-stateless-moves-stateful-home.md)                            | Accepted          |
-| 008 | [Estimate energy from CPU usage instead of Kepler](008-energy-estimation-not-kepler.md)         | Accepted          |
-| 009 | [GitHub Actions CI + self-hosted runner CD](009-ci-cd-github-actions.md)                        | Accepted          |
-| 010 | [RabbitMQ instead of Kafka](010-rabbitmq-not-kafka.md)                                          | Accepted          |
-| 011 | [Plain Python scheduler loop, no CRD/KEDA yet](011-plain-scheduler-loop.md)                     | Accepted          |
-| 012 | [HTTP/REST (JSON) between services, not gRPC](012-http-rest-between-services.md)                | Accepted          |
-| 013 | [One Postgres container, one database per service](013-postgres-one-instance-db-per-service.md) | Accepted          |
-| 014 | [Monitoring: kube-prometheus-stack, persistent Prometheus](014-monitoring-stack.md)             | Accepted          |
-| 015 | [PostgreSQL: own chart on the official image](015-postgres-own-chart.md)                        | Accepted          |
-| 016 | [Showcase page in the demo service](016-showcase-ui.md)                                         | Accepted          |
-| 017 | [API conventions for the portal services](017-api-conventions.md)                               | Accepted          |
-| 018 | [Data access: SQLAlchemy 2, psycopg 3, Alembic](018-data-access-sqlalchemy-alembic.md)          | Accepted          |
-| 019 | [auth-service: RS256 JWT, stored refresh tokens, argon2id](019-auth-service-jwt.md)             | Accepted          |
-| 020 | [CI: on PRs only changed services](020-ci-affected-services-only.md)                            | Superseded by 023 |
-| 021 | [class-service: rooms and classes, teacher checked in people-service](021-class-service.md)     | Accepted          |
-| 022 | [Teacher UI: React + nginx, auth-service reached through the UI's own proxy](022-teacher-ui.md) | Accepted          |
-| 023 | [CI: check and build web UIs next to the Python services](023-ci-node-uis.md)                   | Accepted          |
-| 024 | [Shared JWT check (`auth.py`) in people-service and class-service](024-shared-jwt-check.md)     | Accepted          |
-| 025 | [Gateway: Traefik Ingress routes `/api/<service>`, HTTPS at the edge](025-gateway.md)           | Accepted          |
-| 027 | [`make seed`: many test users through the service APIs](027-make-seed.md)                       | Accepted          |
+| #   | Decision                                                                                        | Status                                  |
+| --- | ----------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 001 | [Microservices in one monorepo](001-microservices-monorepo.md)                                  | Accepted                                |
+| 002 | [Python + FastAPI for services](002-python-fastapi.md)                                          | Accepted                                |
+| 003 | [Local k3d cluster, regions as node labels](003-k3d-regions-as-node-labels.md)                  | Accepted                                |
+| 004 | [Helm for all deployments](004-helm.md)                                                         | Accepted                                |
+| 005 | [Energy-Charts as carbon and price source](005-energy-charts-data-source.md)                    | Accepted                                |
+| 006 | [Region score and anti-flapping rules](006-region-score-anti-flapping.md)                       | Accepted                                |
+| 007 | [Only stateless services move](007-stateless-moves-stateful-home.md)                            | Accepted                                |
+| 008 | [Estimate energy from CPU usage instead of Kepler](008-energy-estimation-not-kepler.md)         | Accepted                                |
+| 009 | [GitHub Actions CI + self-hosted runner CD](009-ci-cd-github-actions.md)                        | Accepted                                |
+| 010 | [RabbitMQ instead of Kafka](010-rabbitmq-not-kafka.md)                                          | Accepted                                |
+| 011 | [Plain Python scheduler loop, no CRD/KEDA yet](011-plain-scheduler-loop.md)                     | Accepted                                |
+| 012 | [HTTP/REST (JSON) between services, not gRPC](012-http-rest-between-services.md)                | Accepted                                |
+| 013 | [One Postgres container, one database per service](013-postgres-one-instance-db-per-service.md) | Accepted                                |
+| 014 | [Monitoring: kube-prometheus-stack, persistent Prometheus](014-monitoring-stack.md)             | Accepted                                |
+| 015 | [PostgreSQL: own chart on the official image](015-postgres-own-chart.md)                        | Accepted                                |
+| 016 | [Showcase page in the demo service](016-showcase-ui.md)                                         | Accepted                                |
+| 017 | [API conventions for the portal services](017-api-conventions.md)                               | Accepted                                |
+| 018 | [Data access: SQLAlchemy 2, psycopg 3, Alembic](018-data-access-sqlalchemy-alembic.md)          | Accepted                                |
+| 019 | [auth-service: RS256 JWT, stored refresh tokens, argon2id](019-auth-service-jwt.md)             | Accepted                                |
+| 020 | [CI: on PRs only changed services](020-ci-affected-services-only.md)                            | Superseded by 023                       |
+| 021 | [class-service: rooms and classes, teacher checked in people-service](021-class-service.md)     | Accepted                                |
+| 022 | [Teacher UI: React + nginx, auth-service reached through the UI's own proxy](022-teacher-ui.md) | Accepted                                |
+| 023 | [CI: check and build web UIs next to the Python services](023-ci-node-uis.md)                   | Accepted                                |
+| 024 | [Shared JWT check (`auth.py`) in people-service and class-service](024-shared-jwt-check.md)     | Accepted                                |
+| 025 | [Gateway: Traefik Ingress routes `/api/<service>`, HTTPS at the edge](025-gateway.md)           | Accepted                                |
+| 027 | [`make seed`: many test users through the service APIs](027-make-seed.md)                       | Accepted, password part replaced by 028 |
+| 028 | [Seed password chosen at seed time, existing seed logins reset](028-seed-password-choice.md)    | Accepted                                |
 
 ## Template
 

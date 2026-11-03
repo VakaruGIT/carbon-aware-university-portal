@@ -25,6 +25,9 @@ secrets:
   admin: auth-admin # first admin: keys email, password (make auth-secrets)
   seed: seed-users # one password for every seed login: key password (make seed)
 
+# make seed SEED_PASSWORD=... sets this: existing seed logins get the new password (decision 028).
+resetPasswords: false
+
 # 333 logins one after the other; never hang longer than this.
 deadlineSeconds: 900
 

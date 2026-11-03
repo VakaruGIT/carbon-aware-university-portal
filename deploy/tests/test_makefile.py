@@ -31,3 +31,11 @@ def test_make_database_list_matches_the_chart():
     assert line, "POSTGRES_DBS is missing in the Makefile"
     chart = yaml.safe_load(POSTGRES_VALUES.read_text(encoding="utf-8"))["databases"]
     assert line.group(1).split() == chart
+
+
+def test_make_seed_always_sets_the_reset_flag():
+    """Helm keeps the values of the last upgrade when none are given: without an explicit flag
+    a plain `make seed` would reset all seed passwords again (decision 028)."""
+    recipe = recipes().split("\nseed:", 1)[1].split("\n\n", 1)[0]
+    assert "--reset-values" in recipe
+    assert "--set resetPasswords=$(if $(SEED_PASSWORD),true,false)" in recipe

@@ -22,6 +22,17 @@ make seed      # about 40 s: 333 password hashes, one after the other
 make passwords # the seed password (Secret seed-users)
 ```
 
+**Your own password** ([decision 028](../../../docs/decisions/028-seed-password-choice.md)):
+
+```sh
+make seed SEED_PASSWORD=adminadmin   # at least 10 characters (auth-service rule)
+```
+
+This replaces the Secret `seed-users` and gives the new password to every existing
+`@seed.example` login too (one `PATCH /users/{id}` each, about 40 s; the summary counts them as
+`updated`). Other users, such as the first admin, are never changed. Without `SEED_PASSWORD` the
+password stays as it is.
+
 Log in as any seed user with that password, e.g. in the Student UI
 `ana.popescu.1@seed.example`, in the Teacher UI `andrei.popescu.t1@seed.example` (the list:
 `GET /api/people/students` or `/teachers` as admin), or `admin.1@seed.example`.
@@ -41,13 +52,14 @@ Exit codes of the script: `0` all done, `1` some items failed (listed in the log
 
 ## Settings (`values.yaml`)
 
-| Value             | Default                 | Meaning                                                     |
-| ----------------- | ----------------------- | ----------------------------------------------------------- |
-| `counts.*`        | 300 / 30 / 3 / 20 / 60  | students, teachers, admins, rooms, classes                  |
-| `services.*`      | `http://<service>:8000` | cluster addresses (not the gateway: `/users` is not public) |
-| `secrets.admin`   | `auth-admin`            | first admin login (`make auth-secrets`)                     |
-| `secrets.seed`    | `seed-users`            | the one seed password (`make seed` creates it)              |
-| `deadlineSeconds` | `900`                   | the Job never runs longer                                   |
+| Value             | Default                 | Meaning                                                            |
+| ----------------- | ----------------------- | ------------------------------------------------------------------ |
+| `counts.*`        | 300 / 30 / 3 / 20 / 60  | students, teachers, admins, rooms, classes                         |
+| `services.*`      | `http://<service>:8000` | cluster addresses (not the gateway: `/users` is not public)        |
+| `secrets.admin`   | `auth-admin`            | first admin login (`make auth-secrets`)                            |
+| `secrets.seed`    | `seed-users`            | the one seed password (`make seed` creates it)                     |
+| `resetPasswords`  | `false`                 | set by `SEED_PASSWORD=`: existing seed logins get the new password |
+| `deadlineSeconds` | `900`                   | the Job never runs longer                                          |
 
 More users: `helm upgrade seed deploy/helm/seed -n carbon-portal --set counts.students=1000 ...`.
 Classes must fit: `classes ≤ rooms × 20` weekly slots.
@@ -61,6 +73,8 @@ Classes must fit: `classes ≤ rooms × 20` weekly slots.
   parallel creates got a pod killed for memory (decision 025 live test).
 - **Why not in `make up`?** `make up` keeps the small demo data of the service Jobs; the crowd is
   a choice.
+- **Why not `admin`?** auth-service refuses passwords under 10 characters for everyone; that rule
+  stays (decision 028).
 - **Why one password?** A local test cluster with hundreds of accounts: one password from
   `make passwords` is all anyone needs. Never run `make seed` on a shared cluster.
 

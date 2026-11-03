@@ -18,8 +18,8 @@ AUTH, PEOPLE, CLASS = "http://auth", "http://people", "http://class"
 ADMIN = ("admin@uni.example", "admin-password-1")
 
 
-def settings(**counts) -> "seed.Settings":
-    return seed.Settings(AUTH, PEOPLE, CLASS, *ADMIN, "seed-password-1", **counts)
+def settings(password: str = "seed-password-1", **options) -> "seed.Settings":
+    return seed.Settings(AUTH, PEOPLE, CLASS, *ADMIN, password, **options)
 
 
 class FakeServices:
@@ -50,6 +50,12 @@ class FakeServices:
             return 401, None
         if path == self.fail:
             return 500, None
+        if method == "PATCH":  # PATCH /users/{id}
+            self.posts["patch"] += 1
+            table, user_id = path.split("/")
+            row = next(r for r in self.tables[table] if r["id"] == user_id)
+            row.update(body)
+            return 200, row
         rows = self.tables[path]
         if method == "GET":
             query = dict(p.split("=") for p in parts.query.split("&"))
@@ -186,3 +192,50 @@ def test_job_runs_the_script_from_the_configmap_as_non_root_on_the_platform_node
 def test_job_reads_the_admin_login_and_the_seed_password_from_secrets(objects):
     (job,) = of_kind(objects, "Job")
     assert secret_refs(job) == {"auth-admin", "seed-users"}
+
+
+# --- decision 028: SEED_PASSWORD resets the existing seed logins ---
+
+
+def test_a_new_seed_password_reaches_existing_seed_logins_only():
+    services = FakeServices()
+    seed.run(settings(), services)
+    services.tables["users"].append(
+        {"id": "real", "email": "irina@uni.example", "password": "her-own-pass", "role": "teacher"}
+    )
+    report = seed.run(settings("adminadmin", reset_passwords=True), services)
+    assert report[seed.Kind.LOGIN][seed.Outcome.UPDATED] == 333
+    assert report[seed.Kind.LOGIN][seed.Outcome.ADDED] == 0
+    passwords = {u["email"]: u["password"] for u in services.tables["users"]}
+    assert passwords.pop("irina@uni.example") == "her-own-pass"  # not a seed login: untouched
+    assert set(passwords.values()) == {"adminadmin"}
+
+
+def test_without_a_new_password_no_login_is_changed():
+    services = FakeServices()
+    seed.run(settings(), services)
+    seed.run(settings(), services)
+    assert services.posts["patch"] == 0
+
+
+def test_reset_flag_comes_from_the_environment():
+    env = {
+        "AUTH_SERVICE_URL": AUTH,
+        "PEOPLE_SERVICE_URL": PEOPLE,
+        "CLASS_SERVICE_URL": CLASS,
+        "AUTH_ADMIN_EMAIL": ADMIN[0],
+        "AUTH_ADMIN_PASSWORD": ADMIN[1],
+        "SEED_PASSWORD": "adminadmin",
+    }
+    assert seed.Settings.from_env(env).reset_passwords is False
+    assert seed.Settings.from_env({**env, "SEED_RESET_PASSWORDS": "1"}).reset_passwords is True
+
+
+def test_chart_passes_the_reset_flag_only_when_asked():
+    def flag(*args) -> str:
+        (job,) = of_kind(render("seed", *args), "Job")
+        env = pod_spec(job)["containers"][0]["env"]
+        return next(e["value"] for e in env if e["name"] == "SEED_RESET_PASSWORDS")
+
+    assert flag() == "0"
+    assert flag("--set", "resetPasswords=true") == "1"
