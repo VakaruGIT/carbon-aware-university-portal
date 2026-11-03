@@ -23,7 +23,7 @@ Screens, login flow, token handling, nginx, security headers and the Vitest test
 in the teacher-ui README; read them there. A static React app served by nginx: stateless,
 **carbon-aware**, moved between regions by the region-scheduler, 2 replicas.
 
-> Status: implemented. Automated tests pass; live test pending.
+> Status: implemented. Automated tests pass; live-tested on Windows 11 (k3d, curl) on 2026-11-03: HTTPS and redirect, student login and `/me` through the gateway, hidden routes `404`, region move with 0 of 2973 requests failed. Not yet clicked through in a browser; Linux and macOS untested.
 
 ## Change it
 
