@@ -31,6 +31,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 023 | [CI: check and build web UIs next to the Python services](023-ci-node-uis.md)                   | Accepted          |
 | 024 | [Shared JWT check (`auth.py`) in people-service and class-service](024-shared-jwt-check.md)     | Accepted          |
 | 025 | [Gateway: Traefik Ingress routes `/api/<service>`, HTTPS at the edge](025-gateway.md)           | Accepted          |
+| 026 | [Student UI: a copy of the Teacher UI, role settings in one file](026-student-ui.md)            | Accepted          |
 
 ## Template
 

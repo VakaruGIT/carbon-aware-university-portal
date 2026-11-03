@@ -91,7 +91,13 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] chart tests: only listed routes, prefix stripped, no `/metrics` `/docs` `/health` outside, login limited, redirect on every UI host
   - [x] diagrams: gateway in `deployment.puml`, `component-portal.puml`, `seq-login.puml`
   - [x] live test (Windows 11, 2026-11-02): `http://` → `301`/`308` to `https://…:8443` (Traefik default cert); admin login, `/me`, students, rooms through the gateway; no token → `401`; `/metrics`, `/docs`, `/health`, JWKS, `/users`, `/openapi.json` → `404`; 70 KB body → `413`; quick logins: 5 pass, then `429`; region move west → south with 0 of 2703 requests failed
-- [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page
+- [ ] **Student UI** (React) — minimal: login, logout, "logged in as …" page ([decision 026](docs/decisions/026-student-ui.md))
+  - [x] docs approved: decision 026, spec, roadmap
+  - [ ] teacher-ui: role settings moved to `src/portal.ts` (no behaviour change)
+  - [ ] student-ui: copy with its own `portal.ts`, README, Vitest tests
+  - [ ] chart `deploy/helm/student-ui/`, `student.localhost` in the gateway hosts, Makefile `SERVICES`
+  - [ ] chart tests: `test_web_uis.py` over both UIs, copies stay identical except `portal.ts`
+  - [ ] live test: student login, teacher refused, reload keeps the login, logout, `http://` redirect, region move with 0 failed requests
 - [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
 
 ---
