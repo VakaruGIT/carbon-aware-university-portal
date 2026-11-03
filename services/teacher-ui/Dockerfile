@@ -1,4 +1,4 @@
-# teacher-ui image. Build: docker build -t teacher-ui services/teacher-ui
+# Image of a role UI (teacher-ui, student-ui; decision 026). Build: docker build -t <ui> services/<ui>
 # The Node version is pinned here and in the node job of .github/workflows/ci.yml; keep them equal.
 
 # --- stage 1: build the React app ---
