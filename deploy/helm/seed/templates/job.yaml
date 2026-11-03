@@ -1,0 +1,87 @@
+{{- /*
+make seed (decision 027): runs after every install or upgrade of this release. The Job is kept
+after it ends, so `kubectl logs job/seed` shows the summary; the next run replaces it.
+*/}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Chart.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+    checksum/script: {{ .Files.Get "files/seed.py" | sha256sum | trunc 16 }}
+spec:
+  backoffLimit: 0 # a failed run is reported, not repeated; run make seed again
+  activeDeadlineSeconds: {{ .Values.deadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        role: platform # a one-shot tool, not a carbon-aware workload
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: seed
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-u", "/seed/seed.py"]
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: AUTH_SERVICE_URL
+              value: {{ .Values.services.auth | quote }}
+            - name: PEOPLE_SERVICE_URL
+              value: {{ .Values.services.people | quote }}
+            - name: CLASS_SERVICE_URL
+              value: {{ .Values.services.class | quote }}
+            - name: SEED_STUDENTS
+              value: {{ .Values.counts.students | quote }}
+            - name: SEED_TEACHERS
+              value: {{ .Values.counts.teachers | quote }}
+            - name: SEED_ADMINS
+              value: {{ .Values.counts.admins | quote }}
+            - name: SEED_ROOMS
+              value: {{ .Values.counts.rooms | quote }}
+            - name: SEED_CLASSES
+              value: {{ .Values.counts.classes | quote }}
+            - name: AUTH_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.admin }}
+                  key: email
+            - name: AUTH_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.admin }}
+                  key: password
+            - name: SEED_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.seed }}
+                  key: password
+          volumeMounts:
+            - name: script
+              mountPath: /seed
+              readOnly: true
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: script
+          configMap:
+            name: {{ .Chart.Name }}-script
