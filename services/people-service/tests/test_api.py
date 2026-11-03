@@ -4,11 +4,11 @@ from datetime import UTC, datetime
 import pytest
 
 PROBLEM = "application/problem+json"
-ANA = {"name": "Ana Popescu", "email": "Ana.Popescu@Example.org", "group": "A1"}
+ANA = {"name": "Ana Popescu", "email": "Ana.Popescu@Example.Com", "group": "A1"}
 
 
 def make(client, kind: str, **fields) -> dict:
-    default = {"name": "Test Person", "email": f"{uuid.uuid4().hex[:8]}@example.org"}
+    default = {"name": "Test Person", "email": f"{uuid.uuid4().hex[:8]}@example.com"}
     default["group" if kind == "students" else "department"] = "A1" if kind == "students" else "CS"
     response = client.post(f"/{kind}", json={**default, **fields})
     assert response.status_code == 201, response.text
@@ -27,7 +27,7 @@ def test_create_and_read_student(client):
 
     assert response.headers["location"] == f"/students/{student['id']}"
     assert uuid.UUID(student["id"]).version == 4
-    assert student["email"] == "ana.popescu@example.org"  # stored in lower case
+    assert student["email"] == "ana.popescu@example.com"  # stored in lower case
     assert (student["name"], student["group"]) == ("Ana Popescu", "A1")
     assert parse_utc(student["created_at"]) <= parse_utc(student["updated_at"])
 
@@ -42,10 +42,10 @@ def test_create_and_read_teacher(client):
 
 @pytest.mark.parametrize("kind", ["students", "teachers"])
 def test_duplicate_email_is_409_in_any_case(client, kind):
-    make(client, kind, email="same@example.org")
+    make(client, kind, email="same@example.com")
     field = "group" if kind == "students" else "department"
     response = client.post(
-        f"/{kind}", json={"name": "Other", "email": "SAME@example.org", field: "X"}
+        f"/{kind}", json={"name": "Other", "email": "SAME@example.com", field: "X"}
     )
 
     assert response.status_code == 409
@@ -112,10 +112,10 @@ def test_patch_changes_only_the_sent_fields(client):
 
 
 def test_patch_rejects_taken_email_and_nulls(client):
-    first = make(client, "students", email="first@example.org")
+    first = make(client, "students", email="first@example.com")
     second = make(client, "students")
 
-    taken = client.patch(f"/students/{second['id']}", json={"email": "FIRST@example.org"})
+    taken = client.patch(f"/students/{second['id']}", json={"email": "FIRST@example.com"})
     assert taken.status_code == 409 and taken.json()["type"] == "email_taken"
 
     null = client.patch(f"/students/{first['id']}", json={"name": None})

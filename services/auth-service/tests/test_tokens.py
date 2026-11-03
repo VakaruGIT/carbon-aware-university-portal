@@ -20,9 +20,9 @@ def user(client):
     with get_engine().begin() as connection:
         user_id = connection.exec_driver_sql(
             "insert into users (email, password_hash, role) values (%s, %s, %s) returning id",
-            ("ana@uni.example", passwords.hash_password(PASSWORD), "teacher"),
+            ("ana@example.com", passwords.hash_password(PASSWORD), "teacher"),
         ).scalar_one()
-    return "ana@uni.example", user_id
+    return "ana@example.com", user_id
 
 
 def login(client, email: str, password: str = PASSWORD):
@@ -58,7 +58,7 @@ def test_login_returns_a_token_other_services_can_check_with_the_public_key_only
 
 def test_wrong_password_and_unknown_email_get_the_same_answer(client, user):
     wrong_password = login(client, user[0], "not the password")
-    unknown_email = login(client, "nobody@uni.example")
+    unknown_email = login(client, "nobody@example.com")
     assert wrong_password.status_code == unknown_email.status_code == 401
     assert wrong_password.json() == unknown_email.json()
     assert wrong_password.json()["type"] == "unauthorized"

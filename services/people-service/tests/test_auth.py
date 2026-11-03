@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from app import auth
 
 PROBLEM = "application/problem+json"
-NEW_TEACHER = {"name": "Dr. Test", "email": "dr.test@example.org", "department": "CS"}
+NEW_TEACHER = {"name": "Dr. Test", "email": "dr.test@example.com", "department": "CS"}
 
 
 def bearer(token: str) -> dict:

@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function logIn(email = "ana@uni.example", password = "correct horse battery") {
+async function logIn(email = "ana@example.com", password = "correct horse battery") {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText("E-mail"), email);
   await user.type(screen.getByLabelText("Password"), password);
@@ -29,7 +29,7 @@ test(`a ${PORTAL.role} logs in, sees who they are, and logs out`, async () => {
   render(<App session={createSession()} />);
 
   const user = await logIn();
-  expect(await screen.findByText("ana@uni.example")).toBeInTheDocument();
+  expect(await screen.findByText("ana@example.com")).toBeInTheDocument();
   expect(screen.getByText(/Logged in as/)).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "Log out" }));
@@ -42,7 +42,7 @@ test("a wrong password shows an error and keeps the login form", async () => {
   fakeAuthService({ "POST /login": () => problem(401) });
   render(<App session={createSession()} />);
 
-  await logIn("ana@uni.example", "wrong password");
+  await logIn("ana@example.com", "wrong password");
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Wrong e-mail or password.");
   expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
@@ -56,7 +56,7 @@ test.each(OTHER_ROLES)("a %s is told the portal is for another role", async (rol
   });
   render(<App session={createSession()} />);
 
-  await logIn("stud@uni.example");
+  await logIn("stud@example.com");
 
   expect(await screen.findByRole("alert")).toHaveTextContent(PORTAL.deniedText);
   expect(screen.queryByText(/Logged in as/)).not.toBeInTheDocument();
@@ -72,7 +72,7 @@ test("after a reload the stored session is restored without asking for a passwor
 
   render(<App session={createSession()} />);
 
-  expect(await screen.findByText("ana@uni.example")).toBeInTheDocument();
+  expect(await screen.findByText("ana@example.com")).toBeInTheDocument();
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
 });
 
@@ -100,6 +100,6 @@ test("React's double effect in development restores the session with one refresh
     </StrictMode>,
   );
 
-  expect(await screen.findByText("ana@uni.example")).toBeInTheDocument();
+  expect(await screen.findByText("ana@example.com")).toBeInTheDocument();
   expect(count(calls, "POST", "/refresh")).toBe(1);
 });
