@@ -151,7 +151,7 @@ CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this fold
 `package.json` must define the scripts `typecheck` (`tsc --noEmit`) and `test` (Vitest), and
 `package-lock.json` is committed. The image is built from the `Dockerfile` here.
 
-`deploy/tests/test_teacher_ui.py` also reads `nginx.conf` and `security-headers.conf` (no
+`deploy/tests/test_web_uis.py` (all role UIs) also reads `nginx.conf` and `security-headers.conf` (no
 proxy, `404` for every `/api` path, headers on every answer with `always`) and checks the chart:
 carbon-aware without placement fields, HTTPS-only Ingress whose host is in the gateway's `hosts`,
 no secrets, non-root. The `/api` routes themselves are tested in `test_gateway.py`. `npm run typecheck` (`tsc --noEmit`) and
