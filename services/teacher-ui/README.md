@@ -51,7 +51,7 @@ of that host to the services, with HTTPS at the edge; everything else reaches th
 
 | Path                            | Served by                                                             |
 | ------------------------------- | --------------------------------------------------------------------- |
-| public `/api/...` routes        | the gateway → auth-service, people-service, class-service             |
+| public `/api/...` routes        | the gateway → auth-service, people-service, schedule-service          |
 | `/`                             | nginx: the built React app; unknown paths return `index.html` (SPA)   |
 | any other `/api` or `/api/*`    | nginx: `404` (an API path that is not public never gets the app page) |
 | `/assets/*`                     | nginx: the built files; a missing one is `404`, not the app page      |

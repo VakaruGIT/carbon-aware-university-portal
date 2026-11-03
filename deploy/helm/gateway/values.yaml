@@ -24,8 +24,8 @@ apis:
   people:
     service: people-service
     prefix: [students, teachers]
-  class:
-    service: class-service
+  schedule:
+    service: schedule-service
     prefix: [classes, rooms]
 
 # POST /api/auth/login: its own Ingress, the only route with a rate limit (decision 019).

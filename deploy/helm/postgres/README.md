@@ -5,7 +5,7 @@ Roadmap step 13. Decisions: [013 — one Postgres, one database per service](../
 [007 — stateful components stay home](../../../docs/decisions/007-stateless-moves-stateful-home.md).
 Spec: P5 in [spec.md](../../../docs/spec.md).
 
-The database for the portal services (auth-service, people-service, class-service). It is
+The database for the portal services (auth-service, people-service, schedule-service). It is
 **stateful, so it never moves**: it runs on the platform node and is not `carbon-aware`.
 
 ## What gets deployed (namespace `carbon-portal`)
@@ -25,11 +25,11 @@ namespace, and each service must read its own database password.
 
 `values.yaml` lists the databases; name, role and Secret name follow the database name.
 
-| Database  | Role      | Secret             | Used by        |
-| --------- | --------- | ------------------ | -------------- |
-| `auth`    | `auth`    | `postgres-auth`    | auth-service   |
-| `people`  | `people`  | `postgres-people`  | people-service |
-| `classes` | `classes` | `postgres-classes` | class-service  |
+| Database   | Role       | Secret              | Used by          |
+| ---------- | ---------- | ------------------- | ---------------- |
+| `auth`     | `auth`     | `postgres-auth`     | auth-service     |
+| `people`   | `people`   | `postgres-people`   | people-service   |
+| `schedule` | `schedule` | `postgres-schedule` | schedule-service |
 
 The init Job runs, for every name in the list (details in the script, tested):
 
@@ -108,7 +108,7 @@ deploy/tests/test_postgres.py    tests below
 
 - **Why our own chart, not Bitnami or an operator?** Decision 015.
 - **Why a Job and not init scripts?** Init scripts only run on an empty volume, so adding
-  `classes` later would need wiping the data. The Job can run again at any time.
+  a database later would need wiping the data. The Job can run again at any time.
 - **Why one Secret per database?** A service chart references only its own Secret, so a
   service never has the other services' passwords in its environment.
 - **Why create Secrets in the Makefile and not with Helm?** Helm would render the
@@ -154,9 +154,9 @@ With `make cluster-up` done, then `make postgres-up`:
 
 1. `postgres-0` is `Running` on the `platform` node; the PVC is `Bound`; the init Job
    completed.
-2. `\l` shows `auth`, `people`, `classes`, each owned by the role of the same name.
+2. `\l` shows `auth`, `people`, `schedule`, each owned by the role of the same name.
 3. **Isolation:** over the pod IP (not `127.0.0.1`, which is trusted), `people` with its own
-   password reaches `people`, gets `permission denied for database "classes"` on the others,
+   password reaches `people`, gets `permission denied for database "schedule"` on the others,
    and a wrong password or another role's password is rejected.
 4. **Persistence:** create a table and a row in `people`, delete the pod
    (`kubectl delete pod postgres-0`), wait for `Running`: the row is still there.

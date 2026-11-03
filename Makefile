@@ -1,3 +1,8 @@
+# Local settings (SEED_PASSWORD, AUTH_ADMIN_EMAIL) from .env, if it exists; git ignores it.
+# Template: .env.example. A value on the command line still wins: make seed SEED_PASSWORD=...
+-include .env
+export SEED_PASSWORD
+
 CLUSTER_NAME := carbon-portal
 CLUSTER_CONFIG := deploy/k3d/cluster.yaml
 KUBE_CONTEXT := k3d-$(CLUSTER_NAME)
@@ -6,9 +11,9 @@ PORT ?= 8000
 NAMESPACE := carbon-portal
 MONITORING_NAMESPACE := monitoring
 # Our services, in deploy order (each has services/<name>/ and deploy/helm/<name>/).
-SERVICES := carbon-service region-scheduler demo people-service auth-service class-service teacher-ui student-ui
+SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service teacher-ui student-ui
 # Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
-POSTGRES_DBS := auth people classes
+POSTGRES_DBS := auth people schedule
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
@@ -19,8 +24,9 @@ HELM_ARGS ?=
 DEMO ?=
 # make up FORCE=1: reinstall and rebuild everything, also what is already installed.
 FORCE ?=
-# First admin of auth-service; the password is random and lives only in the Secret auth-admin.
-AUTH_ADMIN_EMAIL ?= admin@uni.example
+# First admin of auth-service; the password is random and lives only in the Secret auth-admin
+# (make seed SEED_PASSWORD=... replaces it, decision 030).
+AUTH_ADMIN_EMAIL ?= admin@example.com
 # make seed SEED_PASSWORD=adminadmin: one chosen password (10+ characters) for every seed login.
 SEED_PASSWORD ?=
 M := "$(MAKE)" --no-print-directory
@@ -102,6 +108,11 @@ seed: ## Add many test users of every role with logins (about a minute). SEED_PA
 		--reset-values --set resetPasswords=$(if $(SEED_PASSWORD),true,false) >/dev/null; \
 		status=$$?; \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=13; \
+		if [ -n "$(SEED_PASSWORD)" ]; then \
+			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) patch secret auth-admin \
+				-p "{\"stringData\":{\"password\":\"$$SEED_PASSWORD\"}}" >/dev/null && \
+			echo "First admin uses the seed password too (Secret auth-admin updated, decision 030)."; \
+		fi; \
 		[ $$status -eq 0 ] || { echo "make seed failed: see the lines above; run it again to fill the gaps"; exit 1; }
 
 passwords: ## Print the logins: Grafana admin, the portal's first admin and the seed users
@@ -109,7 +120,7 @@ passwords: ## Print the logins: Grafana admin, the portal's first admin and the 
 	@kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret grafana-admin -o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
 	@printf "Portal   auth-service                   "
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret auth-admin -o go-template='{{index .data "email" | base64decode}}  {{index .data "password" | base64decode}}{{"\n"}}'
-	@printf "Seed     <name>@seed.example, admin.1@seed.example  "
+	@printf "Seed     firstname.lastname@example.com, admin.1@example.com  "
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users -o go-template='{{index .data "password" | base64decode}}{{"\n"}}' 2>/dev/null || echo "(run make seed first)"
 
 # ---------------------------------------------------------------------------------------

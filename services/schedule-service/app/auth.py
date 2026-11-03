@@ -2,7 +2,7 @@
 
 Same file in every portal service (copied, not shared). The public key comes from
 GET /.well-known/jwks.json of auth-service, is cached, and a token is then checked without
-any network call. Docs: services/class-service/README.md -> API."""
+any network call. Docs: services/schedule-service/README.md -> API."""
 
 import json
 import logging
@@ -23,7 +23,7 @@ from jwt.algorithms import RSAAlgorithm
 from app import config
 from app.errors import ApiError, ErrorType
 
-log = logging.getLogger("class-service")
+log = logging.getLogger("schedule-service")
 
 ALGORITHM = "RS256"  # the only algorithm accepted, whatever the token header says
 ISSUER = "auth-service"

@@ -32,7 +32,7 @@ export function pair(role: Role, n = 1): TokenPair {
 }
 
 export function me(role: Role = PORTAL.role): Me {
-  return { id: "u1", email: "ana@uni.example", role, person_id: null };
+  return { id: "u1", email: "ana@example.com", role, person_id: null };
 }
 
 /** Replaces fetch with a fake auth-service. Keys are "POST /login", "GET /me" … (without the

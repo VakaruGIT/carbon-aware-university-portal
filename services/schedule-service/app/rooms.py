@@ -1,4 +1,4 @@
-"""Routes for /rooms (decision 017). Docs: services/class-service/README.md -> API."""
+"""Routes for /rooms (decision 017). Docs: services/schedule-service/README.md -> API."""
 
 import uuid
 from typing import Annotated

@@ -57,15 +57,12 @@ def test_migrations_run_as_a_hook_before_the_new_pods(objects):
     assert set(hooks) == {"pre-install", "pre-upgrade"}
     assert pod_spec(job)["nodeSelector"] == {"role": "platform"}
 
-    script = container(job)["command"][2]
-    assert script.index("alembic upgrade head") < script.index("python -m app.seed")
 
-
-def test_demo_data_can_be_switched_off():
-    job = of_kind(render(CHART, "--set", "seed.enabled=false"), "Job")[0]
-    script = container(job)["command"][2]
+def test_migration_job_only_migrates():
+    """Decision 030: no demo data in the service; make seed is the only source."""
+    script = container(migrate_job(render(CHART)))["command"][2]
     assert "alembic upgrade head" in script
-    assert "app.seed" not in script
+    assert "seed" not in script
 
 
 def test_pods_do_not_get_a_kubernetes_api_token(objects):

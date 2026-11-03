@@ -138,7 +138,7 @@ the first time `make deploy SERVICE=auth-service` is enough.
 | Piece              | Where                                                                                  | Who can read it                |
 | ------------------ | -------------------------------------------------------------------------------------- | ------------------------------ |
 | `auth-signing-key` | RSA 2048 key from `openssl genpkey`, file `/keys/private.pem` (mode `0440`, read-only) | the service pods only          |
-| `auth-admin`       | `email` (`AUTH_ADMIN_EMAIL`, default `admin@uni.example`) and a random `password`      | the migration Job only         |
+| `auth-admin`       | `email` (`AUTH_ADMIN_EMAIL`, default `admin@example.com`) and a random `password`      | the migration Job only         |
 | `postgres-auth`    | database password (Postgres chart)                                                     | service pods and migration Job |
 
 The migration hook Job runs `alembic upgrade head` and then `python -m app.bootstrap`, which

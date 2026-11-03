@@ -1,10 +1,10 @@
-"""Settings from environment variables. Docs: services/class-service/README.md."""
+"""Settings from environment variables. Docs: services/schedule-service/README.md."""
 
 import os
 
 
 def database_url() -> str:
-    """postgresql+psycopg://classes:<password>@postgres:5432/classes (built by the chart)."""
+    """postgresql+psycopg://schedule:<password>@postgres:5432/schedule (built by the chart)."""
     url = os.getenv("DATABASE_URL")
     if not url:
         raise RuntimeError("DATABASE_URL is not set")

@@ -18,7 +18,7 @@ counts:
 services:
   auth: http://auth-service:8000
   people: http://people-service:8000
-  class: http://class-service:8000
+  schedule: http://schedule-service:8000
 
 # Secrets, created by the Makefile, never by this chart (rule 8).
 secrets:

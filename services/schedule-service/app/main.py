@@ -1,4 +1,4 @@
-"""class-service HTTP API. Docs: services/class-service/README.md."""
+"""schedule-service HTTP API. Docs: services/schedule-service/README.md."""
 
 from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -10,7 +10,7 @@ from app.db import SessionDep
 from app.errors import ApiError, ErrorType
 from app.metrics import REQUESTS, UP
 
-app = FastAPI(title="class-service")
+app = FastAPI(title="schedule-service")
 errors.install(app)
 app.include_router(rooms.router)
 app.include_router(classes.router)

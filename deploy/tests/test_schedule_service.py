@@ -2,7 +2,7 @@ import pytest
 
 from helm import of_kind, pod_spec, render, secret_refs
 
-CHART = "class-service"
+CHART = "schedule-service"
 
 
 @pytest.fixture(scope="module")
@@ -34,8 +34,8 @@ def test_stateless_service_is_carbon_aware_with_two_replicas(objects):
 
 def test_service_reads_only_its_own_database_secret(objects):
     """Rule 2: a service never gets another service's password."""
-    assert secret_refs(deployment(objects)) == {"postgres-classes"}
-    assert secret_refs(migrate_job(objects)) == {"postgres-classes", "auth-admin"}  # seed login
+    assert secret_refs(deployment(objects)) == {"postgres-schedule"}
+    assert secret_refs(migrate_job(objects)) == {"postgres-schedule"}
 
 
 def test_password_is_not_written_into_the_url(objects):
@@ -57,15 +57,12 @@ def test_migrations_run_as_a_hook_before_the_new_pods(objects):
     assert set(hooks) == {"pre-install", "pre-upgrade"}
     assert pod_spec(job)["nodeSelector"] == {"role": "platform"}
 
-    script = container(job)["command"][2]
-    assert script.index("alembic upgrade head") < script.index("python -m app.seed")
 
-
-def test_demo_data_can_be_switched_off():
-    job = of_kind(render(CHART, "--set", "seed.enabled=false"), "Job")[0]
-    script = container(job)["command"][2]
+def test_migration_job_only_migrates():
+    """Decision 030: no demo data in the service; make seed is the only source."""
+    script = container(migrate_job(render(CHART)))["command"][2]
     assert "alembic upgrade head" in script
-    assert "app.seed" not in script
+    assert "seed" not in script
 
 
 def test_pods_do_not_get_a_kubernetes_api_token(objects):
@@ -95,14 +92,11 @@ def test_placement_is_left_to_the_region_scheduler(objects):
     assert "affinity" not in spec and "nodeSelector" not in spec
 
 
-def test_admin_login_is_only_in_the_seed_job_and_optional(objects):
-    """Decision 024: the service pods never see the admin password; a missing Secret must not
-    block the release (the classes are skipped instead)."""
-    names = {e["name"] for e in container(deployment(objects))["env"]}
-    assert not names & {"AUTH_ADMIN_EMAIL", "AUTH_ADMIN_PASSWORD"}
-    env = {e["name"]: e for e in container(migrate_job(objects))["env"]}
-    for name in ("AUTH_ADMIN_EMAIL", "AUTH_ADMIN_PASSWORD"):
-        assert env[name]["valueFrom"]["secretKeyRef"]["optional"] is True
+def test_no_pod_sees_the_admin_login(objects):
+    """Decision 030: without a demo seed, neither the service nor its Job needs the admin."""
+    for workload in (deployment(objects), migrate_job(objects)):
+        names = {e["name"] for e in container(workload)["env"]}
+        assert not names & {"AUTH_ADMIN_EMAIL", "AUTH_ADMIN_PASSWORD"}
 
 
 def test_service_knows_where_auth_service_is(objects):

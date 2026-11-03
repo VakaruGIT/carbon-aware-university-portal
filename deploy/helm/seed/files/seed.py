@@ -1,13 +1,14 @@
 """Many test users through the service APIs (decision 027). Standard library only: it runs from a
 ConfigMap on the plain python image.
 
-Creates students and teachers (people-service), rooms and classes (class-service) and one login
+Creates students and teachers (people-service), rooms and classes (schedule-service) and one login
 per person plus a few admins (auth-service), as the first admin. Only what is missing is added,
 so it can run again. Settings come from the environment (see deploy/helm/seed/values.yaml).
 """
 
 import json
 import os
+import random
 import sys
 import urllib.error
 import urllib.request
@@ -16,7 +17,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
-DOMAIN = "seed.example"  # reserved for examples: never a real mailbox
+DOMAIN = "example.com"  # reserved for examples (RFC 2606): never a real mailbox
 PAGE = 200  # the largest page every service accepts
 
 # ASCII only, so e-mail addresses need no transliteration.
@@ -93,28 +94,39 @@ class Lesson:
     end_time: str
 
 
-def _name(i: int) -> tuple[str, str]:
-    first = FIRST_NAMES[i % len(FIRST_NAMES)]
-    last = LAST_NAMES[(i // len(FIRST_NAMES)) % len(LAST_NAMES)]
-    return first, last
+def name_pairs() -> list[tuple[str, str]]:
+    """Every (first, last) combination once, in a fixed shuffled order: the same on every run
+    and in every Python version (seeded `random.Random`). Students take the first ones,
+    teachers the next, so no two people share a full name (decision 030)."""
+    pairs = [(first, last) for last in LAST_NAMES for first in FIRST_NAMES]
+    random.Random(2026).shuffle(pairs)
+    return pairs
+
+
+def _email(first: str, last: str) -> str:
+    return f"{first}.{last}@{DOMAIN}".lower()
+
+
+def _people(count: int, skip: int) -> list[tuple[str, str]]:
+    pairs = name_pairs()
+    if skip + count > len(pairs):
+        raise SeedError(f"only {len(pairs)} unique names: add first or last names for more people")
+    return pairs[skip : skip + count]
 
 
 def students(count: int) -> list[Person]:
-    people = []
-    for i in range(count):
-        first, last = _name(i)
-        email = f"{first}.{last}.{i + 1}@{DOMAIN}".lower()
-        people.append(Person(f"{first} {last}", email, GROUPS[i % len(GROUPS)]))
-    return people
+    return [
+        Person(f"{first} {last}", _email(first, last), GROUPS[i % len(GROUPS)])
+        for i, (first, last) in enumerate(_people(count, 0))
+    ]
 
 
-def teachers(count: int) -> list[Person]:
-    people = []
-    for i in range(count):
-        first, last = _name(i * 7 + 3)  # other names than the first students
-        email = f"{first}.{last}.t{i + 1}@{DOMAIN}".lower()
-        people.append(Person(f"Dr. {first} {last}", email, DEPARTMENTS[i % len(DEPARTMENTS)]))
-    return people
+def teachers(count: int, after_students: int = 300) -> list[Person]:
+    """Names after the first `after_students` pairs, so teachers never share a student's name."""
+    return [
+        Person(f"Dr. {first} {last}", _email(first, last), DEPARTMENTS[i % len(DEPARTMENTS)])
+        for i, (first, last) in enumerate(_people(count, after_students))
+    ]
 
 
 def admin_emails(count: int) -> list[str]:
@@ -185,18 +197,27 @@ def urllib_send(method: str, url: str, body: dict | None, token: str | None) -> 
 
 
 class Api:
-    """Calls as the first admin. A 401 (the 15 min token expired) logs in again once."""
+    """Calls as the first admin. A 401 (the 15 min token expired) logs in again once.
 
-    def __init__(self, send: Send, auth_url: str, email: str, password: str):
-        self.send, self.auth_url = send, auth_url
-        self.credentials = {"email": email, "password": password}
+    `passwords` are tried in order: the one from the Secret `auth-admin`, then the seed
+    password, which a previous `make seed SEED_PASSWORD=...` may have given the first admin
+    before the Secret was updated (decision 030)."""
+
+    def __init__(self, send: Send, auth_url: str, email: str, passwords: list[str]):
+        self.send, self.auth_url, self.email = send, auth_url, email
+        self.passwords = [p for p in dict.fromkeys(passwords) if p]
         self.token = self.login()
 
     def login(self) -> str:
-        status, body = self.send("POST", f"{self.auth_url}/login", self.credentials, None)
-        if status != 200 or not isinstance(body, dict) or "access_token" not in body:
-            raise SeedError(f"admin login failed (status {status}): check the Secret auth-admin")
-        return body["access_token"]
+        status = 0
+        for password in self.passwords:
+            credentials = {"email": self.email, "password": password}
+            status, body = self.send("POST", f"{self.auth_url}/login", credentials, None)
+            if status == 200 and isinstance(body, dict) and "access_token" in body:
+                self.passwords.remove(password)
+                self.passwords.insert(0, password)  # the next login tries the working one first
+                return body["access_token"]
+        raise SeedError(f"admin login failed (status {status}): check the Secret auth-admin")
 
     def call(self, method: str, url: str, body: dict | None = None) -> tuple[int, object]:
         status, data = self.send(method, url, body, self.token)
@@ -250,7 +271,7 @@ def ensure(
 class Settings:
     auth_url: str
     people_url: str
-    class_url: str
+    schedule_url: str
     admin_email: str
     admin_password: str
     seed_password: str
@@ -270,7 +291,7 @@ class Settings:
             return cls(
                 auth_url=env["AUTH_SERVICE_URL"].rstrip("/"),
                 people_url=env["PEOPLE_SERVICE_URL"].rstrip("/"),
-                class_url=env["CLASS_SERVICE_URL"].rstrip("/"),
+                schedule_url=env["SCHEDULE_SERVICE_URL"].rstrip("/"),
                 admin_email=env["AUTH_ADMIN_EMAIL"],
                 admin_password=env["AUTH_ADMIN_PASSWORD"],
                 seed_password=env["SEED_PASSWORD"],
@@ -293,10 +314,16 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
     """Seed everything; returns the outcome counts per kind."""
     if len(settings.seed_password) < 10:
         raise SeedError("SEED_PASSWORD must have at least 10 characters (auth-service rule)")
-    api = Api(send, settings.auth_url, settings.admin_email, settings.admin_password)
+    api = Api(
+        send,
+        settings.auth_url,
+        settings.admin_email,
+        [settings.admin_password, settings.seed_password],
+    )
     report = {kind: Counter() for kind in Kind}
-    people, klass = settings.people_url, settings.class_url
-    student_list, teacher_list = students(settings.students), teachers(settings.teachers)
+    people, klass = settings.people_url, settings.schedule_url
+    student_list = students(settings.students)
+    teacher_list = teachers(settings.teachers, after_students=settings.students)
     room_list = rooms(settings.rooms)
     lesson_list = lessons(settings.classes, teacher_list, room_list)
 
@@ -365,21 +392,38 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
     ensure(wanted, existing, lambda b: api.call("POST", users, b), report[Kind.LOGIN])
     if settings.reset_passwords:
         print("resetting the password of existing seed logins ...", flush=True)
-        reset_passwords(api, users, known_users, settings.seed_password, report[Kind.LOGIN])
+        reset_passwords(
+            api,
+            users,
+            known_users,
+            settings.seed_password,
+            settings.admin_email,
+            report[Kind.LOGIN],
+        )
     return report
 
 
 def reset_passwords(
-    api: Api, users_url: str, known: dict[str, str], password: str, counts: Counter
+    api: Api,
+    users_url: str,
+    known: dict[str, str],
+    password: str,
+    first_admin: str,
+    counts: Counter,
 ) -> None:
-    """Give every login of the seed domain that existed before this run the new password.
-    Other users (the first admin, real accounts) are never touched (decision 028)."""
-    for email, user_id in known.items():
-        if not email.endswith(f"@{DOMAIN}"):
-            continue
-        status, _ = api.call("PATCH", f"{users_url}/{user_id}", {"password": password})
+    """Give the new password to every login of the seed domain that existed before this run,
+    and to the first admin, last (decisions 028, 030). Nobody else is touched."""
+    first_admin = first_admin.lower()
+    targets = sorted(
+        (email for email in known if email.endswith(f"@{DOMAIN}") or email == first_admin),
+        key=lambda email: email == first_admin,  # the seed's own login changes last
+    )
+    for email in targets:
+        status, _ = api.call("PATCH", f"{users_url}/{known[email]}", {"password": password})
         if status == 200:
             counts[Outcome.UPDATED] += 1
+            if email == first_admin:
+                api.passwords.insert(0, password)  # later re-logins use the new password
         else:
             counts[Outcome.FAILED] += 1
             print(f"  failed ({status}): new password for {email}", flush=True)
@@ -398,7 +442,7 @@ def main() -> int:
     print("summary:")
     for kind, counts in report.items():
         print(f"  {kind:9} " + ", ".join(f"{o}: {counts[o]}" for o in Outcome))
-    print(f"logins use the domain @{DOMAIN} and the password in Secret seed-users (make passwords)")
+    print(f"logins: firstname.lastname@{DOMAIN}, password in Secret seed-users (make passwords)")
     return 1 if any(counts[Outcome.FAILED] for counts in report.values()) else 0
 
 

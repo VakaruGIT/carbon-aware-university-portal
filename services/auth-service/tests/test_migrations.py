@@ -53,8 +53,8 @@ def test_upgrade_from_empty_creates_both_tables_and_downgrade_removes_them(serve
 
 
 def test_email_is_unique_ignoring_case(db):
-    add_user(db, "ana@uni.example")
-    for duplicate in ("ana@uni.example", "ANA@Uni.Example"):
+    add_user(db, "ana@example.com")
+    for duplicate in ("ana@example.com", "ANA@Example.Com"):
         with pytest.raises(psycopg.errors.UniqueViolation) as error:
             add_user(db, duplicate)
         assert error.value.diag.constraint_name == "uq_users_email"
@@ -62,12 +62,12 @@ def test_email_is_unique_ignoring_case(db):
 
 def test_unknown_role_is_rejected(db):
     with pytest.raises(psycopg.errors.CheckViolation):
-        add_user(db, "eve@uni.example", role="superuser")
+        add_user(db, "eve@example.com", role="superuser")
 
 
 def test_deleting_a_user_deletes_their_refresh_tokens(db):
     """Otherwise a deleted user could keep getting new access tokens."""
-    user_id = add_user(db, "ana@uni.example")
+    user_id = add_user(db, "ana@example.com")
     db.execute(
         "insert into refresh_tokens (user_id, token_hash, expires_at) "
         "values (%s, %s, now() + interval '7 days')",

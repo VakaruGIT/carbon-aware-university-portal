@@ -14,9 +14,9 @@ test("login keeps the refresh token in sessionStorage only, never the access tok
     "POST /login": () => json(200, pair(PORTAL.role)),
     "GET /me": () => json(200, me()),
   });
-  const user = await createSession().signIn("ana@uni.example", "correct horse battery");
+  const user = await createSession().signIn("ana@example.com", "correct horse battery");
 
-  expect(user.email).toBe("ana@uni.example");
+  expect(user.email).toBe("ana@example.com");
   expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-1");
   expect(localStorage.length).toBe(0);
   const stored = JSON.stringify({ ...sessionStorage });
@@ -26,7 +26,7 @@ test("login keeps the refresh token in sessionStorage only, never the access tok
 test("a wrong password is an error and nothing is stored", async () => {
   const calls = fakeAuthService({ "POST /login": () => problem(401) });
 
-  await expect(createSession().signIn("ana@uni.example", "nope")).rejects.toMatchObject({
+  await expect(createSession().signIn("ana@example.com", "nope")).rejects.toMatchObject({
     status: 401,
   });
   expect(sessionStorage.length).toBe(0);
@@ -39,7 +39,7 @@ test.each(OTHER_ROLES)("a %s login is refused and logged out", async (role) => {
     "POST /logout": () => new Response(null, { status: 204 }),
   });
 
-  await expect(createSession().signIn("x@uni.example", "password-123")).rejects.toBeInstanceOf(
+  await expect(createSession().signIn("x@example.com", "password-123")).rejects.toBeInstanceOf(
     WrongRoleError,
   );
   expect(sessionStorage.length).toBe(0);
@@ -57,7 +57,7 @@ test("a reload restores the session through /refresh and stores the new pair", a
 
   const user = await createSession().currentUser();
 
-  expect(user.email).toBe("ana@uni.example");
+  expect(user.email).toBe("ana@example.com");
   expect(calls[0].body).toEqual({ refresh_token: "refresh-old" });
   expect(calls[1].authorization).toBe("Bearer access-2");
   expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-2"); // refresh tokens work once
@@ -104,7 +104,7 @@ test("two parallel 401s trigger one refresh", async () => {
       expired && call.authorization === "Bearer access-1" ? problem(401) : json(200, me()),
   });
   const session = createSession();
-  await session.signIn("ana@uni.example", "password-123");
+  await session.signIn("ana@example.com", "password-123");
   expired = true; // the 15 minutes are over: access-1 is no longer accepted
 
   const [a, b] = await Promise.all([session.currentUser(), session.currentUser()]);
@@ -183,7 +183,7 @@ test("a late 401 after another call already refreshed does not rotate the token 
     },
   });
   const session = createSession();
-  await session.signIn("ana@uni.example", "password-123");
+  await session.signIn("ana@example.com", "password-123");
   expired = true;
 
   const [a, b] = await Promise.all([session.currentUser(), session.currentUser()]);
@@ -198,7 +198,7 @@ test("a 200 that is not JSON is an error, not a null user", async () => {
     "POST /login": () => new Response("<html>proxy error</html>", { status: 200 }),
   });
 
-  await expect(createSession().signIn("ana@uni.example", "password-123")).rejects.toMatchObject({
+  await expect(createSession().signIn("ana@example.com", "password-123")).rejects.toMatchObject({
     type: "bad_response",
   });
   expect(sessionStorage.length).toBe(0);
@@ -211,7 +211,7 @@ test("if the profile cannot be loaded after login, no half session is left", asy
     "POST /logout": () => new Response(null, { status: 204 }),
   });
 
-  await expect(createSession().signIn("ana@uni.example", "password-123")).rejects.toMatchObject({
+  await expect(createSession().signIn("ana@example.com", "password-123")).rejects.toMatchObject({
     status: 502,
   });
   expect(sessionStorage.length).toBe(0);
@@ -235,7 +235,7 @@ test("blocked browser storage falls back to memory instead of crashing", () => {
 test("a 204 without a body from a route that must answer with JSON is an error", async () => {
   fakeAuthService({ "POST /login": () => new Response(null, { status: 204 }) });
 
-  await expect(createSession().signIn("ana@uni.example", "password-123")).rejects.toMatchObject({
+  await expect(createSession().signIn("ana@example.com", "password-123")).rejects.toMatchObject({
     type: "bad_response",
   });
   expect(sessionStorage.length).toBe(0);

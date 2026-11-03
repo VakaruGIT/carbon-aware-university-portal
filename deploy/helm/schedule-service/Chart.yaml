@@ -1,5 +1,5 @@
 apiVersion: v2
-name: class-service
+name: schedule-service
 description: Rooms and weekly classes, carbon-aware, data in PostgreSQL
 type: application
 version: 0.1.0

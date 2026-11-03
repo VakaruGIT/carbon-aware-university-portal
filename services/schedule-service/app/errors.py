@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-log = logging.getLogger("class-service")
+log = logging.getLogger("schedule-service")
 
 
 class ErrorType(StrEnum):

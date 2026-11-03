@@ -302,7 +302,7 @@ def test_ready_and_unexpected_error(client, monkeypatch):
     response = client.get("/rooms")
     body = assert_problem(response, 500, "internal_error")
     assert "secret" not in response.text and "internals" not in body["detail"]
-    assert 'class_requests_total{method="GET",route="/rooms",status="500"}' in (
+    assert 'schedule_requests_total{method="GET",route="/rooms",status="500"}' in (
         client.get("/metrics").text
     )
 

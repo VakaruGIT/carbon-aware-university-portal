@@ -1,13 +1,16 @@
 # seed
 
-`make seed` adds **many test users of every role** ([decision 027](../../../docs/decisions/027-make-seed.md)):
+`make seed` is the **only source of test data** ([decisions 027](../../../docs/decisions/027-make-seed.md),
+[030](../../../docs/decisions/030-one-seed.md)): the services start empty and carry no demo seed.
+Every student and teacher has a different full name and the e-mail
+`firstname.lastname@example.com`; seed admins are `admin.1@example.com` … `admin.3@example.com`.
 
 | Data     | Default | Created with                                                                             |
 | -------- | ------: | ---------------------------------------------------------------------------------------- |
 | students |     300 | people-service `POST /students` (10 groups)                                              |
 | teachers |      30 | people-service `POST /teachers` (6 departments)                                          |
-| rooms    |      20 | class-service `POST /rooms`                                                              |
-| classes  |      60 | class-service `POST /classes`, never two in a room or for a teacher at once              |
+| rooms    |      20 | schedule-service `POST /rooms`                                                           |
+| classes  |      60 | schedule-service `POST /classes`, never two in a room or for a teacher at once           |
 | logins   |     333 | auth-service `POST /users`: every student and teacher (linked by `person_id`) + 3 admins |
 
 Everything goes **through the service APIs**, logged in as the first admin (rule 2: no script
@@ -29,13 +32,13 @@ make seed SEED_PASSWORD=adminadmin   # at least 10 characters (auth-service rule
 ```
 
 This replaces the Secret `seed-users` and gives the new password to every existing
-`@seed.example` login too (one `PATCH /users/{id}` each, about 40 s; the summary counts them as
-`updated`). Other users, such as the first admin, are never changed. Without `SEED_PASSWORD` the
-password stays as it is.
+`@example.com` login too (one `PATCH /users/{id}` each, about 40 s; the summary counts them as
+`updated`). The **first admin** (`admin@example.com`) gets it as well, last, and `make seed` then
+updates the Secret `auth-admin` (decision 030). Without `SEED_PASSWORD` no password changes.
 
-Log in as any seed user with that password, e.g. in the Student UI
-`ana.popescu.1@seed.example`, in the Teacher UI `andrei.popescu.t1@seed.example` (the list:
-`GET /api/people/students` or `/teachers` as admin), or `admin.1@seed.example`.
+Log in with that password, e.g. in the Student UI `ioana.moldovan@example.com`, in the Teacher UI
+`tudor.dinu@example.com` (the full list: `GET /api/people/students` or `/teachers` as admin), or
+`admin@example.com`.
 
 `make seed` can run again: what exists already is skipped (matched by e-mail, room name, class
 name), so a second run adds nothing and fills gaps after a failed run. The last lines of the Job

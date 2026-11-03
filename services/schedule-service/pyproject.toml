@@ -1,5 +1,5 @@
 [project]
-name = "class-service"
+name = "schedule-service"
 version = "0.1.0"
 description = "Rooms and weekly classes of the university portal"
 requires-python = ">=3.12,<3.13"
