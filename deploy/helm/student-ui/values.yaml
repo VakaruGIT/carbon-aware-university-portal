@@ -1,0 +1,28 @@
+# Settings for the student-ui chart. Docs: services/student-ui/README.md
+
+image:
+  repository: student-ui # CD: ghcr.io/dumitrulunic/student-ui
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8080 # nginx-unprivileged listens here
+
+# 2 pods: one keeps answering while the other moves to a new region.
+replicas: 2
+
+# https://student.localhost:8443 through the k3s Traefik (the k3d host port is bound to 127.0.0.1).
+# The same host must be in deploy/helm/gateway/values.yaml `hosts` (API routes, HTTP redirect).
+ingress:
+  enabled: true
+  className: traefik
+  host: student.localhost
+
+# No nodeSelector / affinity here on purpose: the region-scheduler owns placement
+# (CLAUDE.md rule 6).
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 32Mi
+  limits:
+    memory: 128Mi

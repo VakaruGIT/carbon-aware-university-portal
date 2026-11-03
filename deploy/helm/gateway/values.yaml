@@ -3,9 +3,10 @@
 className: traefik
 
 # UI hosts that carry the /api routes: the browser calls the page's own origin, so no service
-# needs CORS. Steps 19-20 add student.localhost and admin.localhost here.
+# needs CORS. Step 20 adds admin.localhost here.
 hosts:
   - teacher.localhost
+  - student.localhost
 
 # k3d maps 127.0.0.1:8443 to Traefik's 443; http:// on 127.0.0.1:8080 is redirected here.
 httpsPort: 8443

@@ -6,7 +6,7 @@ from helm import of_kind, render
 
 CHART = "gateway"
 NAMESPACE = "carbon-portal"
-UI_HOSTS = ["teacher.localhost"]
+UI_HOSTS = ["teacher.localhost", "student.localhost"]
 
 # The whole public API, (outside path, pathType, Service). A new public route is added here
 # on purpose, in the same PR as the gateway change.
