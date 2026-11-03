@@ -1,0 +1,242 @@
+import { vi } from "vitest";
+
+import { ApiError } from "../src/auth/api";
+import { REFRESH_KEY, WrongRoleError, browserStore, createSession } from "../src/auth/session";
+import { count, fakeAuthService, json, me, pair, problem } from "./helpers";
+import { OTHER_ROLES, PORTAL } from "../src/portal";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+test("login keeps the refresh token in sessionStorage only, never the access token", async () => {
+  fakeAuthService({
+    "POST /login": () => json(200, pair(PORTAL.role)),
+    "GET /me": () => json(200, me()),
+  });
+  const user = await createSession().signIn("ana@uni.example", "correct horse battery");
+
+  expect(user.email).toBe("ana@uni.example");
+  expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-1");
+  expect(localStorage.length).toBe(0);
+  const stored = JSON.stringify({ ...sessionStorage });
+  expect(stored).not.toContain("access-1");
+});
+
+test("a wrong password is an error and nothing is stored", async () => {
+  const calls = fakeAuthService({ "POST /login": () => problem(401) });
+
+  await expect(createSession().signIn("ana@uni.example", "nope")).rejects.toMatchObject({
+    status: 401,
+  });
+  expect(sessionStorage.length).toBe(0);
+  expect(count(calls, "POST", "/login")).toBe(1); // /login is never retried
+});
+
+test.each(OTHER_ROLES)("a %s login is refused and logged out", async (role) => {
+  const calls = fakeAuthService({
+    "POST /login": () => json(200, pair(role)),
+    "POST /logout": () => new Response(null, { status: 204 }),
+  });
+
+  await expect(createSession().signIn("x@uni.example", "password-123")).rejects.toBeInstanceOf(
+    WrongRoleError,
+  );
+  expect(sessionStorage.length).toBe(0);
+  const logout = calls.find((c) => c.path === "/logout");
+  expect(logout?.body).toEqual({ refresh_token: "refresh-1" });
+  expect(count(calls, "GET", "/me")).toBe(0);
+});
+
+test("a reload restores the session through /refresh and stores the new pair", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  const calls = fakeAuthService({
+    "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
+    "GET /me": () => json(200, me()),
+  });
+
+  const user = await createSession().currentUser();
+
+  expect(user.email).toBe("ana@uni.example");
+  expect(calls[0].body).toEqual({ refresh_token: "refresh-old" });
+  expect(calls[1].authorization).toBe("Bearer access-2");
+  expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-2"); // refresh tokens work once
+});
+
+test("a restored session of another role is logged out", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  const calls = fakeAuthService({
+    "POST /refresh": () => json(200, pair(OTHER_ROLES[0], 2)),
+    "POST /logout": () => new Response(null, { status: 204 }),
+  });
+
+  await expect(createSession().currentUser()).rejects.toBeInstanceOf(WrongRoleError);
+  expect(sessionStorage.length).toBe(0);
+  expect(calls.find((c) => c.path === "/logout")?.body).toEqual({ refresh_token: "refresh-2" });
+});
+
+test("a failed refresh removes the stored token and is not retried", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-used");
+  const calls = fakeAuthService({ "POST /refresh": () => problem(401) });
+
+  await expect(createSession().currentUser()).rejects.toMatchObject({ status: 401 });
+  expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+  expect(count(calls, "POST", "/refresh")).toBe(1);
+});
+
+test("a network error keeps the stored token so a later reload can try again", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
+
+  await expect(createSession().currentUser()).rejects.toMatchObject({ status: 0 });
+  expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-old");
+});
+
+test("two parallel 401s trigger one refresh", async () => {
+  let expired = false;
+  const calls = fakeAuthService({
+    "POST /login": () => json(200, pair(PORTAL.role, 1)),
+    "POST /refresh": async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return json(200, pair(PORTAL.role, 2));
+    },
+    "GET /me": (call) =>
+      expired && call.authorization === "Bearer access-1" ? problem(401) : json(200, me()),
+  });
+  const session = createSession();
+  await session.signIn("ana@uni.example", "password-123");
+  expired = true; // the 15 minutes are over: access-1 is no longer accepted
+
+  const [a, b] = await Promise.all([session.currentUser(), session.currentUser()]);
+
+  expect(a.email).toBe(b.email);
+  expect(count(calls, "POST", "/refresh")).toBe(1);
+  expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-2");
+});
+
+test("a second 401 after the refresh is an error, not a loop", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+  const calls = fakeAuthService({
+    "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
+    "GET /me": () => problem(401),
+  });
+
+  await expect(createSession().currentUser()).rejects.toBeInstanceOf(ApiError);
+  expect(count(calls, "POST", "/refresh")).toBe(2); // the restore, one retry after the 401, stop
+  expect(count(calls, "GET", "/me")).toBe(2);
+});
+
+test("logout calls /logout and clears the session even if the call fails", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
+
+  await createSession().signOut();
+
+  expect(sessionStorage.length).toBe(0);
+});
+
+test("logout sends the stored refresh token", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+  const calls = fakeAuthService({ "POST /logout": () => new Response(null, { status: 204 }) });
+
+  await createSession().signOut();
+
+  expect(calls[0].body).toEqual({ refresh_token: "refresh-1" });
+  expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+});
+
+test("logging out while a refresh is running does not bring the session back", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+  const calls = fakeAuthService({
+    "POST /refresh": async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return json(200, pair(PORTAL.role, 2));
+    },
+    "GET /me": () => json(200, me()),
+    "POST /logout": () => new Response(null, { status: 204 }),
+  });
+  const session = createSession();
+
+  const restoring = session.currentUser().catch(() => null);
+  await session.signOut();
+  await restoring;
+
+  expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+  // the token the refresh issued is the one that is revoked
+  expect(calls.find((c) => c.path === "/logout")?.body).toEqual({ refresh_token: "refresh-2" });
+});
+
+test("a late 401 after another call already refreshed does not rotate the token again", async () => {
+  let expired = false;
+  let stale = 0; // calls that were sent with the expired access token
+  const calls = fakeAuthService({
+    "POST /login": () => json(200, pair(PORTAL.role, 1)),
+    "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
+    "GET /me": async (call) => {
+      if (expired && call.authorization === "Bearer access-1") {
+        stale += 1;
+        // the first call is rejected at once, the second one only after the refresh is done
+        await new Promise((resolve) => setTimeout(resolve, stale === 1 ? 5 : 80));
+        return problem(401);
+      }
+      return json(200, me());
+    },
+  });
+  const session = createSession();
+  await session.signIn("ana@uni.example", "password-123");
+  expired = true;
+
+  const [a, b] = await Promise.all([session.currentUser(), session.currentUser()]);
+
+  expect(a.email).toBe(b.email);
+  expect(stale).toBe(2);
+  expect(count(calls, "POST", "/refresh")).toBe(1);
+});
+
+test("a 200 that is not JSON is an error, not a null user", async () => {
+  fakeAuthService({
+    "POST /login": () => new Response("<html>proxy error</html>", { status: 200 }),
+  });
+
+  await expect(createSession().signIn("ana@uni.example", "password-123")).rejects.toMatchObject({
+    type: "bad_response",
+  });
+  expect(sessionStorage.length).toBe(0);
+});
+
+test("if the profile cannot be loaded after login, no half session is left", async () => {
+  const calls = fakeAuthService({
+    "POST /login": () => json(200, pair(PORTAL.role)),
+    "GET /me": () => problem(500, "internal_error"),
+    "POST /logout": () => new Response(null, { status: 204 }),
+  });
+
+  await expect(createSession().signIn("ana@uni.example", "password-123")).rejects.toMatchObject({
+    status: 502,
+  });
+  expect(sessionStorage.length).toBe(0);
+  expect(count(calls, "POST", "/logout")).toBe(1);
+});
+
+test("blocked browser storage falls back to memory instead of crashing", () => {
+  vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+
+  const store = browserStore();
+  store.setItem(REFRESH_KEY, "refresh-1");
+
+  expect(store.getItem(REFRESH_KEY)).toBe("refresh-1");
+  store.removeItem(REFRESH_KEY);
+  expect(store.getItem(REFRESH_KEY)).toBeNull();
+  vi.restoreAllMocks();
+});
+
+test("a 204 without a body from a route that must answer with JSON is an error", async () => {
+  fakeAuthService({ "POST /login": () => new Response(null, { status: 204 }) });
+
+  await expect(createSession().signIn("ana@uni.example", "password-123")).rejects.toMatchObject({
+    type: "bad_response",
+  });
+  expect(sessionStorage.length).toBe(0);
+});
