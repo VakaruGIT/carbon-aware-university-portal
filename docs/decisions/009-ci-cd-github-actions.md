@@ -1,6 +1,6 @@
 # 009. GitHub Actions CI + self-hosted runner CD
 
-- Status: Accepted
+- Status: Accepted, branch flow replaced by [033](033-squash-merge.md)
 - Date: 2026-10-20
 
 ## Context

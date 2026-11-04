@@ -116,7 +116,7 @@ UC12 was added after UC7–UC11 were planned.
 - **Realizes:** F9, F10 ([spec](spec.md)).
 - **Flow:**
   1. Developer opens a PR → CI runs ruff + pytest + Docker build.
-  2. PR merged to main (merge commit) → CI repeats and pushes images
+  2. PR squash-merged to main (one commit, decision 033) → CI repeats and pushes images
      `ghcr.io/dumitrulunic/<service>:<sha>` to GHCR.
   3. CD workflow on the self-hosted runner runs `helm upgrade --install` with the
      new tag and waits for the rollout.

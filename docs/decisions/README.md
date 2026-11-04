@@ -14,7 +14,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 006 | [Region score and anti-flapping rules](006-region-score-anti-flapping.md)                                               | Accepted                                |
 | 007 | [Only stateless services move](007-stateless-moves-stateful-home.md)                                                    | Accepted                                |
 | 008 | [Estimate energy from CPU usage instead of Kepler](008-energy-estimation-not-kepler.md)                                 | Accepted                                |
-| 009 | [GitHub Actions CI + self-hosted runner CD](009-ci-cd-github-actions.md)                                                | Accepted                                |
+| 009 | [GitHub Actions CI + self-hosted runner CD](009-ci-cd-github-actions.md)                                                | Accepted, branch flow replaced by 033   |
 | 010 | [RabbitMQ instead of Kafka](010-rabbitmq-not-kafka.md)                                                                  | Accepted                                |
 | 011 | [Plain Python scheduler loop, no CRD/KEDA yet](011-plain-scheduler-loop.md)                                             | Accepted                                |
 | 012 | [HTTP/REST (JSON) between services, not gRPC](012-http-rest-between-services.md)                                        | Accepted                                |
@@ -38,6 +38,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 030 | [One seed for the whole app, unique names, `@example.com`](030-one-seed.md)                                             | Accepted                                |
 | 031 | [curriculum-service: programmes, subjects, semesters, courses, enrolments](031-curriculum-service.md)                   | Accepted                                |
 | 032 | [schedule-service: classes belong to a course, no overlaps, 180-minute sessions](032-schedule-on-courses.md)            | Accepted                                |
+| 033 | [Squash merge into `main`](033-squash-merge.md)                                                                         | Accepted                                |
 
 ## Template
 

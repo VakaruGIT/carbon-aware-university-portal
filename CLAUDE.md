@@ -117,11 +117,12 @@ service's `pyproject.toml` (ruff). Editors and formatters must follow them.
   merging a pull request. And never co-author yourself -- the user is the only author of commits.
 - **New feature = new branch** from up-to-date `main`, named `<type>/<short-name>`,
   e.g. `feat/carbon-service`, `docs/initial-docs`, `ci/github-actions`.
-- **Big feature = multiple commits.** Split work into small, logical commits (e.g.
-  docs → code → tests → chart). Each commit builds and passes tests on its own. No
-  "everything" commits.
-- Open a PR to `main` and merge with a **merge commit** (no squash), so the small
-  commits stay visible in history. Delete the branch after merge.
+- **Big feature = multiple commits on the branch.** Split work into small, logical commits
+  (e.g. docs → code → tests → chart). Each commit builds and passes tests on its own. No
+  "everything" commits. They are reviewed in the PR.
+- Open a PR to `main` and merge with **"Squash and merge"**: one commit per PR on `main`,
+  titled like the PR (conventional commit + PR number). Delete the branch after merge
+  ([decision 033](docs/decisions/033-squash-merge.md)).
 - CI runs on PRs and on merges to `main`; CD (deploy to local k3d) runs on `main`
   via the self-hosted runner.
 - Conventional commits: `feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor:`.
