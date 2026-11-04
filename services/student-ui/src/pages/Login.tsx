@@ -1,9 +1,15 @@
 import { type FormEvent, useState } from "react";
 
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
 import type { Me } from "../auth/types";
 import type { Session } from "../auth/session";
+import Brand from "../components/Brand";
 import { describe } from "../messages";
-import { PORTAL } from "../portal";
 
 interface Props {
   session: Session;
@@ -35,36 +41,45 @@ export default function Login({ session, notice, onSignedIn }: Props) {
   const message = error ?? notice;
 
   return (
-    <main className="card">
-      <h1>{PORTAL.title}</h1>
-      {message && <p role="alert">{message}</p>}
-      <form onSubmit={submit}>
-        <label>
-          E-mail
-          <input
-            type="email"
-            name="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-        <button type="submit" disabled={busy}>
-          Log in
-        </button>
-      </form>
+    <main className="grid min-h-screen place-items-center p-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader className="justify-items-center">
+          <h1 className="sr-only">Log in</h1>
+          <Brand size="lg" />
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={submit} className="grid gap-4">
+            {message && <Alert variant="destructive">{message}</Alert>}
+            <div className="grid gap-2">
+              <Label htmlFor="email">E-mail</Label>
+              <Input
+                id="email"
+                type="email"
+                name="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </div>
+            <Button type="submit" disabled={busy} className="w-full">
+              Log in
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </main>
   );
 }

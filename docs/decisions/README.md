@@ -39,6 +39,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 031 | [curriculum-service: programmes, subjects, semesters, courses, enrolments](031-curriculum-service.md)                   | Accepted                                |
 | 032 | [schedule-service: classes belong to a course, no overlaps, 180-minute sessions](032-schedule-on-courses.md)            | Accepted                                |
 | 033 | [Squash merge into `main`](033-squash-merge.md)                                                                         | Accepted                                |
+| 034 | [Design system: RMO look, Tailwind v4 and shadcn/ui in the React UIs](034-design-system.md)                             | Accepted                                |
 
 ## Template
 

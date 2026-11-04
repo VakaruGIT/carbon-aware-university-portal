@@ -18,11 +18,13 @@ regions by the region-scheduler, 2 replicas.
 
 ## Screens and flow
 
-| Screen | When                                       | What it shows                                          |
-| ------ | ------------------------------------------ | ------------------------------------------------------ |
-| Login  | no session                                 | e-mail, password, "Log in"; an error text on failure   |
-| Me     | logged in as a `teacher`                   | "Logged in as `<email>` · teacher", a "Log out" button |
-| Denied | login worked but the role is not `teacher` | "This portal is for teachers." and the login form      |
+Look and components: [design system](../../docs/design-system.md) (decision 034).
+
+| Screen | When                                       | What it shows                                                                                          |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Login  | no session                                 | centered card: logo, "RMO University", portal name, e-mail, password, "Log in"; a red alert on failure |
+| Me     | logged in as a `teacher`                   | top bar (logo, name, e-mail, "Log out"), a welcome card: "Logged in as teacher"                        |
+| Denied | login worked but the role is not `teacher` | "This portal is for teachers." and the login form                                                      |
 
 1. **Log in:** `POST /api/auth/login` with e-mail and password. `401` → "Wrong e-mail or
    password" (the same text for both, as auth-service). Other errors → "Try again later".
@@ -102,14 +104,20 @@ services/teacher-ui/
   Dockerfile  .dockerignore  nginx.conf  security-headers.conf  package.json  package-lock.json
   tsconfig.json  vite.config.ts  index.html
   src/
-    main.tsx  App.tsx  index.css # picks the screen from the session state
+    main.tsx  App.tsx            # picks the screen from the session state
+    index.css                    # design tokens, Tailwind, font (decision 034)
+    lib/utils.ts                 # cn(): joins Tailwind classes
+    components/ui/               # shadcn/ui: button, input, label, card, alert
+    components/Brand.tsx         # logo, "RMO University", portal name
+    components/AppShell.tsx      # top bar and content column after login
     portal.ts                    # role, title, texts: the only file that differs from student-ui
     messages.ts                  # the texts shown for failed logins
     auth/types.ts                # Role, TokenPair, Me
     auth/api.ts                  # fetch calls to /api/auth, problem+json errors
     auth/session.ts              # tokens: access in memory, refresh in sessionStorage
     pages/Login.tsx  pages/Me.tsx
-  tests/                         # Vitest, fetch mocked
+  public/logo.svg  favicon.svg   # copies of docs/design/
+  tests/                         # Vitest, fetch mocked; contrast.test.ts checks the tokens
 ```
 
 ## Why
@@ -142,6 +150,7 @@ network and no cluster.
 | logout                | calls `/logout`, clears `sessionStorage` and memory, even if the call fails                                         |
 | late 401              | a 401 that arrives after another call already refreshed uses the new token and does not rotate again                |
 | logout during refresh | a refresh still running when the teacher logs out cannot bring the session back; the token it issued is revoked     |
+| contrast              | every text token on its background reaches WCAG AA (4.5:1), read from `src/index.css`                               |
 | not JSON              | a 200 that is not JSON, or a 204 from a route that must answer with JSON, is an error and stores nothing            |
 | profile fails         | if `/me` fails right after login, the tokens are removed and `/logout` is called                                    |
 | blocked storage       | when the browser blocks `sessionStorage`, the session falls back to memory instead of crashing                      |

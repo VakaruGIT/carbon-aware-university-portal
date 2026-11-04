@@ -2,7 +2,8 @@
 
 ## 1. Intent
 
-A **carbon-aware university portal** running on Kubernetes. The platform watches the
+The **RMO University Portal**: a **carbon-aware university portal** running on Kubernetes, for
+the (fictional) RMO University. The platform watches the
 electricity grid of 3 European regions and automatically moves its workloads to the
 region where electricity is currently cleanest (and cheapest). On top of this platform
 we build the portal's microservices: class management, QR-code attendance, sensor

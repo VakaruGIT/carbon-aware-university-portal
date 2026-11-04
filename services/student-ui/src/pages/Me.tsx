@@ -1,4 +1,7 @@
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
 import type { Me as User } from "../auth/types";
+import AppShell from "../components/AppShell";
 import { PORTAL } from "../portal";
 
 interface Props {
@@ -8,14 +11,19 @@ interface Props {
 
 export default function Me({ user, onLogout }: Props) {
   return (
-    <main className="card">
-      <h1>{PORTAL.title}</h1>
-      <p>
-        Logged in as <strong>{user.email}</strong> · {user.role}
-      </p>
-      <button type="button" onClick={onLogout}>
-        Log out
-      </button>
-    </main>
+    <AppShell email={user.email} onLogout={onLogout}>
+      <h1 className="mb-6 text-2xl font-semibold">{PORTAL.title}</h1>
+      <Card className="max-w-xl">
+        <CardHeader>
+          <CardTitle>Welcome</CardTitle>
+          <CardDescription>More pages of the portal come here.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p>
+            Logged in as <strong>{user.role}</strong>
+          </p>
+        </CardContent>
+      </Card>
+    </AppShell>
   );
 }

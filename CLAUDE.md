@@ -1,6 +1,7 @@
 # CLAUDE.md — project rules
 
-Carbon-aware University Portal. Course project (AI Cloud Computing).
+RMO University Portal: a carbon-aware university portal (RMO University is fictional). Course
+project (AI Cloud Computing). UI look: [docs/design-system.md](docs/design-system.md).
 Kubernetes platform that moves workloads between 3 abstract regions based on live
 grid carbon intensity and electricity price. Business microservices (classes, QR
 attendance, sensor alarms, scheduling, anomaly detection) are added on top later.

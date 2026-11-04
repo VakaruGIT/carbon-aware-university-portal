@@ -1,6 +1,8 @@
-# Carbon-aware University Portal
+# RMO University Portal
 
-Course project — AI Cloud Computing.
+A carbon-aware university portal. Course project — AI Cloud Computing.
+**RMO University** is the (fictional) university it is built for; look and logo:
+[design system](docs/design-system.md).
 
 A Kubernetes platform that moves its workloads to the European region with the
 cleanest and cheapest electricity right now, using live grid data. University portal

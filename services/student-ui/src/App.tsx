@@ -38,7 +38,7 @@ export default function App({ session = defaultSession }: { session?: Session })
 
   if (view.kind === "loading") {
     return (
-      <main className="card">
+      <main className="grid min-h-screen place-items-center p-4 text-muted-foreground">
         <p>Loading…</p>
       </main>
     );

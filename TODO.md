@@ -138,11 +138,19 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] 300 programme enrolments (40 per BSc, 20 per MSc, semester number 1), 1 800 course enrolments
   - [x] 120 sessions (2 × 180 min per course) in 08:00–11:00, 11:30–14:30, 15:00–18:00, Mon–Fri: no clash for room, teacher or programme
   - [ ] vital tests (no clashes, counts, idempotent), live test on a fresh cluster (curriculum part: counts, idempotent, strict rule done)
-- [ ] **Admin UI** (React) — waits until the three steps above are done — minimal: login, logout, "logged in as …" page
+- [ ] **Design system** ([decision 034](docs/decisions/034-design-system.md), [docs/design-system.md](docs/design-system.md))
+  - [x] docs: decision 034, design-system.md, logo and favicon (`docs/design/`), name RMO University in README / spec / CLAUDE.md
+  - [x] Tailwind v4, shadcn/ui (Button, Input, Label, Card, Alert), Inter font, tokens, logos in teacher-ui and student-ui (identical, copy test green)
+  - [x] Login and "logged in as" restyled: login card, top bar, content column
+  - [x] contrast test (WCAG AA) in both UIs; live test in the browser (Windows 11, Chrome, 2026-11-04: login card and top bar in both UIs through the gateway, Inter loaded under the CSP)
+- [ ] **Student pages** — timetable and courses in student-ui, with the design system (needs its own decision: ends the pure-copy rule of 026)
+- [ ] **Admin UI** (React) — born with the design system — minimal: login, logout, "logged in as …" page
 
 ---
 
 ## Later (not assigned yet)
+
+- [ ] Demo showcase page takes the design system colors and font (decision 034)
 
 - [ ] attendance-service — rotating signed QR check-in (**critical**) + attendance pages in the UIs
 - [ ] Richer UIs — manage students, teachers, classes, rooms from the Admin / Teacher UI
