@@ -113,7 +113,27 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] `make seed`: unique names, `@example.com`, first admin `admin@example.com` gets `SEED_PASSWORD`
   - [x] unit tests and UI tests use `@example.com`
   - [x] live test (Windows 11, 2026-11-03): fresh cluster, `make seed SEED_PASSWORD=adminadmin`: 300 / 30 / 20 / 60 / 333 added, first admin updated, 0 failed; first admin, seed admin, student and teacher log in with `adminadmin`; no `@example.org` rows; names unique
-- [ ] **Admin UI** (React) — minimal: login, logout, "logged in as …" page
+- [ ] **curriculum-service** — programmes, subjects (ECTS), semesters, courses, programme and course enrolments ([decision 031](docs/decisions/031-curriculum-service.md))
+  - [x] docs approved: decisions 031, 032, spec P6/P7, use case UC13, service README, diagrams
+  - [x] service: data model + Alembic migration (6 tables), API for the six collections, `auth.py`, metrics
+  - [x] rules: strict course enrolment (`no_programme_enrolment`, `not_in_programme`, `wrong_semester_number`, `already_enrolled`); teacher / student checked in people-service; teacher change refused while classes exist
+  - [x] vital tests (rule, checks, roles, migrations): 60
+  - [x] chart `deploy/helm/curriculum-service/`, database `curriculum` in postgres values and `POSTGRES_DBS`, `make up`, gateway `/api/curriculum/*`, chart tests
+  - [ ] live test: through the gateway, region move with 0 failed requests
+    - [x] Windows 11, 2026-11-04: 2 pods `Ready`, migration Job done; `make seed`: 10 / 300 / 1 / 60 / 300 / 1 800 added, 0 failed, second run adds nothing; through the gateway a BCS student has 6 courses, a BDS course gives `422 not_in_programme`, the same course twice `409 already_enrolled`, no token `401`; `/api/curriculum/metrics`, `/health`, `/docs` not routed (`404`)
+    - [ ] region move with 0 failed requests (10 min minimum stay; not checked yet)
+- [ ] **schedule-service on courses** ([decision 032](docs/decisions/032-schedule-on-courses.md))
+  - [ ] migration: delete old classes, add `course_id`, `semester_id`, drop `name`
+  - [ ] create: course checked in curriculum-service, teacher and semester copied; no `teacher_id` from the client; people-service check removed
+  - [ ] overlap check per semester: `409 room_busy`, `409 teacher_busy`; filter `?course_id=`
+  - [ ] vital tests, README, gateway unchanged (`/api/schedule`)
+- [ ] **Seed: academic data** (decisions 030–032)
+  - [x] 10 programmes, 300 subjects (semester-number-1 names hand-written, later ones from a pool), semester Winter 2026/27
+  - [x] 60 courses (semester-number-1 subjects): teachers by department, 10 × 1 / 10 × 2 / 10 × 3, same subject → same teacher
+  - [x] 300 programme enrolments (40 per BSc, 20 per MSc, semester number 1), 1 800 course enrolments
+  - [ ] 120 sessions (2 × 180 min per course) in 08:00–11:00, 11:30–14:30, 15:00–18:00, Mon–Fri: no clash for room, teacher or programme
+  - [ ] vital tests (no clashes, counts, idempotent), live test on a fresh cluster (curriculum part: counts, idempotent, strict rule done)
+- [ ] **Admin UI** (React) — waits until the three steps above are done — minimal: login, logout, "logged in as …" page
 
 ---
 

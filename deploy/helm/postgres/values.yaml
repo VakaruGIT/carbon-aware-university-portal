@@ -13,6 +13,7 @@ databases:
   - auth
   - people
   - schedule
+  - curriculum
 
 storage:
   size: 2Gi

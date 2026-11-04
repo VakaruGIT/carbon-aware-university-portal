@@ -19,6 +19,12 @@ PUBLIC_ROUTES = {
     ("/api/people/teachers", "Prefix", "people-service"),
     ("/api/schedule/classes", "Prefix", "schedule-service"),
     ("/api/schedule/rooms", "Prefix", "schedule-service"),
+    ("/api/curriculum/programmes", "Prefix", "curriculum-service"),
+    ("/api/curriculum/subjects", "Prefix", "curriculum-service"),
+    ("/api/curriculum/semesters", "Prefix", "curriculum-service"),
+    ("/api/curriculum/courses", "Prefix", "curriculum-service"),
+    ("/api/curriculum/programme-enrolments", "Prefix", "curriculum-service"),
+    ("/api/curriculum/course-enrolments", "Prefix", "curriculum-service"),
 }
 # Routes every service has that must never be reachable from outside.
 INTERNAL_PATHS = [
@@ -87,7 +93,7 @@ def test_only_the_listed_routes_are_public_on_every_ui_host(objects):
     assert set(found) == expected
 
 
-@pytest.mark.parametrize("name", ["auth", "people", "schedule"])
+@pytest.mark.parametrize("name", ["auth", "people", "schedule", "curriculum"])
 @pytest.mark.parametrize("internal", INTERNAL_PATHS)
 def test_internal_routes_of_the_services_are_not_reachable(objects, name, internal):
     """/metrics, /docs, the JWKS ... stay inside the cluster (decision 025, allow-list)."""

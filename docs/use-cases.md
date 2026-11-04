@@ -8,7 +8,8 @@ Use cases that shape the architecture. Each one forces a structural decision
 Actors: **Operator** (runs the platform, presents the demo), **Developer** (pushes
 code), **Teacher**, **Timer** (the 60 s scheduler loop and nightly jobs: it starts the use cases
 that run without a person), **Grid data API** (Energy-Charts), **Kubernetes**. Later: Student,
-Admin, Sensor. UC1–UC4, UC6 and UC12 exist; UC5 is CI only (CD is roadmap step 11); UC7–UC11 are planned.
+Admin, Sensor. UC1–UC4, UC6 and UC12 exist; UC5 is CI only (CD is roadmap step 11); UC7–UC11 and
+UC13 are planned.
 
 ---
 
@@ -22,6 +23,8 @@ later:
   that the score is not carbon-only.
 - **UC4–UC6:** how the platform is demonstrated, delivered and observed.
 - **UC12:** how services trust each other (the pattern every later service reuses).
+- **UC13 (planned):** how a rule that spans data of several kinds (programme, semester number, course)
+  stays inside one service, and how two services keep a copied value (the teacher) consistent.
 - **UC7–UC11 (planned):** each one adds a rule the platform must already support: critical
   services never move away (UC7, UC8), deferrable work waits for green windows (UC9, UC10),
   graceful degradation (UC11).
@@ -45,6 +48,7 @@ UC12 was added after UC7–UC11 were planned.
 | UC10     | L4         | N1                  | 010, 012                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
 | UC11     | F3, F4     | N1, N4              | 006, 011                     | [use cases 1/2](diagrams/png/use-case-platform.png)   |
 | UC12     | P1, P3, P4 | N15                 | 012, 013, 019, 021, 022, 024 | [login](diagrams/png/seq-login.png)                   |
+| UC13     | P6, P7, P3 | N15                 | 024, 031, 032                | [enrolment](diagrams/png/seq-enrolment.png)           |
 
 ---
 
@@ -161,6 +165,30 @@ UC12 was added after UC7–UC11 were planned.
   [019](decisions/019-auth-service-jwt.md), [021](decisions/021-class-service.md),
   [022](decisions/022-teacher-ui.md), [024](decisions/024-shared-jwt-check.md).
 - **Sequence:** [seq-login.puml](diagrams/seq-login.puml)
+
+---
+
+## UC13 — Admin enrols a student in a course of their programme (planned)
+
+- **Realizes:** P6, P7 (P3 behind it) ([spec](spec.md)).
+- **Actor:** admin. Later also the course's teacher (not in this step).
+- **Trigger:** a student must attend a course in the current semester.
+- **Flow:**
+  1. The admin calls `POST /api/curriculum/course-enrolments` with the student's id and a course id.
+  2. curriculum-service checks the token (role admin) and, in its own database, that the student
+     has a programme enrolment, that the course's subject belongs to the student's programme, and that
+     the subject is in the student's current semester number.
+  3. It saves the course enrolment. The course's weekly classes in schedule-service now belong to the
+     student's week.
+- **Failure paths:** no programme enrolment, other programme, other semester number → `422`; already enrolled →
+  `409`; not an admin → `403`; no token → `401`.
+- **Why significant:** the rule needs programme, subject, semester number and course together. Keeping
+  all of them in one service (decision 031) makes it one local check instead of calls to three
+  services. It also fixes how schedule-service keeps a copied teacher correct (decision 032).
+- **Quality attributes:** security (N15), consistency of copied data between services.
+- **Decisions:** [024](decisions/024-shared-jwt-check.md),
+  [031](decisions/031-curriculum-service.md), [032](decisions/032-schedule-on-courses.md).
+- **Sequence:** [seq-enrolment.puml](diagrams/seq-enrolment.puml)
 
 ---
 

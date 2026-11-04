@@ -5,13 +5,26 @@
 Every student and teacher has a different full name and the e-mail
 `firstname.lastname@example.com`; seed admins are `admin.1@example.com` … `admin.3@example.com`.
 
-| Data     | Default | Created with                                                                             |
-| -------- | ------: | ---------------------------------------------------------------------------------------- |
-| students |     300 | people-service `POST /students` (10 groups)                                              |
-| teachers |      30 | people-service `POST /teachers` (6 departments)                                          |
-| rooms    |      20 | schedule-service `POST /rooms`                                                           |
-| classes  |      60 | schedule-service `POST /classes`, never two in a room or for a teacher at once           |
-| logins   |     333 | auth-service `POST /users`: every student and teacher (linked by `person_id`) + 3 admins |
+| Data                 | Default | Created with                                                                             |
+| -------------------- | ------: | ---------------------------------------------------------------------------------------- |
+| students             |     300 | people-service `POST /students` (10 groups)                                              |
+| teachers             |      30 | people-service `POST /teachers` (8 departments, from the subject they teach)             |
+| rooms                |      20 | schedule-service `POST /rooms`                                                           |
+| classes              |      60 | schedule-service `POST /classes`, never two in a room or for a teacher at once           |
+| programmes           |      10 | curriculum-service: 5 bachelor (6 semesters, 180 ECTS), 5 master (4 semesters, 120 ECTS) |
+| subjects             |     300 | 6 per semester number, 5 ECTS each, codes like `BCS-1-03`                                |
+| semesters            |       1 | `Winter 2026/27`                                                                         |
+| courses              |      60 | the semester-number-1 subjects in Winter 2026/27; one teacher per subject name           |
+| programme enrolments |     300 | 40 per bachelor, 20 per master programme, semester number 1                              |
+| course enrolments    |   1 800 | every student in the 6 courses of their programme's semester number 1 (strict rule)      |
+| logins               |     333 | auth-service `POST /users`: every student and teacher (linked by `person_id`) + 3 admins |
+
+**Curriculum** (decision 031). 30 semester-1 subject names: 10 are taught in 3 programmes, 10 in
+2, 10 in one (`FIRST_SEMESTER` in `files/seed.py`). Teacher _i_ teaches name _i_ in every programme
+that has it and is in its department, so 10 teachers have 3 courses, 10 have 2 and 10 have 1.
+Later semester numbers take names from a pool per programme (`Algorithms 2` …); they have no
+courses yet. The weekly sessions of the 60 courses come with roadmap steps 26 and 27; until then
+the 60 classes above are the old ones without a course.
 
 Everything goes **through the service APIs**, logged in as the first admin (rule 2: no script
 writes into another service's database). A one-shot Job runs `files/seed.py` (Python standard
@@ -21,7 +34,7 @@ library only) on the plain `python:3.12-slim` image, from a ConfigMap; nothing i
 
 ```sh
 make up        # the services must run
-make seed      # about 40 s: 333 password hashes, one after the other
+make seed      # about 1–2 min: 2 500 curriculum rows, 333 password hashes, one after the other
 make passwords # the seed password (Secret seed-users)
 ```
 
@@ -41,7 +54,7 @@ Log in with that password, e.g. in the Student UI `ioana.moldovan@example.com`, 
 `admin@example.com`.
 
 `make seed` can run again: what exists already is skipped (matched by e-mail, room name, class
-name), so a second run adds nothing and fills gaps after a failed run. The last lines of the Job
+name, programme or subject code, semester name, subject + semester, student, student + course), so a second run adds nothing and fills gaps after a failed run. The last lines of the Job
 log are printed:
 
 ```
@@ -55,14 +68,14 @@ Exit codes of the script: `0` all done, `1` some items failed (listed in the log
 
 ## Settings (`values.yaml`)
 
-| Value             | Default                 | Meaning                                                            |
-| ----------------- | ----------------------- | ------------------------------------------------------------------ |
-| `counts.*`        | 300 / 30 / 3 / 20 / 60  | students, teachers, admins, rooms, classes                         |
-| `services.*`      | `http://<service>:8000` | cluster addresses (not the gateway: `/users` is not public)        |
-| `secrets.admin`   | `auth-admin`            | first admin login (`make auth-secrets`)                            |
-| `secrets.seed`    | `seed-users`            | the one seed password (`make seed` creates it)                     |
-| `resetPasswords`  | `false`                 | set by `SEED_PASSWORD=`: existing seed logins get the new password |
-| `deadlineSeconds` | `900`                   | the Job never runs longer                                          |
+| Value             | Default                 | Meaning                                                                                           |
+| ----------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `counts.*`        | 300 / 30 / 3 / 20 / 60  | students, teachers, admins, rooms, classes                                                        |
+| `services.*`      | `http://<service>:8000` | cluster addresses of auth, people, schedule, curriculum (not the gateway: `/users` is not public) |
+| `secrets.admin`   | `auth-admin`            | first admin login (`make auth-secrets`)                                                           |
+| `secrets.seed`    | `seed-users`            | the one seed password (`make seed` creates it)                                                    |
+| `resetPasswords`  | `false`                 | set by `SEED_PASSWORD=`: existing seed logins get the new password                                |
+| `deadlineSeconds` | `900`                   | the Job never runs longer                                                                         |
 
 More users: `helm upgrade seed deploy/helm/seed -n carbon-portal --set counts.students=1000 ...`.
 Classes must fit: `classes ≤ rooms × 20` weekly slots.
@@ -84,7 +97,9 @@ Classes must fit: `classes ≤ rooms × 20` weekly slots.
 ## Tests
 
 `deploy/tests/test_seed.py` (no cluster, the three services faked in memory): same data on every
-run, no duplicate e-mails, classes never overlap, `409` counts as "already there" and is not
+run, no duplicate e-mails, classes never overlap, complete curricula with unique codes, 10 / 10 / 10
+teachers with 3 / 2 / 1 courses, 40 / 20 students per programme, every course enrolment accepted
+by the strict rule, `409` counts as "already there" and is not
 retried, a full run then a second run that sends nothing, wrong admin password stops before any
 write, an expired token logs in again, the chart runs non-root on the platform node with both
 Secrets and the ConfigMap holds the same script.

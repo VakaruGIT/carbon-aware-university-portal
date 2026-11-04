@@ -11,9 +11,9 @@ PORT ?= 8000
 NAMESPACE := carbon-portal
 MONITORING_NAMESPACE := monitoring
 # Our services, in deploy order (each has services/<name>/ and deploy/helm/<name>/).
-SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service teacher-ui student-ui
+SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service curriculum-service teacher-ui student-ui
 # Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
-POSTGRES_DBS := auth people schedule
+POSTGRES_DBS := auth people schedule curriculum
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
@@ -107,7 +107,7 @@ seed: ## Add many test users of every role with logins (about a minute). SEED_PA
 		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 20m \
 		--reset-values --set resetPasswords=$(if $(SEED_PASSWORD),true,false) >/dev/null; \
 		status=$$?; \
-		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=13; \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=14; \
 		if [ -n "$(SEED_PASSWORD)" ]; then \
 			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) patch secret auth-admin \
 				-p "{\"stringData\":{\"password\":\"$$SEED_PASSWORD\"}}" >/dev/null && \

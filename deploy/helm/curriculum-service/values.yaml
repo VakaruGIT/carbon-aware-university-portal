@@ -1,0 +1,44 @@
+# Settings for the curriculum-service chart. Docs: services/curriculum-service/README.md
+
+image:
+  repository: curriculum-service # CD: ghcr.io/dumitrulunic/curriculum-service
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8000
+
+# 2 pods: one keeps answering while the other moves to a new region.
+replicas: 2
+
+# The database lives on the platform node (deploy/helm/postgres). The password is read from the
+# Secret postgres-curriculum, which `make postgres-up` creates; it is never in this file.
+database:
+  host: postgres
+  port: 5432
+  name: curriculum
+  user: curriculum
+  secret: postgres-curriculum
+
+# Teachers and students are checked here (decision 031). Only writes call it.
+people:
+  url: http://people-service:8000
+  timeoutSeconds: 2
+
+# Asked whether a course has classes before its teacher changes (decision 032).
+schedule:
+  url: http://schedule-service:8000
+  timeoutSeconds: 2
+
+# Where the service fetches the public key to check login tokens (decision 024).
+auth:
+  url: http://auth-service:8000
+
+# No nodeSelector / affinity here on purpose: the region-scheduler owns placement
+# (CLAUDE.md rule 6).
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi

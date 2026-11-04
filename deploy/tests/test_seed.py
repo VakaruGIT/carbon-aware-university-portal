@@ -15,16 +15,29 @@ seed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(seed)
 
 AUTH, PEOPLE, CLASS = "http://auth", "http://people", "http://class"
+CURRICULUM = "http://curriculum"
 ADMIN = ("admin@example.com", "admin-password-1")
 
 
 def settings(password: str = "seed-password-1", **options) -> "seed.Settings":
-    return seed.Settings(AUTH, PEOPLE, CLASS, *ADMIN, password, **options)
+    return seed.Settings(AUTH, PEOPLE, CLASS, *ADMIN, password, CURRICULUM, **options)
+
+
+# What makes a row a duplicate (409) in each table; people, rooms and classes: e-mail or name.
+KEYS = {
+    "programmes": ("code",),
+    "subjects": ("code",),
+    "semesters": ("name",),
+    "courses": ("subject_id", "semester_id"),
+    "programme-enrolments": ("student_id",),
+    "course-enrolments": ("student_id", "course_id"),
+}
 
 
 class FakeServices:
-    """auth-, people- and schedule-service in memory: the routes the seed uses, with their 201/409
-    answers, paging, the admin-only token check and an optional failing route."""
+    """auth-, people-, schedule- and curriculum-service in memory: the routes the seed uses, with
+    their 201/409 answers, paging, the admin-only token check, the strict course enrolment rule
+    (422) and an optional failing route."""
 
     def __init__(self, fail: str | None = None):
         self.tables: dict[str, list[dict]] = {
@@ -33,6 +46,7 @@ class FakeServices:
             "teachers": [],
             "rooms": [],
             "classes": [],
+            **{table: [] for table in KEYS},
         }
         self.fail = fail
         self.admin_password = ADMIN[1]
@@ -72,12 +86,29 @@ class FakeServices:
                 "offset": offset,
             }
         self.posts[path] += 1
-        key = "email" if "email" in body else "name"
-        if any(row[key].lower() == body[key].lower() for row in rows):
+        keys = KEYS.get(path, ("email",) if "email" in body else ("name",))
+        if any(all(str(row[k]).lower() == str(body[k]).lower() for k in keys) for row in rows):
             return 409, {"title": "Conflict"}
+        if path == "course-enrolments" and not self.rule_holds(body):
+            return 422, {"type": "not_in_programme"}
         row = {**body, "id": str(uuid.uuid4())}
         rows.append(row)
         return 201, row
+
+    def rule_holds(self, body: dict) -> bool:
+        """curriculum-service's strict rule: the course's subject is in the student's programme
+        and semester number (decision 031)."""
+        tables = self.tables
+        course = next(c for c in tables["courses"] if c["id"] == body["course_id"])
+        subject = next(s for s in tables["subjects"] if s["id"] == course["subject_id"])
+        enrolment = next(
+            (e for e in tables["programme-enrolments"] if e["student_id"] == body["student_id"]),
+            None,
+        )
+        return enrolment is not None and (
+            subject["programme_id"],
+            subject["semester_number"],
+        ) == (enrolment["programme_id"], enrolment["semester_number"])
 
 
 # --- the generated data ---
@@ -130,6 +161,15 @@ def test_a_full_run_creates_everything_and_a_second_run_adds_nothing():
     assert first[seed.Kind.ROOM][seed.Outcome.ADDED] == 20
     assert first[seed.Kind.CLASS][seed.Outcome.ADDED] == 60
     assert first[seed.Kind.LOGIN][seed.Outcome.ADDED] == 333
+    curriculum = {
+        seed.Kind.PROGRAMME: 10,
+        seed.Kind.SUBJECT: 300,
+        seed.Kind.SEMESTER: 1,
+        seed.Kind.COURSE: 60,
+        seed.Kind.PROGRAMME_ENROLMENT: 300,
+        seed.Kind.COURSE_ENROLMENT: 1800,  # every one accepted by the strict rule
+    }
+    assert {kind: first[kind][seed.Outcome.ADDED] for kind in curriculum} == curriculum
     assert not any(c[seed.Outcome.FAILED] for c in first.values())
 
     users = services.tables["users"]
@@ -228,6 +268,7 @@ def test_reset_flag_comes_from_the_environment():
         "AUTH_SERVICE_URL": AUTH,
         "PEOPLE_SERVICE_URL": PEOPLE,
         "SCHEDULE_SERVICE_URL": CLASS,
+        "CURRICULUM_SERVICE_URL": CURRICULUM,
         "AUTH_ADMIN_EMAIL": ADMIN[0],
         "AUTH_ADMIN_PASSWORD": ADMIN[1],
         "SEED_PASSWORD": "adminadmin",
@@ -276,3 +317,38 @@ def test_admin_login_falls_back_to_the_seed_password():
     services.admin_password = "adminadmin"
     api = seed.Api(services, AUTH, ADMIN[0], ["old-secret-pass", "adminadmin"])
     assert api.token == f"token-{services.logins}"
+
+
+# --- decision 031: the curriculum ---
+
+
+def test_curricula_are_complete_with_unique_codes():
+    plans = seed.subjects()
+    assert len(plans) == 300 == len({p.code.lower() for p in plans})
+    for programme in seed.PROGRAMMES:
+        own = [p for p in plans if p.programme == programme.code]
+        assert len(own) * seed.ECTS == programme.ects_total  # 180 for a bachelor, 120 for a master
+        for number in range(1, programme.semesters + 1):
+            assert sum(p.semester_number == number for p in own) == 6
+    assert all(len(p.code) <= 20 and len(p.name) <= 200 for p in plans)  # curriculum-service limits
+
+
+def test_ten_teachers_teach_three_courses_ten_two_and_ten_one():
+    courses_per_teacher = Counter(p.teacher for p in seed.subjects() if p.semester_number == 1)
+    assert sorted(Counter(courses_per_teacher.values()).items()) == [(1, 10), (2, 10), (3, 10)]
+    teachers = seed.teachers(30)
+    assert teachers[0].extra == "Computer Science"  # teacher 0 teaches Programming 1
+
+
+def test_a_bachelor_gets_40_students_and_a_master_20():
+    per_programme = Counter(seed.programme_of(i, 300) for i in range(300))
+    for programme in seed.PROGRAMMES:
+        assert per_programme[programme.code] == (40 if programme.degree == "bachelor" else 20)
+
+
+def test_same_subject_name_in_several_programmes_has_one_teacher():
+    teacher_of: dict[str, set] = {}
+    for plan in seed.subjects():
+        if plan.semester_number == 1:
+            teacher_of.setdefault(plan.name, set()).add(plan.teacher)
+    assert all(len(teachers) == 1 for teachers in teacher_of.values())

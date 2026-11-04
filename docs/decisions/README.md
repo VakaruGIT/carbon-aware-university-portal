@@ -36,6 +36,8 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 028 | [Seed password chosen at seed time, existing seed logins reset](028-seed-password-choice.md)                            | Accepted                                |
 | 029 | [Rename class-service to schedule-service](029-schedule-service.md)                                                     | Accepted                                |
 | 030 | [One seed for the whole app, unique names, `@example.com`](030-one-seed.md)                                             | Accepted                                |
+| 031 | [curriculum-service: programmes, subjects, semesters, courses, enrolments](031-curriculum-service.md)                   | Accepted                                |
+| 032 | [schedule-service: classes belong to a course, no overlaps, 180-minute sessions](032-schedule-on-courses.md)            | Accepted                                |
 
 ## Template
 

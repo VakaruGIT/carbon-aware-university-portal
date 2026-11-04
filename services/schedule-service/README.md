@@ -2,6 +2,10 @@
 
 Formerly **class-service** (renamed in decision 029; behaviour unchanged).
 
+> Planned ([decision 032](../../docs/decisions/032-schedule-on-courses.md), roadmap step 26): a class
+> belongs to a course of [curriculum-service](../curriculum-service/README.md); its teacher
+> is copied from the course; room and teacher overlaps in a semester are refused (`409`).
+
 Roadmap step 17. Decisions: [029 — renamed from class-service](../../docs/decisions/029-schedule-service.md),
 [021 — class-service](../../docs/decisions/021-class-service.md),
 [013 — database per service](../../docs/decisions/013-postgres-one-instance-db-per-service.md),

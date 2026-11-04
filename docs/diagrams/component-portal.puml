@@ -1,5 +1,5 @@
 @startuml component-portal
-title Components 1/2 — Portal services (as built, Stage 2)
+title Components 1/2 — Portal services (Stage 2; curriculum-service planned)
 skinparam componentStyle uml2
 skinparam packageStyle rectangle
 
@@ -7,35 +7,42 @@ actor "Browser /\nAPI client" as User
 [Traefik ingress = gateway\n(HTTPS, allow-list)] as ING
 
 package "Movable" {
-  [teacher-ui\n(React + nginx)] as TU
-  [schedule-service] as CL
+  [teacher-ui / student-ui\n(React + nginx)] as TU
+  [schedule-service\nrooms, weekly classes] as SC
+  [curriculum-service\nprogrammes, subjects,\nsemesters, courses, enrolments\n<<planned, 031>>] as CU #line.dashed
   [people-service] as PS
   [auth-service] as AU
   () "/login, JWKS" as IAuth
 }
 
-database "PostgreSQL\n(home region, never moves)\ndb auth, people, class" as PG
+database "PostgreSQL\n(home region, never moves)\ndb auth, people, schedule,\ncurriculum (planned)" as PG
 
 User -down-> ING : HTTPS
-ING -down-> TU : teacher.localhost
+ING -down-> TU : teacher.localhost,\nstudent.localhost
 ING -down-> AU : /api/auth
 ING -down-> PS : /api/people
-ING -down-> CL : /api/schedule
-User -down-> CL : port-forward\n(Swagger /docs)
+ING -down-> SC : /api/schedule
+ING -down-> CU : /api/curriculum
+User -down-> SC : port-forward\n(Swagger /docs)
 
 IAuth - AU
-CL ..> IAuth : JWKS
+SC ..> IAuth : JWKS
 PS ..> IAuth : JWKS
-CL -right-> PS : GET /teachers/{id}\n(token forwarded)
+CU ..> IAuth : JWKS
+SC -right-> PS : GET /teachers/{id}\n(today; replaced by 032)
+SC ..> CU : GET /courses/{id}\n(planned, 032)
+CU ..> PS : teacher, student\nchecks (planned)
+CU ..> SC : classes of a course?\n(planned)
 
 AU -down-> PG : SQL
-CL -down-> PG : SQL
+SC -down-> PG : SQL
 PS -down-> PG : SQL
+CU ..> PG : SQL
 
 note right of PG
   One instance, one database per service:
   no service reads another one's database.
-  auth, people, class: ClusterIP only; from outside
+  The services are ClusterIP only; from outside
   only the listed /api routes of the gateway.
   Movable = stateless, label carbon-aware=true:
   the region-scheduler moves them (diagram 2/2),

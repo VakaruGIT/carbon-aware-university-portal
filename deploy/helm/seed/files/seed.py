@@ -1,8 +1,9 @@
 """Many test users through the service APIs (decision 027). Standard library only: it runs from a
 ConfigMap on the plain python image.
 
-Creates students and teachers (people-service), rooms and classes (schedule-service) and one login
-per person plus a few admins (auth-service), as the first admin. Only what is missing is added,
+Creates students and teachers (people-service), rooms and classes (schedule-service), programmes,
+subjects, a semester, courses and enrolments (curriculum-service, decision 031) and one login per
+person plus a few admins (auth-service), as the first admin. Only what is missing is added,
 so it can run again. Settings come from the environment (see deploy/helm/seed/values.yaml).
 """
 
@@ -16,6 +17,11 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
+
+
+class SeedError(Exception):
+    """The seed cannot go on (e.g. the admin login fails)."""
+
 
 DOMAIN = "example.com"  # reserved for examples (RFC 2606): never a real mailbox
 PAGE = 200  # the largest page every service accepts
@@ -31,7 +37,6 @@ LAST_NAMES = [
     "Florea", "Lungu", "Moldovan", "Barbu", "Toma", "Rusu", "Ilie", "Pavel", "Sandu", "Munteanu",
 ]  # fmt: skip
 GROUPS = ["A1", "A2", "B1", "B2", "C1", "C2", "D1", "D2", "E1", "E2"]
-DEPARTMENTS = ["Computer Science", "Mathematics", "Physics", "Chemistry", "Economics", "Languages"]
 SUBJECTS = [
     "Algorithms", "Databases", "Networks", "Operating Systems", "Calculus", "Linear Algebra",
     "Statistics", "Mechanics", "Optics", "Organic Chemistry", "Microeconomics", "English",
@@ -42,11 +47,161 @@ TIMES = [("08:00", "09:30"), ("10:00", "11:30"), ("12:00", "13:30"), ("14:00", "
 SLOTS = [(day, start, end) for day in WEEKDAYS for start, end in TIMES]  # 20 per week
 
 
+# --- curriculum (decision 031) -----------------------------------------------------------------
+
+SUBJECTS_PER_SEMESTER = 6
+ECTS = 5
+SEMESTER = {"name": "Winter 2026/27", "start_date": "2026-10-01", "end_date": "2027-01-31"}
+
+
+@dataclass(frozen=True)
+class Programme:
+    code: str
+    name: str
+    degree: str  # bachelor | master
+    semesters: int
+
+    @property
+    def ects_total(self) -> int:
+        return self.semesters * SUBJECTS_PER_SEMESTER * ECTS
+
+
+PROGRAMMES = [
+    Programme("BCS", "Computer Science", "bachelor", 6),
+    Programme("BDS", "Data Science & AI", "bachelor", 6),
+    Programme("BBI", "Business Informatics", "bachelor", 6),
+    Programme("BEE", "Electrical Engineering", "bachelor", 6),
+    Programme("BPH", "Physics", "bachelor", 6),
+    Programme("MCC", "Cloud Computing", "master", 4),
+    Programme("MAI", "Artificial Intelligence", "master", 4),
+    Programme("MCS", "Cyber Security", "master", 4),
+    Programme("MSE", "Sustainable Energy Systems", "master", 4),
+    Programme("MDE", "Data Engineering", "master", 4),
+]
+
+
+@dataclass(frozen=True)
+class FirstSemesterSubject:
+    """A semester-1 subject name with the programmes that teach it. One teacher teaches it in
+    all of them (decision 031): 10 names are in 3 programmes, 10 in 2 and 10 in 1, so 10 teachers
+    have 3 courses, 10 have 2 and 10 have 1."""
+
+    name: str
+    department: str
+    programmes: tuple[str, ...]
+
+
+CS, MATH, PHYS, EE = "Computer Science", "Mathematics", "Physics", "Electrical Engineering"
+BUS, DATA, SEC, ENERGY = "Business", "Data Science", "Security", "Energy"
+FIRST_SEMESTER = [
+    FirstSemesterSubject("Programming 1", CS, ("BCS", "BDS", "BBI")),
+    FirstSemesterSubject("Calculus 1", MATH, ("BCS", "BEE", "BPH")),
+    FirstSemesterSubject("Linear Algebra", MATH, ("BDS", "BEE", "BPH")),
+    FirstSemesterSubject("Academic Writing", BUS, ("BCS", "BDS", "BBI")),
+    FirstSemesterSubject("Statistics 1", MATH, ("BDS", "BBI", "BPH")),
+    FirstSemesterSubject("Research Methods", DATA, ("MCC", "MAI", "MSE")),
+    FirstSemesterSubject("Advanced Machine Learning", DATA, ("MAI", "MDE", "MCS")),
+    FirstSemesterSubject("Distributed Systems", CS, ("MCC", "MDE", "MCS")),
+    FirstSemesterSubject("Scientific Computing", CS, ("MSE", "MAI", "MDE")),
+    FirstSemesterSubject("Cloud Security", SEC, ("MCC", "MCS", "MSE")),
+    FirstSemesterSubject("Physics 1", PHYS, ("BEE", "BPH")),
+    FirstSemesterSubject("Discrete Mathematics", MATH, ("BCS", "BBI")),
+    FirstSemesterSubject("Databases", CS, ("BCS", "BBI")),
+    FirstSemesterSubject("Computer Architecture", EE, ("BCS", "BEE")),
+    FirstSemesterSubject("Introduction to Data Science", DATA, ("BDS", "BBI")),
+    FirstSemesterSubject("Electronics", EE, ("BEE", "BPH")),
+    FirstSemesterSubject("Big Data Platforms", DATA, ("MCC", "MDE")),
+    FirstSemesterSubject("Deep Learning", DATA, ("MAI", "MDE")),
+    FirstSemesterSubject("Optimisation", MATH, ("MAI", "MSE")),
+    FirstSemesterSubject("Network Security", SEC, ("MCS", "MCC")),
+    FirstSemesterSubject("Data Visualisation", DATA, ("BDS",)),
+    FirstSemesterSubject("Circuit Theory", EE, ("BEE",)),
+    FirstSemesterSubject("Mechanics", PHYS, ("BPH",)),
+    FirstSemesterSubject("Container Orchestration", CS, ("MCC",)),
+    FirstSemesterSubject("Knowledge Representation", CS, ("MAI",)),
+    FirstSemesterSubject("Data Pipelines", DATA, ("MDE",)),
+    FirstSemesterSubject("Cryptography", SEC, ("MCS",)),
+    FirstSemesterSubject("Penetration Testing", SEC, ("MCS",)),
+    FirstSemesterSubject("Renewable Energy Systems", ENERGY, ("MSE",)),
+    FirstSemesterSubject("Power Grids", ENERGY, ("MSE",)),
+]
+DEPARTMENTS = list(dict.fromkeys(subject.department for subject in FIRST_SEMESTER))
+
+# Later semester numbers take names from a pool per programme ("Algorithms 2" ...).
+LATER_TOPICS = {
+    "BCS": ["Algorithms", "Operating Systems", "Networks", "Software Engineering", "Compilers",
+            "Web Development", "Computer Graphics", "Security", "Theory of Computation",
+            "Project"],
+    "BDS": ["Machine Learning", "Data Mining", "Probability", "Optimisation", "Data Ethics",
+            "Big Data", "Natural Language Processing", "Computer Vision", "Time Series",
+            "Project"],
+    "BBI": ["Business Processes", "ERP Systems", "Marketing", "Finance", "IT Management",
+            "E-Business", "Operations Research", "Law", "Project Management", "Project"],
+    "BEE": ["Signals and Systems", "Control Engineering", "Power Electronics", "Machines",
+            "Measurement", "Embedded Systems", "Communications", "Electromagnetics",
+            "Power Systems", "Project"],
+    "BPH": ["Electrodynamics", "Quantum Mechanics", "Thermodynamics", "Optics",
+            "Solid State Physics", "Nuclear Physics", "Astrophysics", "Mathematical Physics",
+            "Computational Physics", "Project"],
+    "MCC": ["Serverless Computing", "Edge Computing", "Cloud Economics", "Site Reliability",
+            "Green Computing", "Virtualisation", "Cloud Storage", "Seminar", "Lab", "Thesis"],
+    "MAI": ["Reinforcement Learning", "Probabilistic Models", "Robotics", "Explainable AI",
+            "Generative Models", "Planning", "AI Ethics", "Seminar", "Lab", "Thesis"],
+    "MCS": ["Malware Analysis", "Digital Forensics", "Secure Software", "Security Management",
+            "Privacy", "Intrusion Detection", "Applied Cryptography", "Seminar", "Lab", "Thesis"],
+    "MSE": ["Energy Storage", "Smart Grids", "Energy Markets", "Wind Energy", "Solar Energy",
+            "Energy Policy", "Grid Integration", "Seminar", "Lab", "Thesis"],
+    "MDE": ["Data Warehousing", "Stream Processing", "Data Governance", "Data Lakes",
+            "Query Processing", "Data Quality", "MLOps", "Seminar", "Lab", "Thesis"],
+}  # fmt: skip
+
+
+@dataclass(frozen=True)
+class SubjectPlan:
+    code: str  # BCS-1-03
+    name: str
+    programme: str
+    semester_number: int
+    teacher: int | None  # index into the teacher list; semester-1 subjects only
+
+
+def subjects() -> list[SubjectPlan]:
+    """Every subject of every programme: 6 per semester number, 5 ECTS each."""
+    result = []
+    for programme in PROGRAMMES:
+        first = [(i, s) for i, s in enumerate(FIRST_SEMESTER) if programme.code in s.programmes]
+        if len(first) != SUBJECTS_PER_SEMESTER:
+            raise SeedError(f"{programme.code} has {len(first)} semester-1 subjects, not 6")
+        for slot, (teacher, subject) in enumerate(first):
+            code = f"{programme.code}-1-{slot + 1:02d}"
+            result.append(SubjectPlan(code, subject.name, programme.code, 1, teacher))
+        pool = LATER_TOPICS[programme.code]
+        for n in range(SUBJECTS_PER_SEMESTER * (programme.semesters - 1)):
+            number, slot = 2 + n // SUBJECTS_PER_SEMESTER, n % SUBJECTS_PER_SEMESTER
+            name = f"{pool[n % len(pool)]} {n // len(pool) + 1}"
+            code = f"{programme.code}-{number}-{slot + 1:02d}"
+            result.append(SubjectPlan(code, name, programme.code, number, None))
+    return result
+
+
+def programme_of(index: int, count: int) -> str:
+    """Programme of student `index` of `count`: a bachelor gets twice the students of a master
+    (300 students: 40 per bachelor, 20 per master)."""
+    buckets = [p.code for p in PROGRAMMES for _ in range(2 if p.degree == "bachelor" else 1)]
+    return buckets[index * len(buckets) // count]
+
+
 class Kind(StrEnum):
     STUDENT = "students"
     TEACHER = "teachers"
     ROOM = "rooms"
     CLASS = "classes"
+    PROGRAMME = "programmes"
+    SUBJECT = "subjects"
+    SEMESTER = "semesters"
+    COURSE = "courses"
+    PROGRAMME_ENROLMENT = "programme enrolments"
+    COURSE_ENROLMENT = "course enrolments"
     LOGIN = "logins"
 
 
@@ -61,10 +216,6 @@ class Role(StrEnum):
     STUDENT = "student"
     TEACHER = "teacher"
     ADMIN = "admin"
-
-
-class SeedError(Exception):
-    """The seed cannot go on (e.g. the admin login fails)."""
 
 
 # --- the data: the same on every run --------------------------------------------------------
@@ -122,9 +273,16 @@ def students(count: int) -> list[Person]:
 
 
 def teachers(count: int, after_students: int = 300) -> list[Person]:
-    """Names after the first `after_students` pairs, so teachers never share a student's name."""
+    """Names after the first `after_students` pairs, so teachers never share a student's name.
+    Teacher i teaches semester-1 subject i (FIRST_SEMESTER) and is in its department."""
+
+    def department(i: int) -> str:
+        if i < len(FIRST_SEMESTER):
+            return FIRST_SEMESTER[i].department
+        return DEPARTMENTS[i % len(DEPARTMENTS)]
+
     return [
-        Person(f"Dr. {first} {last}", _email(first, last), DEPARTMENTS[i % len(DEPARTMENTS)])
+        Person(f"Dr. {first} {last}", _email(first, last), department(i))
         for i, (first, last) in enumerate(_people(count, after_students))
     ]
 
@@ -275,6 +433,7 @@ class Settings:
     admin_email: str
     admin_password: str
     seed_password: str
+    curriculum_url: str = "http://curriculum-service:8000"
     students: int = 300
     teachers: int = 30
     admins: int = 3
@@ -295,6 +454,7 @@ class Settings:
                 admin_email=env["AUTH_ADMIN_EMAIL"],
                 admin_password=env["AUTH_ADMIN_PASSWORD"],
                 seed_password=env["SEED_PASSWORD"],
+                curriculum_url=env["CURRICULUM_SERVICE_URL"].rstrip("/"),
                 students=number("SEED_STUDENTS", 300),
                 teachers=number("SEED_TEACHERS", 30),
                 admins=number("SEED_ADMINS", 3),
@@ -370,6 +530,8 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
         wanted.append((lesson.name, body))
     ensure(wanted, existing, lambda b: api.call("POST", f"{klass}/classes", b), report[Kind.CLASS])
 
+    seed_curriculum(api, settings, student_list, teacher_list, student_ids, teacher_ids, report)
+
     # One login per person, one after the other: each costs auth-service an argon2 hash.
     print("logins (slow: one password hash each) ...", flush=True)
     known_users = by_email(api.all_items(f"{settings.auth_url}/users"))
@@ -401,6 +563,107 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
             report[Kind.LOGIN],
         )
     return report
+
+
+def seed_curriculum(
+    api: Api,
+    settings: Settings,
+    student_list: list[Person],
+    teacher_list: list[Person],
+    student_ids: dict[str, str],
+    teacher_ids: dict[str, str],
+    report: dict[Kind, Counter],
+) -> None:
+    """Programmes to course enrolments (decision 031). Every course enrolment follows the strict
+    rule: a course of the student's programme in semester number 1."""
+    url = settings.curriculum_url
+
+    def poster(path: str) -> Callable[[dict], tuple[int, object]]:
+        return lambda body: api.call("POST", f"{url}/{path}", body)
+
+    def failed(kind: Kind) -> None:
+        report[kind][Outcome.FAILED] += 1  # something it points to could not be created
+
+    print("programmes, subjects, semester ...", flush=True)
+    existing = {p["code"].lower() for p in api.all_items(f"{url}/programmes")}
+    wanted = [
+        (p.code.lower(), {"code": p.code, "name": p.name, "degree": p.degree,
+                          "semesters": p.semesters, "ects_total": p.ects_total})
+        for p in PROGRAMMES
+    ]  # fmt: skip
+    ensure(wanted, existing, poster("programmes"), report[Kind.PROGRAMME])
+    programme_ids = {p["code"].lower(): p["id"] for p in api.all_items(f"{url}/programmes")}
+
+    plans = subjects()
+    existing = {s["code"].lower() for s in api.all_items(f"{url}/subjects")}
+    wanted = []
+    for plan in plans:
+        programme_id = programme_ids.get(plan.programme.lower())
+        if programme_id is None:
+            failed(Kind.SUBJECT)
+            continue
+        body = {"code": plan.code, "name": plan.name, "ects": ECTS,
+                "programme_id": programme_id, "semester_number": plan.semester_number}  # fmt: skip
+        wanted.append((plan.code.lower(), body))
+    ensure(wanted, existing, poster("subjects"), report[Kind.SUBJECT])
+    subject_ids = {s["code"].lower(): s["id"] for s in api.all_items(f"{url}/subjects")}
+
+    semester_key = SEMESTER["name"].lower()
+    existing = {s["name"].lower() for s in api.all_items(f"{url}/semesters")}
+    ensure([(semester_key, SEMESTER)], existing, poster("semesters"), report[Kind.SEMESTER])
+    semester_ids = {s["name"].lower(): s["id"] for s in api.all_items(f"{url}/semesters")}
+    semester_id = semester_ids.get(semester_key)
+
+    print("courses ...", flush=True)
+    existing = {f"{c['subject_id']}/{c['semester_id']}" for c in api.all_items(f"{url}/courses")}
+    wanted = []
+    for plan in (p for p in plans if p.semester_number == 1):
+        subject_id = subject_ids.get(plan.code.lower())
+        teacher = teacher_list[plan.teacher % len(teacher_list)] if teacher_list else None
+        teacher_id = teacher_ids.get(teacher.email) if teacher else None
+        if None in (subject_id, semester_id, teacher_id):
+            failed(Kind.COURSE)
+            continue
+        body = {"subject_id": subject_id, "semester_id": semester_id, "teacher_id": teacher_id}
+        wanted.append((f"{subject_id}/{semester_id}", body))
+    ensure(wanted, existing, poster("courses"), report[Kind.COURSE])
+    course_of_subject = {
+        c["subject_id"]: c["id"]
+        for c in api.all_items(f"{url}/courses")
+        if c["semester_id"] == semester_id
+    }
+
+    print("programme enrolments ...", flush=True)
+    existing = {e["student_id"] for e in api.all_items(f"{url}/programme-enrolments")}
+    wanted, first_courses = [], {}
+    for index, student in enumerate(student_list):
+        code = programme_of(index, len(student_list))
+        student_id, programme_id = student_ids.get(student.email), programme_ids.get(code.lower())
+        if student_id is None or programme_id is None:
+            failed(Kind.PROGRAMME_ENROLMENT)
+            continue
+        body = {"student_id": student_id, "programme_id": programme_id, "semester_number": 1}
+        wanted.append((student_id, body))
+        first_courses[student_id] = [
+            course_of_subject.get(subject_ids.get(p.code.lower()))
+            for p in plans
+            if p.programme == code and p.semester_number == 1
+        ]
+    ensure(wanted, existing, poster("programme-enrolments"), report[Kind.PROGRAMME_ENROLMENT])
+
+    print("course enrolments ...", flush=True)
+    existing = {
+        f"{e['student_id']}/{e['course_id']}" for e in api.all_items(f"{url}/course-enrolments")
+    }
+    wanted = []
+    for student_id, course_ids in first_courses.items():
+        for course_id in course_ids:
+            if course_id is None:
+                failed(Kind.COURSE_ENROLMENT)
+                continue
+            body = {"student_id": student_id, "course_id": course_id}
+            wanted.append((f"{student_id}/{course_id}", body))
+    ensure(wanted, existing, poster("course-enrolments"), report[Kind.COURSE_ENROLMENT])
 
 
 def reset_passwords(
@@ -441,7 +704,7 @@ def main() -> int:
         return 2
     print("summary:")
     for kind, counts in report.items():
-        print(f"  {kind:9} " + ", ".join(f"{o}: {counts[o]}" for o in Outcome))
+        print(f"  {kind:20} " + ", ".join(f"{o}: {counts[o]}" for o in Outcome))
     print(f"logins: firstname.lastname@{DOMAIN}, password in Secret seed-users (make passwords)")
     return 1 if any(counts[Outcome.FAILED] for counts in report.values()) else 0
 

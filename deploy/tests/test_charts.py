@@ -11,6 +11,7 @@ MONITORED = [
     "people-service",
     "auth-service",
     "schedule-service",
+    "curriculum-service",
 ]
 
 

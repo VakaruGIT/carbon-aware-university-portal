@@ -45,6 +45,8 @@ spec:
               value: {{ .Values.services.people | quote }}
             - name: SCHEDULE_SERVICE_URL
               value: {{ .Values.services.schedule | quote }}
+            - name: CURRICULUM_SERVICE_URL
+              value: {{ .Values.services.curriculum | quote }}
             - name: SEED_STUDENTS
               value: {{ .Values.counts.students | quote }}
             - name: SEED_TEACHERS

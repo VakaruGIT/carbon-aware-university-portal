@@ -83,6 +83,16 @@ Portal flow: JWT login, token check by schedule-service, teacher lookup in peopl
 
 Source: [seq-login.puml](seq-login.puml)
 
+## Sequence: enrolment and classes on courses (planned)
+
+UC13 (decisions 031, 032): the strict course enrolment rule as one local check in curriculum-service,
+a weekly class linked to a course with the overlap check, and why a teacher change is refused
+while classes exist.
+
+![Enrolment and classes on courses](png/seq-enrolment.png)
+
+Source: [seq-enrolment.puml](seq-enrolment.puml)
+
 ## Why these diagrams
 
 Each diagram answers one question a reader would ask. Each one stays small on purpose: a diagram
