@@ -123,15 +123,20 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
     - [x] Windows 11, 2026-11-04: 2 pods `Ready`, migration Job done; `make seed`: 10 / 300 / 1 / 60 / 300 / 1 800 added, 0 failed, second run adds nothing; through the gateway a BCS student has 6 courses, a BDS course gives `422 not_in_programme`, the same course twice `409 already_enrolled`, no token `401`; `/api/curriculum/metrics`, `/health`, `/docs` not routed (`404`)
     - [ ] region move with 0 failed requests (10 min minimum stay; not checked yet)
 - [ ] **schedule-service on courses** ([decision 032](docs/decisions/032-schedule-on-courses.md))
-  - [ ] migration: delete old classes, add `course_id`, `semester_id`, drop `name`
-  - [ ] create: course checked in curriculum-service, teacher and semester copied; no `teacher_id` from the client; people-service check removed
-  - [ ] overlap check per semester: `409 room_busy`, `409 teacher_busy`; filter `?course_id=`
-  - [ ] vital tests, README, gateway unchanged (`/api/schedule`)
+  - [x] docs: schedule-service README (API, data, errors, why, tests planned)
+  - [x] migration: delete old classes, add `course_id`, `semester_id`, drop `name`
+  - [x] create: course checked in curriculum-service, teacher and semester copied; no `teacher_id` from the client; people-service check removed
+  - [x] overlap check per semester: `409 room_busy`, `409 teacher_busy`; filter `?course_id=`
+  - [x] one lock per semester for class writes, so two writes at once cannot both pass the overlap check
+  - [x] chart: `CURRICULUM_SERVICE_URL` / `CURRICULUM_TIMEOUT` instead of the people-service settings
+  - [x] seed: the 120 sessions of step 27 come here, because the old seed can no longer create classes
+  - [x] vital tests, README, gateway unchanged (`/api/schedule`)
+  - [x] live test (Windows 11, 2026-11-04): migration deleted the 60 old classes; `make seed`: 120 classes added, 0 failed, second run adds none; through the gateway 0 room and 0 teacher clashes, all in the 3 slots; a BCS student has 12 sessions (3/3/2/2/2), no clash; same room and time → `409 room_busy`, random course → `422 unknown_course`, `teacher_id` in the body → `422`; teacher change of a course with classes → `409 course_has_classes`; `?course_id=` gives its 2 classes
 - [ ] **Seed: academic data** (decisions 030–032)
   - [x] 10 programmes, 300 subjects (semester-number-1 names hand-written, later ones from a pool), semester Winter 2026/27
   - [x] 60 courses (semester-number-1 subjects): teachers by department, 10 × 1 / 10 × 2 / 10 × 3, same subject → same teacher
   - [x] 300 programme enrolments (40 per BSc, 20 per MSc, semester number 1), 1 800 course enrolments
-  - [ ] 120 sessions (2 × 180 min per course) in 08:00–11:00, 11:30–14:30, 15:00–18:00, Mon–Fri: no clash for room, teacher or programme
+  - [x] 120 sessions (2 × 180 min per course) in 08:00–11:00, 11:30–14:30, 15:00–18:00, Mon–Fri: no clash for room, teacher or programme
   - [ ] vital tests (no clashes, counts, idempotent), live test on a fresh cluster (curriculum part: counts, idempotent, strict rule done)
 - [ ] **Admin UI** (React) — waits until the three steps above are done — minimal: login, logout, "logged in as …" page
 

@@ -13,7 +13,6 @@ counts:
   teachers: 30
   admins: 3
   rooms: 20
-  classes: 60 # must fit: rooms x 20 weekly slots, and not more per slot than teachers
 
 services:
   auth: http://auth-service:8000

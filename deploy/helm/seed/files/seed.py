@@ -37,14 +37,12 @@ LAST_NAMES = [
     "Florea", "Lungu", "Moldovan", "Barbu", "Toma", "Rusu", "Ilie", "Pavel", "Sandu", "Munteanu",
 ]  # fmt: skip
 GROUPS = ["A1", "A2", "B1", "B2", "C1", "C2", "D1", "D2", "E1", "E2"]
-SUBJECTS = [
-    "Algorithms", "Databases", "Networks", "Operating Systems", "Calculus", "Linear Algebra",
-    "Statistics", "Mechanics", "Optics", "Organic Chemistry", "Microeconomics", "English",
-]  # fmt: skip
 BUILDINGS = ["Main building", "Science building", "North wing"]
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"]
-TIMES = [("08:00", "09:30"), ("10:00", "11:30"), ("12:00", "13:30"), ("14:00", "15:30")]
-SLOTS = [(day, start, end) for day in WEEKDAYS for start, end in TIMES]  # 20 per week
+# 180-minute sessions in three daily slots (decision 032): 15 a week.
+TIMES = [("08:00", "11:00"), ("11:30", "14:30"), ("15:00", "18:00")]
+SLOTS = [(day, start, end) for day in WEEKDAYS for start, end in TIMES]
+SESSIONS_PER_COURSE = 2
 
 
 # --- curriculum (decision 031) -----------------------------------------------------------------
@@ -236,9 +234,12 @@ class Room:
 
 
 @dataclass(frozen=True)
-class Lesson:
-    name: str
-    teacher_email: str
+class Session:
+    """One weekly class of the course of a semester-1 subject (decision 032)."""
+
+    subject_code: str  # the course is found by its subject
+    programme: str
+    teacher: int  # index into the teacher list
     room_name: str
     weekday: str
     start_time: str
@@ -297,33 +298,43 @@ def rooms(count: int) -> list[Room]:
     ]
 
 
-def lessons(count: int, teacher_list: list[Person], room_list: list[Room]) -> list[Lesson]:
-    """Weekly classes that never overlap in a room or for a teacher.
+def sessions(room_list: list[Room]) -> list[Session]:
+    """Two sessions for every semester-1 course, with no clash for a room, a teacher or a
+    programme (its students attend all its semester-1 courses), the two on different days.
 
-    Class k uses room k mod R in time slot k div R, so a room has at most one class per slot.
-    Its teacher is the next one whose week is still free in that slot.
-    """
-    if count > len(room_list) * len(SLOTS):
-        raise SeedError(
-            f"{count} classes do not fit in {len(room_list)} rooms x {len(SLOTS)} slots"
-        )
-    busy: set[tuple[str, int]] = set()  # (teacher e-mail, slot)
+    Greedy, busiest teachers first: each session takes the slot on the day where its programme
+    has the fewest sessions so far, then the first free room. A programme has at most one session
+    per slot, so 10 programmes need at most 10 rooms at once."""
+    plans = [p for p in subjects() if p.semester_number == 1]
+    load = Counter(p.teacher for p in plans)
+    busy: set[tuple[str, object, int]] = set()  # ("programme" | "teacher" | "room", who, slot)
+    per_day: Counter = Counter()  # (programme, weekday) -> sessions
     result = []
-    next_teacher = 0
-    for k in range(count):
-        room, slot = room_list[k % len(room_list)], k // len(room_list)
-        for step in range(len(teacher_list)):
-            teacher = teacher_list[(next_teacher + step) % len(teacher_list)]
-            if (teacher.email, slot) not in busy:
-                break
-        else:
-            raise SeedError(f"not enough teachers for {count} classes")
-        next_teacher = (next_teacher + step + 1) % len(teacher_list)
-        busy.add((teacher.email, slot))
-        weekday, start, end = SLOTS[slot]
-        subject = SUBJECTS[k % len(SUBJECTS)]
-        name = f"{subject} {k // len(SUBJECTS) + 1}"
-        result.append(Lesson(name, teacher.email, room.name, weekday, start, end))
+    for plan in sorted(plans, key=lambda p: (-load[p.teacher], p.code)):
+        days: set[str] = set()
+        for _ in range(SESSIONS_PER_COURSE):
+            free = [
+                slot
+                for slot, (day, _, _) in enumerate(SLOTS)
+                if day not in days
+                and ("programme", plan.programme, slot) not in busy
+                and ("teacher", plan.teacher, slot) not in busy
+            ]
+            if not free:
+                raise SeedError(f"no free slot for {plan.code}: too many sessions in one week")
+            slot = min(free, key=lambda i: (per_day[(plan.programme, SLOTS[i][0])], i))
+            room = next((r for r in room_list if ("room", r.name, slot) not in busy), None)
+            if room is None:
+                raise SeedError(f"not enough rooms for {plan.code}")
+            day, start_time, end_time = SLOTS[slot]
+            busy |= {("programme", plan.programme, slot), ("teacher", plan.teacher, slot),
+                     ("room", room.name, slot)}  # fmt: skip
+            days.add(day)
+            per_day[(plan.programme, day)] += 1
+            result.append(
+                Session(plan.code, plan.programme, plan.teacher, room.name, day, start_time,
+                        end_time)
+            )  # fmt: skip
     return result
 
 
@@ -438,7 +449,6 @@ class Settings:
     teachers: int = 30
     admins: int = 3
     rooms: int = 20
-    classes: int = 60
     reset_passwords: bool = False  # decision 028: set by make seed SEED_PASSWORD=...
 
     @classmethod
@@ -459,7 +469,6 @@ class Settings:
                 teachers=number("SEED_TEACHERS", 30),
                 admins=number("SEED_ADMINS", 3),
                 rooms=number("SEED_ROOMS", 20),
-                classes=number("SEED_CLASSES", 60),
                 reset_passwords=env.get("SEED_RESET_PASSWORDS", "") == "1",
             )
         except KeyError as missing:
@@ -485,7 +494,7 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
     student_list = students(settings.students)
     teacher_list = teachers(settings.teachers, after_students=settings.students)
     room_list = rooms(settings.rooms)
-    lesson_list = lessons(settings.classes, teacher_list, room_list)
+    session_list = sessions(room_list)  # before any write: a plan that does not fit stops here
 
     for kind, path, people_list, field in (
         (Kind.STUDENT, "students", student_list, "group"),
@@ -508,29 +517,10 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
     ensure(wanted, existing, lambda b: api.call("POST", f"{klass}/rooms", b), report[Kind.ROOM])
     room_ids = {r["name"].lower(): r["id"] for r in api.all_items(f"{klass}/rooms")}
 
-    print("classes ...", flush=True)
-    existing = {c["name"] for c in api.all_items(f"{klass}/classes")}
-    wanted = []
-    for lesson in lesson_list:
-        teacher_id, room_id = (
-            teacher_ids.get(lesson.teacher_email),
-            room_ids.get(lesson.room_name.lower()),
-        )
-        if teacher_id is None or room_id is None:
-            report[Kind.CLASS][Outcome.FAILED] += 1  # its teacher or room could not be created
-            continue
-        body = {
-            "name": lesson.name,
-            "teacher_id": teacher_id,
-            "room_id": room_id,
-            "weekday": lesson.weekday,
-            "start_time": lesson.start_time,
-            "end_time": lesson.end_time,
-        }
-        wanted.append((lesson.name, body))
-    ensure(wanted, existing, lambda b: api.call("POST", f"{klass}/classes", b), report[Kind.CLASS])
-
-    seed_curriculum(api, settings, student_list, teacher_list, student_ids, teacher_ids, report)
+    course_ids = seed_curriculum(
+        api, settings, student_list, teacher_list, student_ids, teacher_ids, report
+    )
+    seed_classes(api, klass, session_list, course_ids, room_ids, report[Kind.CLASS])
 
     # One login per person, one after the other: each costs auth-service an argon2 hash.
     print("logins (slow: one password hash each) ...", flush=True)
@@ -573,9 +563,10 @@ def seed_curriculum(
     student_ids: dict[str, str],
     teacher_ids: dict[str, str],
     report: dict[Kind, Counter],
-) -> None:
-    """Programmes to course enrolments (decision 031). Every course enrolment follows the strict
-    rule: a course of the student's programme in semester number 1."""
+) -> dict[str, str]:
+    """Programmes to course enrolments (decision 031); returns the course id per subject code.
+    Every course enrolment follows the strict rule: a course of the student's programme in
+    semester number 1."""
     url = settings.curriculum_url
 
     def poster(path: str) -> Callable[[dict], tuple[int, object]]:
@@ -664,6 +655,39 @@ def seed_curriculum(
             body = {"student_id": student_id, "course_id": course_id}
             wanted.append((f"{student_id}/{course_id}", body))
     ensure(wanted, existing, poster("course-enrolments"), report[Kind.COURSE_ENROLMENT])
+    return {
+        code: course_of_subject[subject_id]
+        for code, subject_id in subject_ids.items()
+        if subject_id in course_of_subject
+    }
+
+
+def seed_classes(
+    api: Api,
+    schedule_url: str,
+    session_list: list[Session],
+    course_ids: dict[str, str],
+    room_ids: dict[str, str],
+    counts: Counter,
+) -> None:
+    """The weekly sessions of the courses (decision 032). schedule-service copies the teacher
+    from the course and refuses clashes (409), so a session already there counts as such."""
+    print("classes ...", flush=True)
+    existing = {
+        f"{c['course_id']}/{c['weekday']}/{c['start_time']}"
+        for c in api.all_items(f"{schedule_url}/classes")
+    }
+    wanted = []
+    for session in session_list:
+        course_id = course_ids.get(session.subject_code.lower())
+        room_id = room_ids.get(session.room_name.lower())
+        if course_id is None or room_id is None:
+            counts[Outcome.FAILED] += 1  # its course or room could not be created
+            continue
+        body = {"course_id": course_id, "room_id": room_id, "weekday": session.weekday,
+                "start_time": session.start_time, "end_time": session.end_time}  # fmt: skip
+        wanted.append((f"{course_id}/{session.weekday}/{session.start_time}", body))
+    ensure(wanted, existing, lambda b: api.call("POST", f"{schedule_url}/classes", b), counts)
 
 
 def reset_passwords(

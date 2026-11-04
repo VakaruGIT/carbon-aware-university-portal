@@ -77,13 +77,14 @@ def test_migration_job_cannot_hang_a_release(objects):
     assert container(job)["resources"]["limits"]["memory"]
 
 
-def test_teacher_check_points_at_people_service_and_has_a_timeout(objects):
-    """Decision 021: the URL and a short timeout are settings, so a slow people-service
-    cannot hang class writes."""
+def test_course_lookup_points_at_curriculum_service_and_has_a_timeout(objects):
+    """Decision 032: the URL and a short timeout are settings, so a slow curriculum-service
+    cannot hang class writes. people-service is no longer asked."""
     for workload in (deployment(objects), migrate_job(objects)):
         env = {e["name"]: e.get("value") for e in container(workload)["env"]}
-        assert env["PEOPLE_SERVICE_URL"] == "http://people-service:8000"
-        assert 0 < float(env["PEOPLE_TIMEOUT"]) <= 5
+        assert env["CURRICULUM_SERVICE_URL"] == "http://curriculum-service:8000"
+        assert 0 < float(env["CURRICULUM_TIMEOUT"]) <= 5
+        assert "PEOPLE_SERVICE_URL" not in env
 
 
 def test_placement_is_left_to_the_region_scheduler(objects):

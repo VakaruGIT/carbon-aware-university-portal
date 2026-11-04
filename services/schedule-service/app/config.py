@@ -11,12 +11,13 @@ def database_url() -> str:
     return url
 
 
-def people_service_url() -> str:
-    return os.getenv("PEOPLE_SERVICE_URL", "http://people-service:8000").rstrip("/")
+def curriculum_service_url() -> str:
+    """Where courses are looked up when a class is created (decision 032)."""
+    return os.getenv("CURRICULUM_SERVICE_URL", "http://curriculum-service:8000").rstrip("/")
 
 
-def people_timeout() -> float:
-    return float(os.getenv("PEOPLE_TIMEOUT", "2"))
+def curriculum_timeout() -> float:
+    return float(os.getenv("CURRICULUM_TIMEOUT", "2"))
 
 
 def auth_service_url() -> str:

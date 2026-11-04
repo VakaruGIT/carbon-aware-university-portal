@@ -1,6 +1,9 @@
 import psycopg
 from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
 from conftest import PASSWORD, alembic_config, url_for
+from sqlalchemy import create_engine
 
 
 def connect(port: int, database: str = "classes", autocommit: bool = False) -> psycopg.Connection:
@@ -63,8 +66,9 @@ def test_database_refuses_bad_capacity_times_and_weekday(server, database_url):
 
         def new_class(weekday: str, start: str, end: str) -> str:
             return (
-                "insert into classes (name, teacher_id, room_id, weekday, start_time, end_time) "
-                f"values ('c', gen_random_uuid(), '{room}', '{weekday}', '{start}', '{end}')"
+                "insert into classes (course_id, semester_id, teacher_id, room_id, weekday, "
+                "start_time, end_time) values (gen_random_uuid(), gen_random_uuid(), "
+                f"gen_random_uuid(), '{room}', '{weekday}', '{start}', '{end}')"
             )
 
         refused(connection, new_class("monday", "11:00", "10:00"), "ck_classes_times")
@@ -73,3 +77,42 @@ def test_database_refuses_bad_capacity_times_and_weekday(server, database_url):
         connection.execute(new_class("monday", "10:00", "11:00"))
         connection.execute("delete from classes")
         connection.execute("delete from rooms")
+
+
+def test_0002_deletes_the_old_classes_and_keeps_the_rooms(server):
+    """Decision 032: old classes have no course and are seed data only."""
+    with connect(server, autocommit=True) as admin:
+        admin.execute("create database step26")
+    config = alembic_config(url_for(server, "step26"))
+    command.upgrade(config, "0001")
+    with connect(server, "step26", autocommit=True) as connection:
+        room = connection.execute(
+            "insert into rooms (name, building, capacity) values ('S1', 'Main', 24) returning id"
+        ).fetchone()[0]
+        connection.execute(
+            "insert into classes (name, teacher_id, room_id, weekday, start_time, end_time) "
+            f"values ('Old', gen_random_uuid(), '{room}', 'monday', '10:00', '11:30')"
+        )
+    command.upgrade(config, "head")
+    with connect(server, "step26") as connection:
+        assert connection.execute("select count(*) from classes").fetchone()[0] == 0
+        assert connection.execute("select count(*) from rooms").fetchone()[0] == 1
+        columns = {
+            row[0]
+            for row in connection.execute(
+                "select column_name from information_schema.columns where table_name = 'classes'"
+            )
+        }
+    assert {"course_id", "semester_id", "teacher_id"} <= columns and "name" not in columns
+    command.downgrade(config, "0001")  # back to the old columns, without rows
+
+
+def test_models_and_migrations_describe_the_same_schema(database_url):
+    """A column or index added to models.py without a migration fails here."""
+    from app.models import Base
+
+    engine = create_engine(database_url)
+    with engine.connect() as connection:
+        diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+    engine.dispose()
+    assert diff == []

@@ -58,17 +58,24 @@ class Room(Base):
 
 
 class Class(Base):
+    """One weekly session of a course (decision 032). `teacher_id` and `semester_id` are copies
+    of the course's, made on create; curriculum-service refuses a teacher change while classes
+    exist."""
+
     __tablename__ = "classes"
     __table_args__ = (
         CheckConstraint("end_time > start_time", name="ck_classes_times"),
         CheckConstraint(f"weekday in ({WEEKDAYS_SQL})", name="ck_classes_weekday"),
+        Index("ix_classes_semester_weekday", "semester_id", "weekday"),  # the overlap check
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid, primary_key=True, server_default=text("gen_random_uuid()")
     )
-    name: Mapped[str] = mapped_column(String(200))
-    teacher_id: Mapped[uuid.UUID] = mapped_column(Uuid)  # lives in people-service: no foreign key
+    # In curriculum-service and people-service: no foreign keys across databases (rule 2).
+    course_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    semester_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    teacher_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id", ondelete="RESTRICT"))
     weekday: Mapped[Weekday] = mapped_column(
         # Stored as text; the CHECK above is the database-side guard (migration 0001).

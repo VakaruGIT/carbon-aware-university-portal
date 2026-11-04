@@ -31,6 +31,7 @@ KEYS = {
     "courses": ("subject_id", "semester_id"),
     "programme-enrolments": ("student_id",),
     "course-enrolments": ("student_id", "course_id"),
+    "classes": ("course_id", "weekday", "start_time"),
 }
 
 
@@ -91,9 +92,34 @@ class FakeServices:
             return 409, {"title": "Conflict"}
         if path == "course-enrolments" and not self.rule_holds(body):
             return 422, {"type": "not_in_programme"}
+        if path == "classes":
+            body = self.as_class(body)
+            if body is None:
+                return 422, {"type": "unknown_course"}
+            if any(self.clash(row, body) for row in rows):
+                return 409, {"type": "room_busy"}
         row = {**body, "id": str(uuid.uuid4())}
         rows.append(row)
         return 201, row
+
+    def as_class(self, body: dict) -> dict | None:
+        """schedule-service copies teacher and semester from the course (decision 032)."""
+        assert "teacher_id" not in body and "name" not in body
+        course = next((c for c in self.tables["courses"] if c["id"] == body["course_id"]), None)
+        if course is None:
+            return None
+        return {**body, "teacher_id": course["teacher_id"], "semester_id": course["semester_id"]}
+
+    @staticmethod
+    def clash(row: dict, new: dict) -> bool:
+        same_time = (row["semester_id"], row["weekday"], row["start_time"]) == (
+            new["semester_id"],
+            new["weekday"],
+            new["start_time"],
+        )
+        return same_time and (
+            row["room_id"] == new["room_id"] or row["teacher_id"] == new["teacher_id"]
+        )
 
     def rule_holds(self, body: dict) -> bool:
         """curriculum-service's strict rule: the course's subject is in the student's programme
@@ -121,19 +147,31 @@ def test_generated_data_is_the_same_on_every_run_and_has_no_duplicate_emails():
     assert all(email.endswith("@example.com") and email.isascii() for email in emails)
 
 
-def test_classes_never_overlap_in_a_room_or_for_a_teacher():
-    teachers, rooms = seed.teachers(30), seed.rooms(20)
-    lessons = seed.lessons(60, teachers, rooms)
-    assert len({(c.room_name, c.weekday, c.start_time) for c in lessons}) == 60
-    assert len({(c.teacher_email, c.weekday, c.start_time) for c in lessons}) == 60
-    assert len({c.name for c in lessons}) == 60  # matched by name on the next run
+def test_sessions_never_clash_for_a_room_a_teacher_or_a_programme():
+    """Decision 032: 2 sessions per course, 180 minutes, in the three daily slots."""
+    sessions = seed.sessions(seed.rooms(20))
+    assert len(sessions) == 120
+    for who in ("room_name", "teacher", "programme"):
+        slots = [(getattr(c, who), c.weekday, c.start_time) for c in sessions]
+        assert len(slots) == len(set(slots)), who
+    assert {(c.start_time, c.end_time) for c in sessions} <= set(seed.TIMES)
+    per_course = Counter(c.subject_code for c in sessions)
+    assert set(per_course.values()) == {2}
+    days = {}
+    for c in sessions:
+        days.setdefault(c.subject_code, set()).add(c.weekday)
+    assert all(len(d) == 2 for d in days.values())  # the two sessions are on different days
 
 
-def test_too_many_classes_or_too_few_teachers_stop_with_a_message():
-    with pytest.raises(seed.SeedError, match="do not fit"):
-        seed.lessons(500, seed.teachers(30), seed.rooms(2))
-    with pytest.raises(seed.SeedError, match="not enough teachers"):
-        seed.lessons(10, seed.teachers(1), seed.rooms(5))
+def test_a_student_has_one_to_three_sessions_a_day():
+    per_day = Counter((c.programme, c.weekday) for c in seed.sessions(seed.rooms(20)))
+    assert set(per_day.values()) <= {1, 2, 3}
+    assert len(per_day) == 10 * 5  # every programme has sessions every weekday
+
+
+def test_too_few_rooms_stop_with_a_message():
+    with pytest.raises(seed.SeedError, match="not enough rooms"):
+        seed.sessions(seed.rooms(1))
 
 
 # --- creating ---
@@ -159,7 +197,7 @@ def test_a_full_run_creates_everything_and_a_second_run_adds_nothing():
     assert first[seed.Kind.STUDENT][seed.Outcome.ADDED] == 300
     assert first[seed.Kind.TEACHER][seed.Outcome.ADDED] == 30
     assert first[seed.Kind.ROOM][seed.Outcome.ADDED] == 20
-    assert first[seed.Kind.CLASS][seed.Outcome.ADDED] == 60
+    assert first[seed.Kind.CLASS][seed.Outcome.ADDED] == 120  # none refused as a clash
     assert first[seed.Kind.LOGIN][seed.Outcome.ADDED] == 333
     curriculum = {
         seed.Kind.PROGRAMME: 10,

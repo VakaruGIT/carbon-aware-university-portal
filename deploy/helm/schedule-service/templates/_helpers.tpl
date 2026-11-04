@@ -10,8 +10,8 @@
   value: "postgresql+psycopg://{{ .Values.database.user }}:$(DB_PASSWORD)@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.name }}"
 - name: AUTH_SERVICE_URL
   value: {{ .Values.auth.url | quote }}
-- name: PEOPLE_SERVICE_URL
-  value: {{ .Values.people.url | quote }}
-- name: PEOPLE_TIMEOUT
-  value: {{ .Values.people.timeoutSeconds | quote }}
+- name: CURRICULUM_SERVICE_URL
+  value: {{ .Values.curriculum.url | quote }}
+- name: CURRICULUM_TIMEOUT
+  value: {{ .Values.curriculum.timeoutSeconds | quote }}
 {{- end -}}

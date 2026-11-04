@@ -7,6 +7,7 @@ from typing import Annotated
 from pydantic import (
     AfterValidator,
     BaseModel,
+    ConfigDict,
     Field,
     PlainSerializer,
     StringConstraints,
@@ -29,7 +30,6 @@ def whole_minutes(value: time) -> time:
     return value
 
 
-Name = text(200)
 RoomName = text(100)
 Building = text(100)
 Capacity = Annotated[int, Field(gt=0, le=100_000)]
@@ -73,8 +73,12 @@ class RoomOut(BaseModel):
 
 
 class ClassIn(BaseModel):
-    name: Name
-    teacher_id: uuid.UUID
+    """Teacher and semester come from the course (decision 032): sending them, or the old
+    `name`, is a 422, so an old client learns about the change instead of being ignored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    course_id: uuid.UUID
     room_id: uuid.UUID
     weekday: Weekday
     start_time: ClockTime
@@ -90,8 +94,10 @@ class ClassIn(BaseModel):
 
 
 class ClassPatch(_Patch):
-    name: Name | None = None
-    teacher_id: uuid.UUID | None = None
+    """Room and time only; the course of a class never changes (delete and create instead)."""
+
+    model_config = ConfigDict(extra="forbid")
+
     room_id: uuid.UUID | None = None
     weekday: Weekday | None = None
     start_time: ClockTime | None = None
@@ -100,7 +106,8 @@ class ClassPatch(_Patch):
 
 class ClassOut(BaseModel):
     id: uuid.UUID
-    name: str
+    course_id: uuid.UUID
+    semester_id: uuid.UUID
     teacher_id: uuid.UUID
     room_id: uuid.UUID
     weekday: Weekday

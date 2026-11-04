@@ -2,11 +2,7 @@
 
 Formerly **class-service** (renamed in decision 029; behaviour unchanged).
 
-> Planned ([decision 032](../../docs/decisions/032-schedule-on-courses.md), roadmap step 26): a class
-> belongs to a course of [curriculum-service](../curriculum-service/README.md); its teacher
-> is copied from the course; room and teacher overlaps in a semester are refused (`409`).
-
-Roadmap step 17. Decisions: [029 — renamed from class-service](../../docs/decisions/029-schedule-service.md),
+Roadmap steps 17 and 26. Decisions: [032 — classes belong to a course](../../docs/decisions/032-schedule-on-courses.md), [029 — renamed from class-service](../../docs/decisions/029-schedule-service.md),
 [021 — class-service](../../docs/decisions/021-class-service.md),
 [013 — database per service](../../docs/decisions/013-postgres-one-instance-db-per-service.md),
 [012 — HTTP between services](../../docs/decisions/012-http-rest-between-services.md),
@@ -15,31 +11,35 @@ Roadmap step 17. Decisions: [029 — renamed from class-service](../../docs/deci
 [007 — only stateless services move](../../docs/decisions/007-stateless-moves-stateful-home.md).
 Spec: P3 in [spec.md](../../docs/spec.md). Database: [postgres chart](../../deploy/helm/postgres/README.md).
 
-Stores **rooms** and weekly **classes** (one teacher, one room, one weekday, start and end
-time) and serves them over REST. A class refers to its teacher by id; schedule-service asks
-[people-service](../people-service/README.md) whether that teacher exists before it saves.
+Stores **rooms** and weekly **classes** and serves them over REST. A class is one weekly session
+of a **course** of [curriculum-service](../curriculum-service/README.md) (a subject taught in a
+semester by one teacher) in one room, on one weekday, from start to end time. On create,
+schedule-service asks curriculum-service for the course and copies its teacher and semester onto
+the class. Two classes of the same semester never use the same room or teacher at the same time.
 
 Stateless, so it is **carbon-aware** and the region-scheduler moves it between regions; its
 data lives in PostgreSQL on the platform node (database `schedule`, role `schedule`).
 
-> Status: implemented. Automated tests pass; live-tested on Linux in k3d on 2026-10-27: south → west move with 0 of 1421 requests failed, people-service at 0 replicas → `POST /classes` gives `503` while reads stay `200`, `postgres-0` deleted → `/ready` `503`, no restarts, data kept. macOS and Windows are untested.
+> Status: step 26 done (decision 032): live-tested on Windows 11 on 2026-11-04 (120 seed classes
+> without a clash, `room_busy`, `unknown_course`, `course_has_classes` through the gateway).
+> Region move after step 26 not repeated yet. Step 17 (rooms, classes with a free teacher) was implemented. Automated tests pass; live-tested on Linux in k3d on 2026-10-27: south → west move with 0 of 1421 requests failed, people-service at 0 replicas → `POST /classes` gives `503` while reads stay `200`, `postgres-0` deleted → `/ready` `503`, no restarts, data kept. macOS and Windows are untested.
 
 ## API
 
 Follows decision 017: JSON, `snake_case`, UUID ids, UTC timestamps, `problem+json` errors,
 `limit` / `offset` lists.
 
-| Method           | Path                        | What it does                                                          | Success            |
-| ---------------- | --------------------------- | --------------------------------------------------------------------- | ------------------ |
-| `GET`            | `/rooms`                    | list; filter `?building=`; `?limit=50&offset=0`                       | `200`              |
-| `POST`           | `/rooms`                    | create                                                                | `201` + `Location` |
-| `GET`            | `/rooms/{id}`               | read one                                                              | `200`              |
-| `PATCH`          | `/rooms/{id}`               | change the fields that are sent                                       | `200`              |
-| `DELETE`         | `/rooms/{id}`               | delete (`409 room_in_use` if a class uses it)                         | `204`              |
-| `GET` … `DELETE` | `/classes`, `/classes/{id}` | the same five calls; filters `?teacher_id=`, `?room_id=`, `?weekday=` | as above           |
-| `GET`            | `/health`                   | the process is alive — Kubernetes liveness                            | `200`              |
-| `GET`            | `/ready`                    | the database answers — Kubernetes readiness                           | `200` / `503`      |
-| `GET`            | `/metrics`                  | Prometheus metrics                                                    | `200`              |
+| Method           | Path                        | What it does                                                                                          | Success            |
+| ---------------- | --------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------ |
+| `GET`            | `/rooms`                    | list; filter `?building=`; `?limit=50&offset=0`                                                       | `200`              |
+| `POST`           | `/rooms`                    | create                                                                                                | `201` + `Location` |
+| `GET`            | `/rooms/{id}`               | read one                                                                                              | `200`              |
+| `PATCH`          | `/rooms/{id}`               | change the fields that are sent                                                                       | `200`              |
+| `DELETE`         | `/rooms/{id}`               | delete (`409 room_in_use` if a class uses it)                                                         | `204`              |
+| `GET` … `DELETE` | `/classes`, `/classes/{id}` | the same five calls; filters `?course_id=`, `?semester_id=`, `?teacher_id=`, `?room_id=`, `?weekday=` | as above           |
+| `GET`            | `/health`                   | the process is alive — Kubernetes liveness                                                            | `200`              |
+| `GET`            | `/ready`                    | the database answers — Kubernetes readiness                                                           | `200` / `503`      |
+| `GET`            | `/metrics`                  | Prometheus metrics                                                                                    | `200`              |
 
 Room:
 
@@ -59,28 +59,29 @@ Class:
 ```json
 {
   "id": "7d1f6b3e-2c44-4a0e-9d52-3e6f7a8b9c0d",
-  "name": "Distributed Systems",
+  "course_id": "5a7c2e10-9b3d-4f1a-8c6e-2d4f6a8b0c1e",
+  "semester_id": "9e1d3c5b-7a2f-4e6d-8b0a-1c3e5f7a9b2d",
   "teacher_id": "3f2b8c1e-6d4a-4c55-9b0e-1a2f3c4d5e6f",
   "room_id": "0c9e0a52-7a39-4f4e-8a35-0a1d2b3c4d5e",
   "weekday": "monday",
-  "start_time": "10:00",
-  "end_time": "11:30",
+  "start_time": "08:00",
+  "end_time": "11:00",
   "created_at": "2026-10-27T09:05:00Z",
   "updated_at": "2026-10-27T09:05:00Z"
 }
 ```
 
-| Field                            | Rules                                                                                               |
-| -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| room `name`                      | required, 1–100 characters after trimming, unique ignoring case (`409 room_name_taken`)             |
-| room `building`                  | required, 1–100 characters                                                                          |
-| room `capacity`                  | required, integer **greater than 0**                                                                |
-| class `name`                     | required, 1–200 characters after trimming                                                           |
-| class `teacher_id`               | required UUID; must exist in people-service (checked on create and when changed)                    |
-| class `room_id`                  | required UUID of an existing room (`422 unknown_room` otherwise)                                    |
-| class `weekday`                  | required, `Weekday` enum: `monday` … `sunday`                                                       |
-| class `start_time`, `end_time`   | required `HH:MM` (24 h, campus local time, no seconds, no time zone); `end_time` after `start_time` |
-| `id`, `created_at`, `updated_at` | set by the service; never accepted from the client                                                  |
+| Field                             | Rules                                                                                               |
+| --------------------------------- | --------------------------------------------------------------------------------------------------- |
+| room `name`                       | required, 1–100 characters after trimming, unique ignoring case (`409 room_name_taken`)             |
+| room `building`                   | required, 1–100 characters                                                                          |
+| room `capacity`                   | required, integer **greater than 0**                                                                |
+| class `course_id`                 | required UUID of a course in curriculum-service (`422 unknown_course`); cannot change with `PATCH`  |
+| class `teacher_id`, `semester_id` | copied from the course on create; never accepted from the client                                    |
+| class `room_id`                   | required UUID of an existing room (`422 unknown_room` otherwise)                                    |
+| class `weekday`                   | required, `Weekday` enum: `monday` … `sunday`                                                       |
+| class `start_time`, `end_time`    | required `HH:MM` (24 h, campus local time, no seconds, no time zone); `end_time` after `start_time` |
+| `id`, `created_at`, `updated_at`  | set by the service; never accepted from the client                                                  |
 
 Errors (examples; the full list is in decision 017):
 
@@ -88,15 +89,19 @@ Errors (examples; the full list is in decision 017):
 | ----------------------------------------------------------------------------------------- | ------ | ---------------------------------- |
 | unknown id                                                                                | `404`  | `not_found`                        |
 | id is not a UUID, capacity ≤ 0, end before start, bad weekday                             | `422`  | `validation_error` (with `errors`) |
-| `teacher_id` not found in people-service                                                  | `422`  | `unknown_teacher`                  |
+| `course_id` not found in curriculum-service                                               | `422`  | `unknown_course`                   |
+| same room, same semester, same weekday, overlapping time (create or `PATCH`)              | `409`  | `room_busy`                        |
+| same teacher, same semester, same weekday, overlapping time (create or `PATCH`)           | `409`  | `teacher_busy`                     |
 | `room_id` not found                                                                       | `422`  | `unknown_room`                     |
 | room name already used                                                                    | `409`  | `room_name_taken`                  |
 | delete a room that a class uses                                                           | `409`  | `room_in_use`                      |
 | body is not valid JSON                                                                    | `400`  | `malformed_request`                |
 | database not reachable (`/ready`, any call)                                               | `503`  | `service_unavailable`              |
-| people-service unreachable, slow or any answer except `200` / `404` (write to `/classes`) | `503`  | `service_unavailable`              |
+| curriculum-service unreachable, slow or any answer except `200` / `404` (`POST /classes`) | `503`  | `service_unavailable`              |
 
-No response ever contains SQL, driver text or people-service internals.
+Times overlap when `start < other.end and other.start < end`: 08:00–11:00 and 11:00–14:00 do not
+overlap. `room_busy` is checked first. No response ever contains SQL, driver text or
+curriculum-service internals.
 
 **Login ([decision 024](../../docs/decisions/024-shared-jwt-check.md), roadmap step 21).** Every
 route except `/health`, `/ready` and `/metrics` needs `Authorization: Bearer <access token>`
@@ -109,16 +114,16 @@ from auth-service, checked by `app/auth.py` (same file as in people-service):
 
 No or a bad token → `401 unauthorized`; wrong role → `403 forbidden`; no public key fetchable
 (auth-service down at start, or a token with a new key while it is down) → `503`. The caller's token is passed on to
-people-service in the teacher check; if people-service refuses it (`401`) the answer is `401`, not `503`. `/docs` has an **Authorize** button (paste a token).
+curriculum-service in the course lookup; if curriculum-service refuses it (`401`) the answer is `401`, not `503`. `/docs` has an **Authorize** button (paste a token).
 
 ## Data
 
 Two tables in the database `schedule`.
 
-| Table     | Columns                                                                                                                                                                                                                                                                            |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rooms`   | `id uuid` PK default `gen_random_uuid()`, `name` (unique on `lower(name)`), `building`, `capacity` (`CHECK capacity > 0`), `created_at`, `updated_at` (`timestamptz`)                                                                                                              |
-| `classes` | `id uuid` PK, `name`, `teacher_id uuid` (**no foreign key**: the teacher is in another database), `room_id` FK → `rooms.id` `ON DELETE RESTRICT`, `weekday` (`CHECK` in `monday` … `sunday`), `start_time`, `end_time` (`CHECK end_time > start_time`), `created_at`, `updated_at` |
+| Table     | Columns                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rooms`   | `id uuid` PK default `gen_random_uuid()`, `name` (unique on `lower(name)`), `building`, `capacity` (`CHECK capacity > 0`), `created_at`, `updated_at` (`timestamptz`)                                                                                                                                                                                                                                                        |
+| `classes` | `id uuid` PK, `course_id uuid`, `semester_id uuid`, `teacher_id uuid` (all three **without foreign key**: they are in curriculum-service and people-service), `room_id` FK → `rooms.id` `ON DELETE RESTRICT`, `weekday` (`CHECK` in `monday` … `sunday`), `start_time`, `end_time` (`CHECK end_time > start_time`), `created_at`, `updated_at`; indexes on `course_id` and on `(semester_id, weekday)` for the overlap check |
 
 `weekday` is stored as text, with a `CHECK` for the `Weekday` values. The checks (`capacity > 0`,
 `end_time > start_time`, weekday) are in the database too, so a script or a psql session cannot break
@@ -128,7 +133,9 @@ Other services keep only the **id** of a class or room and never read these tabl
 
 ## Migrations and test data
 
-- Schema: Alembic, `migrations/`. The first migration creates both tables.
+- Schema: Alembic, `migrations/`. `0001` creates both tables. `0002` (step 26) **deletes every
+  class** (seed data without a course, decision 032), drops `name`, adds `course_id` and
+  `semester_id`; its downgrade restores the columns but not the deleted rows.
 - A Helm **hook Job** (`pre-install`, `pre-upgrade`) runs `alembic upgrade head` before the
   new pods start (decision 018).
 - No demo data: the service starts empty. Test data comes only from `make seed`
@@ -136,17 +143,17 @@ Other services keep only the **id** of a class or room and never read these tabl
 
 ## Configuration (environment variables)
 
-| Variable             | Default                      | Meaning                                                                                                                   |
-| -------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`       | —                            | `postgresql+psycopg://schedule:<password>@postgres:5432/schedule`, built by the chart from the Secret `postgres-schedule` |
-| `PEOPLE_SERVICE_URL` | `http://people-service:8000` | where to check teachers                                                                                                   |
-| `PEOPLE_TIMEOUT`     | `2`                          | seconds to wait for people-service before answering `503`                                                                 |
-| `AUTH_SERVICE_URL`   | `http://auth-service:8000`   | where the public key is fetched (`/.well-known/jwks.json`); set by the chart                                              |
-| `AUTH_TIMEOUT`       | `2`                          | seconds to wait for auth-service                                                                                          |
-| `PORT`               | `8000`                       | HTTP port                                                                                                                 |
+| Variable                 | Default                          | Meaning                                                                                                                   |
+| ------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`           | —                                | `postgresql+psycopg://schedule:<password>@postgres:5432/schedule`, built by the chart from the Secret `postgres-schedule` |
+| `CURRICULUM_SERVICE_URL` | `http://curriculum-service:8000` | where courses are looked up (`GET /courses/{id}`)                                                                         |
+| `CURRICULUM_TIMEOUT`     | `2`                              | seconds to wait for curriculum-service before answering `503`                                                             |
+| `AUTH_SERVICE_URL`       | `http://auth-service:8000`       | where the public key is fetched (`/.well-known/jwks.json`); set by the chart                                              |
+| `AUTH_TIMEOUT`           | `2`                              | seconds to wait for auth-service                                                                                          |
+| `PORT`                   | `8000`                           | HTTP port                                                                                                                 |
 
 No password is in the repo or the image. The service starts even when PostgreSQL or
-people-service is not reachable and recovers without a restart.
+curriculum-service is not reachable and recovers without a restart.
 
 ## Metrics
 
@@ -174,57 +181,68 @@ kubectl -n carbon-portal port-forward svc/schedule-service 8002:8000   # then ht
 
 ## Why
 
-- **Why check the teacher on write and not on read?** A people-service outage must not take
+- **Why look the course up on write and not on read?** A curriculum-service outage must not take
   the class list down. Reads only use our own database.
-- **Why no foreign key on `teacher_id`?** The teacher is in the database `people`, and rule 2
-  forbids sharing a schema. The check is an HTTP call instead.
-- **Why `422` for an unknown teacher and `503` for an unreachable people-service?** The first
+- **Why copy the teacher and semester?** The overlap check and the lists need them on every row;
+  asking curriculum-service per row would make reads depend on it. The copy stays right because
+  curriculum-service refuses a teacher change while the course has classes (decision 031).
+- **Why no foreign key on `course_id`, `semester_id`, `teacher_id`?** They live in other
+  databases, and rule 2 forbids sharing a schema. The check is an HTTP call instead.
+- **Why `422` for an unknown course and `503` for an unreachable curriculum-service?** The first
   is the caller's mistake and retrying will not help; the second is temporary and retrying may.
+- **Why a lock per semester?** Two writes at the same moment could both find no overlap and
+  both save. Each class write takes a PostgreSQL transaction lock for its semester
+  (`pg_advisory_xact_lock`) before the overlap check, so the second one waits and then sees the
+  first. Writes of other semesters do not wait.
 - **Why rooms and classes in one service?** They are edited together and a class cannot exist
   without a room. A second service would only add a network call.
-- **Why no overlap check?** A timetable without clashes is the job of the later
-  scheduling-service. Without it two classes can use one room at the same time.
+- **Why the overlap check in the API?** A wrong timetable must not be possible through any
+  client, not only through the seed (decision 032). Student clashes and room capacity are left
+  to the later scheduling-service.
 - **Why login now?** `auth.py` (decision 019) is in this service since roadmap step 21 ([decision 024](../../docs/decisions/024-shared-jwt-check.md)):
   reads need any login, writes need `teacher` or `admin`; the service still has no
   Ingress.
-- **Why forward the caller's token to people-service?** (step 21) The caller of every write is
-  already a teacher or admin and may read teachers, so no service account or extra secret is
+- **Why forward the caller's token to curriculum-service?** The caller of every write is
+  already a teacher or admin and may read courses, so no service account or extra secret is
   needed.
 - **Why PATCH only and not PUT?** Decision 017.
 
 ## Tests
 
 `uv run pytest` in this folder. Vital paths only. The tests start a throwaway PostgreSQL in
-Docker (as people-service) and apply the real Alembic migrations. people-service is **mocked**
-(no cluster, no internet).
+Docker (as people-service) and apply the real Alembic migrations. curriculum-service is
+**mocked** (no cluster, no internet). Class tests: `tests/test_classes.py`.
 
-| Test                 | Checks                                                                                                                                                                            |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| create and read      | room and class: `201` with `Location`; `GET` returns the same; UUID ids, UTC timestamps                                                                                           |
-| capacity             | `capacity` 0 or negative → `422`; and the database `CHECK` refuses it in direct SQL                                                                                               |
-| time order, weekday  | `end_time` not after `start_time` or bad weekday → `422`; and the database `CHECK`s refuse them                                                                                   |
-| teacher check        | unknown teacher → `422 unknown_teacher`; people-service down or slow → `503`; no class saved                                                                                      |
-| room rules           | duplicate name (any case) → `409`; delete a room that a class uses → `409 room_in_use`                                                                                            |
-| list and update      | `limit`, `offset`, `total`, filters; PATCH changes only the sent fields; changed teacher is checked again                                                                         |
-| reads without people | `GET /classes` works while people-service is down                                                                                                                                 |
-| error shape          | unknown id → `404`, bad JSON → `400`; all `application/problem+json`, no SQL text                                                                                                 |
-| migrations           | upgrade creates both tables, downgrade removes them                                                                                                                               |
-| login check          | no / expired / forged token, other `alg`, wrong `aud` / `iss` / `kid` → `401`; student write → `403`; auth-service down → `503`; key cached; no refetch flood (as people-service) |
-| token forwarding     | people-service gets the caller's token; a failing check logs no token                                                                                                             |
-| readiness            | `/ready` is `200` with the database and `503` when it is unreachable                                                                                                              |
+| Test                     | Checks                                                                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| create and read          | room and class: `201` with `Location`; `GET` returns the same; UUID ids, UTC timestamps                                                                                                 |
+| capacity                 | `capacity` 0 or negative → `422`; and the database `CHECK` refuses it in direct SQL                                                                                                     |
+| time order, weekday      | `end_time` not after `start_time` or bad weekday → `422`; and the database `CHECK`s refuse them                                                                                         |
+| course lookup            | teacher and semester copied from the course; `teacher_id` or `name` in the body → `422`; unknown course → `422 unknown_course`; curriculum-service down or slow → `503`; no class saved |
+| semester lock            | a second write for the same semester waits for the first, then sees its class (`409`); the test fails without the lock                                                                  |
+| overlaps                 |  same room or teacher, same semester and weekday, overlapping time → `409 room_busy` / `teacher_busy`, also on `PATCH`; touching times (11:00 / 11:00) and another semester are fine    |
+| room rules               | duplicate name (any case) → `409`; delete a room that a class uses → `409 room_in_use`                                                                                                  |
+| list and update          | `limit`, `offset`, `total`, filters (also `course_id`, `semester_id`); PATCH changes only the sent fields; `course_id` cannot change                                                    |
+| reads without curriculum | `GET` and `DELETE /classes` work while curriculum-service is down                                                                                                                       |
+| error shape              | unknown id → `404`, bad JSON → `400`; all `application/problem+json`, no SQL text                                                                                                       |
+| migrations               | upgrade creates both tables, downgrade removes them; `0002` deletes old classes and the models match the migrations                                                                     |
+| login check              | no / expired / forged token, other `alg`, wrong `aud` / `iss` / `kid` → `401`; student write → `403`; auth-service down → `503`; key cached; no refetch flood (as people-service)       |
+| token forwarding         | curriculum-service gets the caller's token; a failing check logs no token                                                                                                               |
+| readiness                | `/ready` is `200` with the database and `503` when it is unreachable                                                                                                                    |
 
 `deploy/tests` also checks the chart (carbon-aware without placement fields, migration Job on
 the platform node, only `postgres-schedule` is read, `ServiceMonitor` guard).
 
 ## Done when (tested locally before merge)
 
-1. `make postgres-up`, then `make deploy SERVICE=schedule-service`: 2 pods `Ready`, migration Job
-   completed; `make seed` fills rooms and classes.
-2. Through a port-forward: create, read, change and delete a room and a class; a class with a
-   random `teacher_id` gives `422`.
+1. `make deploy SERVICE=schedule-service`: 2 pods `Ready`, migration Job completed (old classes
+   gone); `make seed` creates the 120 sessions of the 60 courses without a clash.
+2. Through the gateway: create, read, change and delete a class of a course; a random
+   `course_id` gives `422 unknown_course`; the same room at the same time gives `409 room_busy`;
+   a teacher change in curriculum-service is refused with `409 course_has_classes`.
 3. **Region move** with the region-scheduler (as people-service): 0 failed requests.
 4. **Outages:** delete `postgres-0` → `/ready` is `503`, no restarts, recovery without restart;
-   scale people-service to 0 → class lists still work, creating a class gives `503`.
+   scale curriculum-service to 0 → class lists still work, creating a class gives `503`.
 5. All tests pass; `ruff`, `prettier` and `helm lint` are clean; checked on Linux (macOS and
    Windows to be confirmed, CLAUDE.md portability rule).
 
@@ -232,7 +250,9 @@ the platform node, only `postgres-schedule` is read, `ServiceMonitor` guard).
 
 - A `teacher` can change any class and room, not only their own; every student can read all
   classes (decision 024).
-- A teacher deleted in people-service leaves a dangling `teacher_id`; the UIs must handle it.
-- Two classes may share a room at the same time (scheduling-service later).
-- Creating or changing a class needs people-service to be up.
+- A teacher deleted in people-service or a course deleted in curriculum-service leaves a dangling
+  id; the UIs must handle it.
+- Student clashes are not checked (only the seed avoids them); no room capacity check.
+- Creating a class needs curriculum-service to be up; `PATCH` and reads do not.
+- Breaking change for `/classes`: `name` and `teacher_id` are no longer accepted.
 - Offset lists can skip or repeat rows while data changes (decision 017).

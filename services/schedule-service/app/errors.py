@@ -24,7 +24,9 @@ class ErrorType(StrEnum):
     FORBIDDEN = "forbidden"
     ROOM_NAME_TAKEN = "room_name_taken"
     ROOM_IN_USE = "room_in_use"
-    UNKNOWN_TEACHER = "unknown_teacher"
+    UNKNOWN_COURSE = "unknown_course"
+    ROOM_BUSY = "room_busy"
+    TEACHER_BUSY = "teacher_busy"
     UNKNOWN_ROOM = "unknown_room"
     SERVICE_UNAVAILABLE = "service_unavailable"
     INTERNAL_ERROR = "internal_error"
@@ -40,7 +42,9 @@ TITLES = {
     ErrorType.FORBIDDEN: "Forbidden",
     ErrorType.ROOM_NAME_TAKEN: "Room name already used",
     ErrorType.ROOM_IN_USE: "Room is in use",
-    ErrorType.UNKNOWN_TEACHER: "Unknown teacher",
+    ErrorType.UNKNOWN_COURSE: "Unknown course",
+    ErrorType.ROOM_BUSY: "Room is busy",
+    ErrorType.TEACHER_BUSY: "Teacher is busy",
     ErrorType.UNKNOWN_ROOM: "Unknown room",
     ErrorType.SERVICE_UNAVAILABLE: "Service unavailable",
     ErrorType.INTERNAL_ERROR: "Internal error",

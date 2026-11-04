@@ -19,9 +19,9 @@ database:
   user: schedule
   secret: postgres-schedule
 
-# Teachers are checked here (decision 021). Only writes to /classes call it.
-people:
-  url: http://people-service:8000
+# Courses are looked up here when a class is created (decision 032); reads never call it.
+curriculum:
+  url: http://curriculum-service:8000
   timeoutSeconds: 2
 
 # Where the service fetches the public key to check login tokens (decision 024).
