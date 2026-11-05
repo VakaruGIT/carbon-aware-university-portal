@@ -55,6 +55,12 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] class-service: same, forwards the token to people-service, seed logs in as admin, tests, chart
   - [~] live test: passed (16 checks: no token → 401, student write → 403, teacher write → 201, token forwarded, unknown teacher → 422); auth-service down: pods with a cached key keep working, a new pod answers `503` and recovers when auth-service is back; region move south ↔ west with 0 of 5537 failed requests (including class PATCH with the forwarded token)
 
+- [ ] Holidays and cancelled sessions in the timetable (today every semester week is the same; decision 035)
+- [ ] Students read only their own enrolments, classes and profile in the services (decision 035 trade-off)
+- [ ] Demo showcase page takes the design system colors and font (decision 034)
+- [ ] attendance-service — rotating signed QR check-in (**critical**) + attendance pages in the UIs
+- [ ] scheduling-service — timetable solver, runs in green windows + Neural Network (smart)
+
 ---
 
 ## Dima
@@ -150,24 +156,14 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] student-ui: React Router, tabs, Timetable, My courses, My programme, Profile; Table, Badge, Skeleton in both UIs; copy test allows the per-UI paths
   - [x] timetable with dates: week view, Previous / This week / Next, month calendar, URL keeps the view (Chrome check 2026-11-05)
   - [x] tests (Vitest: pages, empty state, 503 alert, navigation); live test in Chrome (Windows 11, 2026-11-05: all four tabs for a seed student, 4 data calls all `200`, phone layout; found and fixed: the gateway did not route `/api/curriculum/students`)
-- [ ] **Admin UI** (React) — born with the design system — minimal: login, logout, "logged in as …" page
+- [ ] Logs + traces — Loki, Tempo / OpenTelemetry
+- [ ] anomaly-service — attendance anomaly detection, nightly / green window (after Andrei scheduling and)
 
 ---
 
 ## Later (not assigned yet)
 
-- [ ] Holidays and cancelled sessions in the timetable (today every semester week is the same; decision 035)
-
-- [ ] Students read only their own enrolments, classes and profile in the services (decision 035 trade-off)
-
-- [ ] Demo showcase page takes the design system colors and font (decision 034)
-
-- [ ] attendance-service — rotating signed QR check-in (**critical**) + attendance pages in the UIs
-- [ ] Richer UIs — manage students, teachers, classes, rooms from the Admin / Teacher UI
 - [ ] RabbitMQ (decision 010) — first async messaging
 - [ ] alarm-service — sensor events over MQTT (**critical**)
-- [ ] scheduling-service — timetable solver, runs in green windows
-- [ ] anomaly-service — attendance anomaly detection, nightly / green window
 - [ ] notification-service — urgent now, digests batched
-- [ ] Logs + traces — Loki, Tempo / OpenTelemetry
 - [ ] KEDA — carbon-aware scaling of queue workers
