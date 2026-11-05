@@ -334,3 +334,22 @@ def test_token_refused_by_curriculum_service_is_401_not_503(client, curriculum):
     response = client.post("/classes", json=class_body(curriculum.course(), room(client)["id"]))
     assert_problem(response, 401, "unauthorized")
     assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_classes_of_several_courses_in_one_call(client, curriculum):
+    """Decision 035: the student pages ask for the classes of all their courses at once."""
+    r = room(client)
+    first, second, other = curriculum.course(), curriculum.course(), curriculum.course()
+    make_class(client, first, r["id"], weekday="monday")
+    make_class(client, second, r["id"], weekday="tuesday")
+    make_class(client, other, r["id"], weekday="wednesday")
+
+    page = client.get("/classes", params=[("course_id", first), ("course_id", second)]).json()
+    assert page["total"] == 2
+    assert {c["course_id"] for c in page["items"]} == {first, second}
+    assert client.get("/classes", params={"course_id": first}).json()["total"] == 1
+
+
+def test_more_than_50_course_ids_are_refused(client):
+    params = [("course_id", str(uuid.uuid4())) for _ in range(51)]
+    assert_problem(client.get("/classes", params=params), 422, "validation_error")

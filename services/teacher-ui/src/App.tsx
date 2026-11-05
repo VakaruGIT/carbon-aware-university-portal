@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 
 import type { Me as User } from "./auth/types";
 import { type Session, session as defaultSession } from "./auth/session";
 import { ApiError } from "./auth/api";
+import AppShell from "./components/AppShell";
+import Login from "./components/Login";
 import { describe } from "./messages";
-import Login from "./pages/Login";
-import Me from "./pages/Me";
+import { NAV } from "./nav";
 
-type View = { kind: "loading" } | { kind: "login"; notice?: string } | { kind: "me"; user: User };
+type View = { kind: "loading" } | { kind: "login"; notice?: string } | { kind: "in"; user: User };
 
 /** After a reload an expired session just shows the login form; other failures say why. */
 function noticeAfterRestore(error: unknown): string | undefined {
@@ -27,7 +29,7 @@ export default function App({ session = defaultSession }: { session?: Session })
     let cancelled = false; // React's StrictMode runs effects twice in development
     session
       .currentUser()
-      .then((user) => !cancelled && setView({ kind: "me", user }))
+      .then((user) => !cancelled && setView({ kind: "in", user }))
       .catch(
         (error) => !cancelled && setView({ kind: "login", notice: noticeAfterRestore(error) }),
       );
@@ -43,22 +45,34 @@ export default function App({ session = defaultSession }: { session?: Session })
       </main>
     );
   }
-  if (view.kind === "me") {
+  if (view.kind === "login") {
     return (
-      <Me
-        user={view.user}
+      <Login
+        session={session}
+        notice={view.notice}
+        onSignedIn={(user) => setView({ kind: "in", user })}
+      />
+    );
+  }
+  const { user } = view;
+  return (
+    <BrowserRouter>
+      <AppShell
+        email={user.email}
+        nav={NAV}
         onLogout={async () => {
           await session.signOut();
           setView({ kind: "login" });
         }}
-      />
-    );
-  }
-  return (
-    <Login
-      session={session}
-      notice={view.notice}
-      onSignedIn={(user) => setView({ kind: "me", user })}
-    />
+      >
+        <Routes>
+          {NAV.map(({ path, page: Page }) => (
+            <Route key={path} path={path} element={<Page user={user} session={session} />} />
+          ))}
+          {/* "/" and unknown paths: the first page of this UI */}
+          <Route path="*" element={<Navigate to={NAV[0].path} replace />} />
+        </Routes>
+      </AppShell>
+    </BrowserRouter>
   );
 }

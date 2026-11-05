@@ -60,7 +60,8 @@ def check_free(session: Session, row: Class) -> None:
 @router.get("", response_model=Page[ClassOut], dependencies=[Depends(require_login)])
 def list_classes(
     session: SessionDep,
-    course_id: uuid.UUID | None = None,
+    # Repeat it for several courses (?course_id=a&course_id=b), at most 50 (decision 035).
+    course_id: Annotated[list[uuid.UUID] | None, Query(max_length=50)] = None,
     semester_id: uuid.UUID | None = None,
     teacher_id: uuid.UUID | None = None,
     room_id: uuid.UUID | None = None,
@@ -69,13 +70,14 @@ def list_classes(
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     filters = {
-        Class.course_id: course_id,
         Class.semester_id: semester_id,
         Class.teacher_id: teacher_id,
         Class.room_id: room_id,
         Class.weekday: weekday,
     }
     conditions = [column == value for column, value in filters.items() if value is not None]
+    if course_id:
+        conditions.append(Class.course_id.in_(course_id))
     rows, total = page(session, Class, limit, offset, *conditions)
     return Page(items=[class_out(row) for row in rows], total=total, limit=limit, offset=offset)
 

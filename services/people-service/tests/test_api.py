@@ -188,3 +188,14 @@ def test_unexpected_error_is_500_without_details_and_is_counted(client):
     assert response.json()["type"] == "internal_error"
     assert "secret" not in response.text and "RuntimeError" not in response.text
     assert 'route="/students",status="500"' in client.get("/metrics").text
+
+
+def test_several_teachers_in_one_call(client):
+    """Decision 035: the student pages ask for the names of all their teachers at once."""
+    first, second, _ = (make(client, "teachers") for _ in range(3))
+    page = client.get("/teachers", params=[("id", first["id"]), ("id", second["id"])]).json()
+    assert page["total"] == 2
+    assert {t["id"] for t in page["items"]} == {first["id"], second["id"]}
+    params = [("id", str(uuid.uuid4())) for _ in range(51)]
+    response = client.get("/teachers", params=params)
+    assert (response.status_code, response.json()["type"]) == (422, "validation_error")

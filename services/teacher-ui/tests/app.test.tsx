@@ -8,6 +8,21 @@ import { REFRESH_KEY, createSession } from "../src/auth/session";
 import { OTHER_ROLES, PORTAL } from "../src/portal";
 import { count, fakeAuthService, json, me, pair, problem } from "./helpers";
 
+// Shared test: the pages are per UI (decision 035), so a stand-in page replaces this UI's menu.
+vi.mock("../src/nav", () => ({
+  NAV: [
+    {
+      path: "/home",
+      label: "Home",
+      page: ({ user }: { user: { role: string } }) => <p>Logged in as {user.role}</p>,
+    },
+  ],
+}));
+
+beforeEach(() => {
+  window.history.pushState({}, "", "/");
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });

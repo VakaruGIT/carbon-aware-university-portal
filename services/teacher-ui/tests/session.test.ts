@@ -240,3 +240,40 @@ test("a 204 without a body from a route that must answer with JSON is an error",
   });
   expect(sessionStorage.length).toBe(0);
 });
+
+test("API reads go to the gateway path with the token and refresh once on a 401", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  let first = true;
+  const seen: (string | null)[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    if (url === "/api/auth/refresh") {
+      return json(200, pair(PORTAL.role, seen.length + 1));
+    }
+    expect(url).toBe("/api/curriculum/students/s1/overview");
+    seen.push(new Headers(init.headers).get("Authorization"));
+    if (first) {
+      first = false;
+      return problem(401);
+    }
+    return json(200, { ok: true });
+  });
+  const session = createSession();
+
+  await expect(session.getJson("/api/curriculum/students/s1/overview")).resolves.toEqual({
+    ok: true,
+  });
+  expect(seen).toEqual(["Bearer access-1", "Bearer access-2"]);
+});
+
+test("an API read that fails with 503 is an ApiError with that status", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  fakeAuthService({
+    "POST /refresh": () => json(200, pair(PORTAL.role)),
+    "GET /api/schedule/rooms": () => problem(503, "service_unavailable"),
+  });
+  const error: unknown = await createSession()
+    .getJson("/api/schedule/rooms")
+    .catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(ApiError);
+  expect((error as ApiError).status).toBe(503);
+});

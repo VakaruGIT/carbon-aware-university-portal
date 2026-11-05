@@ -19,17 +19,17 @@ data lives in PostgreSQL on the platform node (database `people`, role `people`)
 Follows decision 017: JSON, `snake_case`, UUID ids, UTC timestamps, `problem+json` errors,
 `limit` / `offset` lists.
 
-| Method           | Path                          | What it does                                  | Success            |
-| ---------------- | ----------------------------- | --------------------------------------------- | ------------------ |
-| `GET`            | `/students`                   | list; filters `?group=`; `?limit=50&offset=0` | `200`              |
-| `POST`           | `/students`                   | create                                        | `201` + `Location` |
-| `GET`            | `/students/{id}`              | read one                                      | `200`              |
-| `PATCH`          | `/students/{id}`              | change the fields that are sent               | `200`              |
-| `DELETE`         | `/students/{id}`              | delete                                        | `204`              |
-| `GET` … `DELETE` | `/teachers`, `/teachers/{id}` | the same five calls; filter `?department=`    | as above           |
-| `GET`            | `/health`                     | the process is alive — Kubernetes liveness    | `200`              |
-| `GET`            | `/ready`                      | the database answers — Kubernetes readiness   | `200` / `503`      |
-| `GET`            | `/metrics`                    | Prometheus metrics                            | `200`              |
+| Method           | Path                          | What it does                                                                              | Success            |
+| ---------------- | ----------------------------- | ----------------------------------------------------------------------------------------- | ------------------ |
+| `GET`            | `/students`                   | list; filters `?group=`; `?limit=50&offset=0`                                             | `200`              |
+| `POST`           | `/students`                   | create                                                                                    | `201` + `Location` |
+| `GET`            | `/students/{id}`              | read one                                                                                  | `200`              |
+| `PATCH`          | `/students/{id}`              | change the fields that are sent                                                           | `200`              |
+| `DELETE`         | `/students/{id}`              | delete                                                                                    | `204`              |
+| `GET` … `DELETE` | `/teachers`, `/teachers/{id}` | the same five calls; filters `?department=`, `?id=` (repeat it, at most 50; decision 035) | as above           |
+| `GET`            | `/health`                     | the process is alive — Kubernetes liveness                                                | `200`              |
+| `GET`            | `/ready`                      | the database answers — Kubernetes readiness                                               | `200` / `503`      |
+| `GET`            | `/metrics`                    | Prometheus metrics                                                                        | `200`              |
 
 Student:
 

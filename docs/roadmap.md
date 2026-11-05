@@ -52,7 +52,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 26  | schedule-service on courses | class → course, teacher copied, no room/teacher overlap, old classes deleted (Dima), decision 032                                                  | done   |
 | 27  | Seed: academic data         | `make seed`: 10 programmes, 300 subjects, 60 courses, 300 programme enrolments, 1 800 course enrolments, 120 sessions (Dima), decisions 030–032    | done   |
 | 28  | Design system               | RMO name, logo, burgundy/plum tokens, Tailwind v4 + shadcn/ui in teacher-ui and student-ui; Login and "logged in as" restyled (Dima), decision 034 | done   |
-| 29  | Student pages               | timetable and courses in student-ui, built with the design system (Dima)                                                                           | todo   |
+| 29  | Student pages               | timetable, courses, programme, profile in student-ui; combined reads in curriculum, schedule, people (Dima), decision 035                          | done   |
 
 Later, Stage 3+ (not planned yet): attendance-service (QR check-in, **critical**), richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,

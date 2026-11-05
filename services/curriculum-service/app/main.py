@@ -15,6 +15,7 @@ from app.routes import (
     programme_enrolments,
     programmes,
     semesters,
+    students,
     subjects,
 )
 
@@ -26,6 +27,7 @@ app.include_router(semesters.router)
 app.include_router(courses.router)
 app.include_router(programme_enrolments.router)
 app.include_router(course_enrolments.router)
+app.include_router(students.router)
 
 
 @app.middleware("http")

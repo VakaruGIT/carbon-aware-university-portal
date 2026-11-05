@@ -1,6 +1,6 @@
 # 026. Student UI: a copy of the Teacher UI, role settings in one file
 
-- Status: Accepted
+- Status: Accepted; the pure-copy rule is changed by [035](035-student-pages.md) (a few per-UI paths)
 - Date: 2026-11-03
 
 ## Context

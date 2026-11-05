@@ -25,6 +25,7 @@ PUBLIC_ROUTES = {
     ("/api/curriculum/courses", "Prefix", "curriculum-service"),
     ("/api/curriculum/programme-enrolments", "Prefix", "curriculum-service"),
     ("/api/curriculum/course-enrolments", "Prefix", "curriculum-service"),
+    ("/api/curriculum/students", "Prefix", "curriculum-service"),  # overview, decision 035
 }
 # Routes every service has that must never be reachable from outside.
 INTERNAL_PATHS = [

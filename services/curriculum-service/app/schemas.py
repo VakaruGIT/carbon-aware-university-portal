@@ -150,6 +150,30 @@ class CourseEnrolmentOut(Out):
     updated_at: datetime
 
 
+class OverviewSubject(Out):
+    id: uuid.UUID
+    code: str
+    name: str
+    ects: int
+    semester_number: int
+
+
+class OverviewCourse(BaseModel):
+    id: uuid.UUID
+    teacher_id: uuid.UUID
+    subject: OverviewSubject
+
+
+class OverviewOut(BaseModel):
+    """One student's study at a glance (decision 035): one call for the student pages."""
+
+    student_id: uuid.UUID
+    semester_number: int
+    programme: ProgrammeOut
+    semester: SemesterOut | None  # None while no semester exists
+    courses: list[OverviewCourse]  # the student's courses in `semester`, by subject code
+
+
 class Page[T](BaseModel):
     items: list[T]
     total: int

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 
 import type { Me } from "../auth/types";
 import type { Session } from "../auth/session";
-import Brand from "../components/Brand";
+import Brand from "./Brand";
 import { describe } from "../messages";
 
 interface Props {

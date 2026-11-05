@@ -29,17 +29,17 @@ data lives in PostgreSQL on the platform node (database `schedule`, role `schedu
 Follows decision 017: JSON, `snake_case`, UUID ids, UTC timestamps, `problem+json` errors,
 `limit` / `offset` lists.
 
-| Method           | Path                        | What it does                                                                                          | Success            |
-| ---------------- | --------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------ |
-| `GET`            | `/rooms`                    | list; filter `?building=`; `?limit=50&offset=0`                                                       | `200`              |
-| `POST`           | `/rooms`                    | create                                                                                                | `201` + `Location` |
-| `GET`            | `/rooms/{id}`               | read one                                                                                              | `200`              |
-| `PATCH`          | `/rooms/{id}`               | change the fields that are sent                                                                       | `200`              |
-| `DELETE`         | `/rooms/{id}`               | delete (`409 room_in_use` if a class uses it)                                                         | `204`              |
-| `GET` … `DELETE` | `/classes`, `/classes/{id}` | the same five calls; filters `?course_id=`, `?semester_id=`, `?teacher_id=`, `?room_id=`, `?weekday=` | as above           |
-| `GET`            | `/health`                   | the process is alive — Kubernetes liveness                                                            | `200`              |
-| `GET`            | `/ready`                    | the database answers — Kubernetes readiness                                                           | `200` / `503`      |
-| `GET`            | `/metrics`                  | Prometheus metrics                                                                                    | `200`              |
+| Method           | Path                        | What it does                                                                                                                                                    | Success            |
+| ---------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `GET`            | `/rooms`                    | list; filter `?building=`; `?limit=50&offset=0`                                                                                                                 | `200`              |
+| `POST`           | `/rooms`                    | create                                                                                                                                                          | `201` + `Location` |
+| `GET`            | `/rooms/{id}`               | read one                                                                                                                                                        | `200`              |
+| `PATCH`          | `/rooms/{id}`               | change the fields that are sent                                                                                                                                 | `200`              |
+| `DELETE`         | `/rooms/{id}`               | delete (`409 room_in_use` if a class uses it)                                                                                                                   | `204`              |
+| `GET` … `DELETE` | `/classes`, `/classes/{id}` | the same five calls; filters `?course_id=` (repeat it for several courses, at most 50; decision 035), `?semester_id=`, `?teacher_id=`, `?room_id=`, `?weekday=` | as above           |
+| `GET`            | `/health`                   | the process is alive — Kubernetes liveness                                                                                                                      | `200`              |
+| `GET`            | `/ready`                    | the database answers — Kubernetes readiness                                                                                                                     | `200` / `503`      |
+| `GET`            | `/metrics`                  | Prometheus metrics                                                                                                                                              | `200`              |
 
 Room:
 

@@ -35,23 +35,24 @@ lives in PostgreSQL on the platform node (database `curriculum`, role `curriculu
 Routes: `app/routes/` (one file per collection). Decision 017: JSON, `snake_case`, UUID ids, UTC timestamps, `problem+json` errors, `limit` /
 `offset` lists. Through the gateway: `/api/curriculum/<collection>`.
 
-| Method  | Path                                                          | What it does                                                 | Who       |
-| ------- | ------------------------------------------------------------- | ------------------------------------------------------------ | --------- |
-| `GET`   | `/programmes`, `/programmes/{id}`                             | list (`?degree=`), read                                      | any login |
-| `POST`  | `/programmes`                                                 | create                                                       | admin     |
-| `GET`   | `/subjects`, `/subjects/{id}`                                 | list (`?programme_id=`, `?semester_number=`), read           | any login |
-| `POST`  | `/subjects`                                                   | create                                                       | admin     |
-| `GET`   | `/semesters`, `/semesters/{id}`                               | list, read                                                   | any login |
-| `POST`  | `/semesters`                                                  | create                                                       | admin     |
-| `GET`   | `/courses`, `/courses/{id}`                                   | list (`?semester_id=`, `?teacher_id=`, `?subject_id=`), read | any login |
-| `POST`  | `/courses`                                                    | create (teacher checked in people-service)                   | admin     |
-| `PATCH` | `/courses/{id}`                                               | change `teacher_id` (`409` while the course has classes)     | admin     |
-| `GET`   | `/programme-enrolments`, `/programme-enrolments/{student_id}` | list (`?programme_id=`, `?semester_number=`), read           | any login |
-| `POST`  | `/programme-enrolments`                                       | put a student into a programme and semester number           | admin     |
-| `PATCH` | `/programme-enrolments/{student_id}`                          | change the semester number (or programme)                    | admin     |
-| `GET`   | `/course-enrolments`, `/course-enrolments/{id}`               | list (`?course_id=`, `?student_id=`), read                   | any login |
-| `POST`  | `/course-enrolments`                                          | enrol a student in a course (strict rule below)              | admin     |
-| `GET`   | `/health`, `/ready`, `/metrics`                               | liveness, database check, Prometheus                         | —         |
+| Method  | Path                                                          | What it does                                                                                                                                               | Who       |
+| ------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `GET`   | `/programmes`, `/programmes/{id}`                             | list (`?degree=`), read                                                                                                                                    | any login |
+| `POST`  | `/programmes`                                                 | create                                                                                                                                                     | admin     |
+| `GET`   | `/subjects`, `/subjects/{id}`                                 | list (`?programme_id=`, `?semester_number=`), read                                                                                                         | any login |
+| `POST`  | `/subjects`                                                   | create                                                                                                                                                     | admin     |
+| `GET`   | `/semesters`, `/semesters/{id}`                               | list, read                                                                                                                                                 | any login |
+| `POST`  | `/semesters`                                                  | create                                                                                                                                                     | admin     |
+| `GET`   | `/courses`, `/courses/{id}`                                   | list (`?semester_id=`, `?teacher_id=`, `?subject_id=`), read                                                                                               | any login |
+| `POST`  | `/courses`                                                    | create (teacher checked in people-service)                                                                                                                 | admin     |
+| `PATCH` | `/courses/{id}`                                               | change `teacher_id` (`409` while the course has classes)                                                                                                   | admin     |
+| `GET`   | `/programme-enrolments`, `/programme-enrolments/{student_id}` | list (`?programme_id=`, `?semester_number=`), read                                                                                                         | any login |
+| `POST`  | `/programme-enrolments`                                       | put a student into a programme and semester number                                                                                                         | admin     |
+| `PATCH` | `/programme-enrolments/{student_id}`                          | change the semester number (or programme)                                                                                                                  | admin     |
+| `GET`   | `/course-enrolments`, `/course-enrolments/{id}`               | list (`?course_id=`, `?student_id=`), read                                                                                                                 | any login |
+| `GET`   | `/students/{student_id}/overview`                             | programme, semester number, current semester, its courses with subject and `teacher_id` (decision 035); `?semester_id=`; `404` without programme enrolment | any login |
+| `POST`  | `/course-enrolments`                                          | enrol a student in a course (strict rule below)                                                                                                            | admin     |
+| `GET`   | `/health`, `/ready`, `/metrics`                               | liveness, database check, Prometheus                                                                                                                       | —         |
 
 Not yet: deleting course enrolments, enrolment by the course's teacher, self-enrolment, capacity;
 a programme change keeps the course enrolments made before it.
@@ -147,19 +148,20 @@ None in the service (decision 030). `make seed` creates 10 programmes, 300 subje
 
 `uv run pytest` in this folder (needs Docker: a throwaway PostgreSQL, as in the other services).
 
-| Test                  | Checks                                                                                                                                                                                      | Status  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| service               | `/health` without the database, `/ready` `200` / `503`, metrics by route pattern, `404` as problem+json                                                                                     | done    |
-| migrations            | upgrade creates the six tables, downgrade removes them; models and migration describe the same schema                                                                                       | done    |
-| database rules        | codes and semester names unique ignoring case; one course per subject and semester; one enrolment per pair; wrong degree and backwards dates refused; programme with subjects not deletable | done    |
-| course enrolment rule | accepted for same programme and current semester number; the four refusals above, nothing stored; `already_enrolled`; next semester number opens its courses; no other service asked        | done    |
-| teacher change        | `409` while schedule-service reports classes; allowed when none; old classes without `course_id` do not block; schedule-service down → `503`                                                | done    |
-| people checks         | unknown teacher / student → `422`; people-service down or `500` → `503` and nothing stored; caller's token forwarded                                                                        | done    |
-| courses API           | create, read, filter by teacher and semester; `course_exists`; `unknown_subject` / `unknown_semester`; unknown course on `PATCH` → `404`                                                    | done    |
-| catalogue API         | programmes, subjects, semesters: create and read; filters and paging; `409` for a used code or name ignoring case; `unknown_programme`; impossible values `422`                             | done    |
-| semester bounds       | subject and programme enrolment semester number outside the programme → `422`, also on `PATCH`                                                                                              | done    |
-| roles                 | student and teacher writes → `403`, reads for any login, no token → `401`                                                                                                                   | done    |
-| chart                 | carbon-aware without placement fields, migration Job on the platform node, only `postgres-curriculum` read                                                                                  | planned |
+| Test                  | Checks                                                                                                                                                                                                                                         | Status  |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| service               | `/health` without the database, `/ready` `200` / `503`, metrics by route pattern, `404` as problem+json                                                                                                                                        | done    |
+| migrations            | upgrade creates the six tables, downgrade removes them; models and migration describe the same schema                                                                                                                                          | done    |
+| database rules        | codes and semester names unique ignoring case; one course per subject and semester; one enrolment per pair; wrong degree and backwards dates refused; programme with subjects not deletable                                                    | done    |
+| course enrolment rule | accepted for same programme and current semester number; the four refusals above, nothing stored; `already_enrolled`; next semester number opens its courses; no other service asked                                                           | done    |
+| teacher change        | `409` while schedule-service reports classes; allowed when none; old classes without `course_id` do not block; schedule-service down → `503`                                                                                                   | done    |
+| people checks         | unknown teacher / student → `422`; people-service down or `500` → `503` and nothing stored; caller's token forwarded                                                                                                                           | done    |
+| courses API           | create, read, filter by teacher and semester; `course_exists`; `unknown_subject` / `unknown_semester`; unknown course on `PATCH` → `404`                                                                                                       | done    |
+| catalogue API         | programmes, subjects, semesters: create and read; filters and paging; `409` for a used code or name ignoring case; `unknown_programme`; impossible values `422`                                                                                | done    |
+| semester bounds       | subject and programme enrolment semester number outside the programme → `422`, also on `PATCH`                                                                                                                                                 | done    |
+| student overview      | own courses of the current semester with subjects; current-semester rule (first and last day, between, after, before all); `?semester_id=`, unknown → `422`; no programme enrolment → `404`; no semester → `null`; any login, no token → `401` | done    |
+| roles                 | student and teacher writes → `403`, reads for any login, no token → `401`                                                                                                                                                                      | done    |
+| chart                 | carbon-aware without placement fields, migration Job on the platform node, only `postgres-curriculum` read                                                                                                                                     | planned |
 
 ## Done when (tested locally before merge)
 

@@ -6,8 +6,18 @@ Roadmap step 19. Decisions: [026 — Student UI](../../docs/decisions/026-studen
 [019 — auth-service](../../docs/decisions/019-auth-service-jwt.md).
 Spec: P4 in [spec.md](../../docs/spec.md).
 
-The **web UI for students**: log in, see "Logged in as …", log out. Pages with the student's
-classes come later ("Richer UIs" in the roadmap).
+The **web UI for students** of RMO University: log in, then **Timetable**, **My courses**, **My
+programme** and **Profile** ([decision 035](../../docs/decisions/035-student-pages.md), roadmap
+step 29), log out. Look: [design system](../../docs/design-system.md).
+
+| Page         | Path                                                           | Data (through the gateway)                                                                              |
+| ------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Timetable    | `/timetable` (`?week=2026-11-09`, `?view=month&month=2026-11`) | overview (curriculum), classes of its courses (schedule), rooms, teacher names; dates from the semester |
+| My courses   | `/courses`                                                     | the same, as a table with ECTS and sessions                                                             |
+| My programme | `/programme`                                                   | overview, `GET /api/curriculum/subjects?programme_id=`                                                  |
+| Profile      | `/profile`                                                     | `GET /api/people/students/{id}`, overview                                                               |
+
+About 5 calls in total; no service asks another one when reading.
 
 It is a **copy of [teacher-ui](../teacher-ui/README.md)**. The only source file that differs is
 `src/portal.ts`:
@@ -23,7 +33,7 @@ Screens, login flow, token handling, nginx, security headers and the Vitest test
 in the teacher-ui README; read them there. A static React app served by nginx: stateless,
 **carbon-aware**, moved between regions by the region-scheduler, 2 replicas.
 
-> Status: implemented. Automated tests pass; live-tested on Windows 11 (k3d, curl) on 2026-11-03: HTTPS and redirect, student login and `/me` through the gateway, hidden routes `404`, region move with 0 of 2973 requests failed. Not yet clicked through in a browser; Linux and macOS untested.
+> Status: step 29 done. Live-tested on Windows 11 in Chrome on 2026-11-05 through the gateway: a seed student sees 12 sessions in the timetable, 6 courses with 30 ECTS, the BCS curriculum with semester 1 marked, the profile; 4 data calls, all `200`; phone layout as a list. Earlier (step 19): HTTPS, hidden routes `404`, region move with 0 of 2973 requests failed. Linux and macOS untested.
 
 ## Change it
 
@@ -31,8 +41,8 @@ in the teacher-ui README; read them there. A static React app served by nginx: s
   `teacher-ui` **and** here, the same way. `deploy/tests/test_web_uis.py` fails CI when a file
   differs (except `src/portal.ts`; in `package.json` and `package-lock.json` only the name and
   description may differ). For a dependency: `npm install <pkg>@<version>` in both folders.
-- **Something only for students:** `src/portal.ts`. Anything bigger (a student-only page) needs
-  a new decision, because it ends the "pure copy" rule of decision 026.
+- **Something only for students** (decision 035): `src/portal.ts`, `src/nav.ts` (tabs and
+  routes), `src/pages/` and `tests/pages/`. Only these paths may differ from teacher-ui.
 
 ## Access and configuration
 
@@ -74,11 +84,21 @@ four auth routes to a port-forwarded auth-service, `vite.config.ts`).
 
 ## Tests
 
-`npm test` (Vitest, `fetch` mocked, no network): the same tests as the teacher-ui, run with the
-student role from `portal.ts` (a student logs in; a teacher or admin is refused and logged out).
-`npm run typecheck` and `npx prettier --check .` must be clean. `deploy/tests/test_web_uis.py`
-checks the chart (carbon-aware, HTTPS only, host in the gateway, no secrets, non-root), the nginx
-config and that this folder is still a copy of the teacher-ui.
+`npm test`: the shared tests of teacher-ui (login, session, contrast; see its README) plus
+`tests/pages/` for the student pages (fake gateway in `tests/pages/gateway.ts`):
+
+| Test                | Checks                                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| timetable           | this week with dates (Mon 2 Nov …), today marked, each session in its day and slot; default page `/timetable`                                                              |
+| weeks               | Next / Previous / This week, the week in the URL; stops at the first and last week; days before the start have no classes; outside the semester it opens on the first week |
+| month               | a month calendar with the sessions per day, the month in the URL; a day opens its week; stops at the semester's months                                                     |
+| own data, few calls | only the logged-in student's overview; classes and teachers asked with all ids in one call; 4 data calls                                                                   |
+| my courses          | ECTS, teacher, sessions per course; total ECTS                                                                                                                             |
+| my programme        | every semester number, the current one marked                                                                                                                              |
+| profile             | name, group, programme                                                                                                                                                     |
+| no programme        | a notice, no grid                                                                                                                                                          |
+| service down        | an alert with "Try again"; the top bar keeps working; retry loads the page                                                                                                 |
+| gateway 404         | a route the gateway does not serve is an error, not "not enrolled"                                                                                                         |
 
 ## Done when (tested locally before merge)
 

@@ -16,7 +16,16 @@ UIS = {
     "student-ui": "student.localhost",
 }
 REFERENCE = "teacher-ui"  # every other UI is a copy of this one (decision 026)
-ROLE_FILE = "src/portal.ts"  # the only source file that may differ
+ROLE_FILE = "src/portal.ts"  # role settings (decision 026)
+# Decision 035: these may differ per UI (its pages and its menu); everything else is identical.
+PER_UI_FILES = {ROLE_FILE, "src/nav.ts"}
+PER_UI_DIRS = ("src/pages/", "tests/pages/")
+
+
+def per_ui(name: str) -> bool:
+    return name in PER_UI_FILES or name.startswith(PER_UI_DIRS)
+
+
 NPM_FILES = ("package.json", "package-lock.json")  # may differ in name and description only
 IGNORED_DIRS = {"node_modules", "dist", ".vite"}
 
@@ -169,14 +178,24 @@ def npm_without_name(path: Path) -> dict:
 @pytest.mark.parametrize("copy", [u for u in UIS if u != REFERENCE])
 def test_role_uis_are_copies_except_the_role_file(copy):
     reference, other = SERVICES_DIR / REFERENCE, SERVICES_DIR / copy
-    assert source_files(REFERENCE) == source_files(copy), "a file exists in one UI only"
-    for name in sorted(source_files(REFERENCE)):
+    shared = {name for name in source_files(REFERENCE) if not per_ui(name)}
+    assert shared == {name for name in source_files(copy) if not per_ui(name)}, (
+        "a shared file exists in one UI only"
+    )
+    for name in sorted(shared):
         if name in NPM_FILES:
             assert npm_without_name(reference / name) == npm_without_name(other / name), name
-        elif name != ROLE_FILE:
+        else:
             assert (reference / name).read_bytes() == (other / name).read_bytes(), (
-                f"{name} differs between {REFERENCE} and {copy}: change both (decision 026)"
+                f"{name} differs between {REFERENCE} and {copy}: change both (decisions 026, 035)"
             )
+
+
+@pytest.mark.parametrize("ui", list(UIS))
+def test_every_ui_has_its_menu(ui):
+    """App.tsx (shared) reads the pages of the UI from src/nav.ts (decision 035)."""
+    nav = (SERVICES_DIR / ui / "src" / "nav.ts").read_text(encoding="utf-8")
+    assert "export const NAV: NavItem[]" in nav
 
 
 @pytest.mark.parametrize("ui", list(UIS))

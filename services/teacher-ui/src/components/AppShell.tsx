@@ -1,17 +1,22 @@
 import type { ReactNode } from "react";
+import { NavLink } from "react-router";
 
 import { Button } from "@/components/ui/button";
+import type { NavItem } from "@/lib/pages";
+import { cn } from "@/lib/utils";
 
 import Brand from "./Brand";
 
 interface Props {
   email: string;
+  nav: NavItem[];
   onLogout: () => void;
   children: ReactNode;
 }
 
-/** The frame of every page after login: top bar and a centered column of at most 72 rem. */
-export default function AppShell({ email, onLogout, children }: Props) {
+/** The frame of every page after login: top bar with tabs, and a centered column of at most
+ * 72 rem (docs/design-system.md -> Layout). */
+export default function AppShell({ email, nav, onLogout, children }: Props) {
   return (
     <div className="min-h-screen">
       <header className="border-b bg-card">
@@ -24,6 +29,24 @@ export default function AppShell({ email, onLogout, children }: Props) {
             </Button>
           </div>
         </div>
+        {nav.length > 1 && (
+          <nav aria-label="Pages" className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4">
+            {nav.map((item) => (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={({ isActive }) =>
+                  cn(
+                    "border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground",
+                    isActive && "border-primary text-primary",
+                  )
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
     </div>

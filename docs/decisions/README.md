@@ -31,7 +31,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 023 | [CI: check and build web UIs next to the Python services](023-ci-node-uis.md)                                           | Accepted                                |
 | 024 | [Shared JWT check (`auth.py`) in people-service and class-service](024-shared-jwt-check.md)                             | Accepted                                |
 | 025 | [Gateway: Traefik Ingress routes `/api/<service>`, HTTPS at the edge](025-gateway.md)                                   | Accepted                                |
-| 026 | [Student UI: a copy of the Teacher UI, role settings in one file](026-student-ui.md)                                    | Accepted                                |
+| 026 | [Student UI: a copy of the Teacher UI, role settings in one file](026-student-ui.md)                                    | Accepted, pure-copy rule changed by 035 |
 | 027 | [`make seed`: many test users through the service APIs](027-make-seed.md)                                               | Accepted, password part replaced by 028 |
 | 028 | [Seed password chosen at seed time, existing seed logins reset](028-seed-password-choice.md)                            | Accepted                                |
 | 029 | [Rename class-service to schedule-service](029-schedule-service.md)                                                     | Accepted                                |
@@ -40,6 +40,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 032 | [schedule-service: classes belong to a course, no overlaps, 180-minute sessions](032-schedule-on-courses.md)            | Accepted                                |
 | 033 | [Squash merge into `main`](033-squash-merge.md)                                                                         | Accepted                                |
 | 034 | [Design system: RMO look, Tailwind v4 and shadcn/ui in the React UIs](034-design-system.md)                             | Accepted                                |
+| 035 | [Student pages: per-UI pages, one combined read per owning service](035-student-pages.md)                               | Accepted                                |
 
 ## Template
 

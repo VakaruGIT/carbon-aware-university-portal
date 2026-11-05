@@ -143,12 +143,22 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] Tailwind v4, shadcn/ui (Button, Input, Label, Card, Alert), Inter font, tokens, logos in teacher-ui and student-ui (identical, copy test green)
   - [x] Login and "logged in as" restyled: login card, top bar, content column
   - [x] contrast test (WCAG AA) in both UIs; live test in the browser (Windows 11, Chrome, 2026-11-04: login card and top bar in both UIs through the gateway, Inter loaded under the CSP)
-- [ ] **Student pages** — timetable and courses in student-ui, with the design system (needs its own decision: ends the pure-copy rule of 026)
+- [ ] **Student pages** ([decision 035](docs/decisions/035-student-pages.md))
+  - [x] docs: decision 035, READMEs (student-ui, curriculum, schedule, people), spec, roadmap
+  - [x] curriculum-service `GET /students/{id}/overview` (current semester rule, tests)
+  - [x] schedule-service `?course_id=` several ids, people-service `?id=` several ids (at most 50, tests)
+  - [x] student-ui: React Router, tabs, Timetable, My courses, My programme, Profile; Table, Badge, Skeleton in both UIs; copy test allows the per-UI paths
+  - [x] timetable with dates: week view, Previous / This week / Next, month calendar, URL keeps the view (Chrome check 2026-11-05)
+  - [x] tests (Vitest: pages, empty state, 503 alert, navigation); live test in Chrome (Windows 11, 2026-11-05: all four tabs for a seed student, 4 data calls all `200`, phone layout; found and fixed: the gateway did not route `/api/curriculum/students`)
 - [ ] **Admin UI** (React) — born with the design system — minimal: login, logout, "logged in as …" page
 
 ---
 
 ## Later (not assigned yet)
+
+- [ ] Holidays and cancelled sessions in the timetable (today every semester week is the same; decision 035)
+
+- [ ] Students read only their own enrolments, classes and profile in the services (decision 035 trade-off)
 
 - [ ] Demo showcase page takes the design system colors and font (decision 034)
 

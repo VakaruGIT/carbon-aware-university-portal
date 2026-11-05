@@ -29,12 +29,12 @@ people-service  GET /students
 
 ## Public routes
 
-| Outside path                                                                                                                | Service sees         | Service            |
-| --------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------ |
-| `/api/auth/login`, `/refresh`, `/logout`, `/me`                                                                             | `/login`, …          | auth-service       |
-| `/api/people/students[/…]`, `/api/people/teachers…`                                                                         | `/students[/…]`, …   | people-service     |
-| `/api/schedule/classes[/…]`, `/api/schedule/rooms…`                                                                         | `/classes[/…]`, …    | schedule-service   |
-| `/api/curriculum/programmes[/…]`, `/subjects…`, `/semesters…`, `/courses…`, `/programme-enrolments…`, `/course-enrolments…` | `/programmes[/…]`, … | curriculum-service |
+| Outside path                                                                                                                                           | Service sees         | Service            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ------------------ |
+| `/api/auth/login`, `/refresh`, `/logout`, `/me`                                                                                                        | `/login`, …          | auth-service       |
+| `/api/people/students[/…]`, `/api/people/teachers…`                                                                                                    | `/students[/…]`, …   | people-service     |
+| `/api/schedule/classes[/…]`, `/api/schedule/rooms…`                                                                                                    | `/classes[/…]`, …    | schedule-service   |
+| `/api/curriculum/programmes[/…]`, `/subjects…`, `/semesters…`, `/courses…`, `/programme-enrolments…`, `/course-enrolments…`, `/students/{id}/overview` | `/programmes[/…]`, … | curriculum-service |
 
 Everything else is **not routed**. `/health`, `/ready`, `/metrics`, `/docs`, `/openapi.json` and
 `/.well-known/jwks.json` of every service stay inside the cluster. An unknown `/api/…` path

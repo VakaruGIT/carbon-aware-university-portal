@@ -17,10 +17,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit): Promise<T> {
+async function request<T>(path: string, init: RequestInit, base = BASE): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${BASE}${path}`, init);
+    response = await fetch(`${base}${path}`, init);
   } catch {
     throw new ApiError(0, "network_error", "The server is not reachable.");
   }
@@ -60,6 +60,12 @@ export function refresh(refreshToken: string): Promise<TokenPair> {
 
 export function logout(refreshToken: string): Promise<void> {
   return post("/logout", { refresh_token: refreshToken });
+}
+
+/** GET any public API through the gateway (`/api/curriculum/...`, decision 035) with a token.
+ * Same errors as the auth calls: ApiError with the status, 0 when not reachable. */
+export function getJson<T>(path: string, accessToken: string): Promise<T> {
+  return request(path, { headers: { Authorization: `Bearer ${accessToken}` } }, "");
 }
 
 export function me(accessToken: string): Promise<Me> {

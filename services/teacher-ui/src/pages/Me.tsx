@@ -1,17 +1,11 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { PageProps } from "@/lib/pages";
 
-import type { Me as User } from "../auth/types";
-import AppShell from "../components/AppShell";
 import { PORTAL } from "../portal";
 
-interface Props {
-  user: User;
-  onLogout: () => void;
-}
-
-export default function Me({ user, onLogout }: Props) {
+export default function Me({ user }: PageProps) {
   return (
-    <AppShell email={user.email} onLogout={onLogout}>
+    <>
       <h1 className="mb-6 text-2xl font-semibold">{PORTAL.title}</h1>
       <Card className="max-w-xl">
         <CardHeader>
@@ -24,6 +18,6 @@ export default function Me({ user, onLogout }: Props) {
           </p>
         </CardContent>
       </Card>
-    </AppShell>
+    </>
   );
 }

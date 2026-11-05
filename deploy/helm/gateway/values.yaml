@@ -29,7 +29,8 @@ apis:
     prefix: [classes, rooms]
   curriculum:
     service: curriculum-service
-    prefix: [programmes, subjects, semesters, courses, programme-enrolments, course-enrolments]
+    prefix:
+      [programmes, subjects, semesters, courses, programme-enrolments, course-enrolments, students]
 
 # POST /api/auth/login: its own Ingress, the only route with a rate limit (decision 019).
 # One token bucket per host (all clients together): up to `burst` at once, then `average` per

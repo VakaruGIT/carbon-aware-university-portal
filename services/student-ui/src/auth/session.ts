@@ -93,6 +93,30 @@ export function createSession(storage: TokenStore = browserStore()) {
     return refreshing;
   }
 
+  /** Run `call` with the access token; on a 401 refresh once and run it again. */
+  async function withToken<T>(call: (token: string) => Promise<T>): Promise<T> {
+    if (accessToken === null) {
+      await refreshTokens();
+    }
+    const used = accessToken!;
+    try {
+      return await call(used);
+    } catch (error) {
+      if (!(error instanceof api.ApiError) || error.status !== 401) {
+        throw error;
+      }
+    }
+    // Another call may have refreshed while this one was in flight: then its new token is
+    // simply used; refreshing again would waste a rotation.
+    if (accessToken === used) {
+      await refreshTokens();
+    }
+    if (accessToken === null) {
+      throw new api.ApiError(401, "unauthorized", "Not logged in."); // logged out meanwhile
+    }
+    return call(accessToken);
+  }
+
   return {
     /** Log in. Throws ApiError (wrong credentials) or WrongRoleError. */
     async signIn(email: string, password: string): Promise<Me> {
@@ -111,27 +135,13 @@ export function createSession(storage: TokenStore = browserStore()) {
 
     /** The logged-in user, restoring the session after a reload when there is a
      * refresh token. A 401 is retried once after a refresh; /login and /refresh never are. */
-    async currentUser(): Promise<Me> {
-      if (accessToken === null) {
-        await refreshTokens();
-      }
-      const used = accessToken!;
-      try {
-        return await api.me(used);
-      } catch (error) {
-        if (!(error instanceof api.ApiError) || error.status !== 401) {
-          throw error;
-        }
-      }
-      // Another call may have refreshed while this one was in flight: then its new token is
-      // simply used; refreshing again would waste a rotation.
-      if (accessToken === used) {
-        await refreshTokens();
-      }
-      if (accessToken === null) {
-        throw new api.ApiError(401, "unauthorized", "Not logged in."); // logged out meanwhile
-      }
-      return api.me(accessToken);
+    currentUser(): Promise<Me> {
+      return withToken(api.me);
+    },
+
+    /** GET a public API (`/api/curriculum/...`) as the logged-in user, same 401 handling. */
+    getJson<T>(path: string): Promise<T> {
+      return withToken((token) => api.getJson<T>(path, token));
     },
 
     /** True when a refresh token is stored, so a reload may restore the session. */
