@@ -144,6 +144,12 @@ export function createSession(storage: TokenStore = browserStore()) {
       return withToken((token) => api.getJson<T>(path, token));
     },
 
+    /** POST a JSON body to a public API (`/api/attendance/...`) as the logged-in user, same 401
+     * handling (decision 039). */
+    postJson<T>(path: string, body: unknown): Promise<T> {
+      return withToken((token) => api.postJson<T>(path, body, token));
+    },
+
     /** True when a refresh token is stored, so a reload may restore the session. */
     hasStoredSession(): boolean {
       return storage.getItem(REFRESH_KEY) !== null;

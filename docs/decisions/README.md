@@ -12,7 +12,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 004 | [Helm for all deployments](004-helm.md)                                                                                 | Accepted                                |
 | 005 | [Energy-Charts as carbon and price source](005-energy-charts-data-source.md)                                            | Accepted                                |
 | 006 | [Region score and anti-flapping rules](006-region-score-anti-flapping.md)                                               | Accepted                                |
-| 007 | [Only stateless services move](007-stateless-moves-stateful-home.md)                                                    | Accepted                                |
+| 007 | [Only stateless services move](007-stateless-moves-stateful-home.md)                                                    | Accepted, critical part replaced by 037 |
 | 008 | [Estimate energy from CPU usage instead of Kepler](008-energy-estimation-not-kepler.md)                                 | Accepted                                |
 | 009 | [GitHub Actions CI + self-hosted runner CD](009-ci-cd-github-actions.md)                                                | Accepted, branch flow replaced by 033   |
 | 010 | [RabbitMQ instead of Kafka](010-rabbitmq-not-kafka.md)                                                                  | Accepted                                |
@@ -42,6 +42,10 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 034 | [Design system: RMO look, Tailwind v4 and shadcn/ui in the React UIs](034-design-system.md)                             | Accepted                                |
 | 035 | [Student pages: per-UI pages, one combined read per owning service](035-student-pages.md)                               | Accepted                                |
 | 036 | [Students read only their own records, enrolments and overview](036-students-read-own-data.md)                          | Accepted                                |
+| 037 | [Critical services: a pinned anchor Deployment next to the carbon-aware one](037-critical-anchor-deployment.md)         | Accepted                                |
+| 038 | [attendance-service: rotating HMAC-signed QR codes, roster copied at open](038-attendance-service.md)                   | Accepted                                |
+| 039 | [Teacher attendance page: QR shown with `qrcode.react`, writes through the session](039-teacher-attendance-page.md)     | Accepted                                |
+| 040 | [Student check-in: the QR holds a link, student login kept across tabs, phone test mode](040-student-check-in-page.md)  | Accepted                                |
 
 ## Template
 

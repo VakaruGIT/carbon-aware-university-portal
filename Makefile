@@ -11,9 +11,9 @@ PORT ?= 8000
 NAMESPACE := carbon-portal
 MONITORING_NAMESPACE := monitoring
 # Our services, in deploy order (each has services/<name>/ and deploy/helm/<name>/).
-SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service curriculum-service teacher-ui student-ui
+SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service curriculum-service attendance-service teacher-ui student-ui
 # Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
-POSTGRES_DBS := auth people schedule curriculum
+POSTGRES_DBS := auth people schedule curriculum attendance
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
@@ -34,7 +34,8 @@ M := "$(MAKE)" --no-print-directory
 installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2>&1
 
 .PHONY: help up down status deploy dev seed passwords \
-	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up
+	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up \
+	attendance-secrets
 
 # ---------------------------------------------------------------------------------------
 # Commands you use. `make help` lists only these (the lines with "## ").
@@ -57,6 +58,7 @@ up: ## Start everything that is not running yet (cluster, Postgres, monitoring, 
 	@if [ -n "$(FORCE)" ] || ! $(call installed,gateway,$(NAMESPACE)); then \
 		$(M) gateway-up; else echo "gateway: installed, skipped (after a change: make gateway-up)"; fi
 	@$(M) auth-secrets
+	@$(M) attendance-secrets
 	@for s in $(SERVICES); do \
 		args=""; \
 		if [ "$$s" = region-scheduler ] && [ -n "$(DEMO)" ]; then \
@@ -192,6 +194,12 @@ auth-secrets:
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret auth-admin >/dev/null 2>&1 || \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic auth-admin \
 			--from-literal=email=$(AUTH_ADMIN_EMAIL) --from-literal=password=$$(openssl rand -hex 16)
+
+# attendance-service Secret, created once: HMAC key of the rotating QR codes (decision 038).
+attendance-secrets:
+	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret attendance-qr-key >/dev/null 2>&1 || \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic attendance-qr-key \
+			--from-literal=key=$$(openssl rand -hex 32)
 
 # auth-service alone (Secrets + deploy), as decision 019 describes it.
 auth-up: auth-secrets

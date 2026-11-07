@@ -1,0 +1,56 @@
+@startuml seq-check-in
+title UC7 — Teacher opens a session, a student checks in with the rotating QR code (planned, decisions 037, 038)
+
+actor Teacher
+actor Student
+participant "gateway\n(Traefik, HTTPS)" as GW
+participant "attendance-service\n(2 mobile + 1 anchor)" as AT
+participant "schedule-service" as SC
+participant "curriculum-service" as CU
+database "PostgreSQL\n(db attendance)" as DB
+
+== Open a session (once per class sitting) ==
+Teacher -> GW : POST /api/attendance/sessions {class_id}
+GW -> AT : POST /sessions
+AT -> AT : verify JWT (cached key), role teacher or admin
+AT -> SC : GET /classes/{class_id} (token forwarded)
+alt unknown class
+  AT --> Teacher : 422 unknown_class
+else not the class's teacher
+  AT --> Teacher : 403 forbidden
+else schedule- or curriculum-service down
+  AT --> Teacher : 503, nothing stored
+else ok
+  AT -> CU : GET /course-enrolments?course_id=…\n(page by page, token forwarded)
+  AT -> DB : INSERT session + roster (one transaction)
+  AT --> Teacher : 201 session (closes in 15 min)
+end
+
+== Show the code (every 10 s) ==
+loop while the session is open
+  Teacher -> GW : GET /api/attendance/sessions/{id}/code
+  GW -> AT : GET /sessions/{id}/code
+  AT -> AT : HMAC(session_id, window)
+  AT --> Teacher : {code, expires_in}
+end
+
+== Check in (peak: a whole class in a minute, no other service asked) ==
+Student -> GW : POST /api/attendance/check-ins {code}
+GW -> AT : POST /check-ins
+AT -> AT : verify JWT, role student, person_id
+AT -> AT : check HMAC and window (before the database)
+alt bad or expired code
+  AT --> Student : 422 invalid_code
+else code ok
+  AT -> DB : session open? student on roster? INSERT check-in
+  alt closed
+    AT --> Student : 409 session_closed
+  else not on roster
+    AT --> Student : 403 not_on_roster
+  else already checked in
+    AT --> Student : 409 already_checked_in
+  else ok
+    AT --> Student : 201 checked in
+  end
+end
+@enduml

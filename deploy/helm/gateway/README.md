@@ -35,6 +35,7 @@ people-service  GET /students
 | `/api/people/students[/…]`, `/api/people/teachers…`                                                                                                    | `/students[/…]`, …   | people-service     |
 | `/api/schedule/classes[/…]`, `/api/schedule/rooms…`                                                                                                    | `/classes[/…]`, …    | schedule-service   |
 | `/api/curriculum/programmes[/…]`, `/subjects…`, `/semesters…`, `/courses…`, `/programme-enrolments…`, `/course-enrolments…`, `/students/{id}/overview` | `/programmes[/…]`, … | curriculum-service |
+| `/api/attendance/sessions[/…]`, `/api/attendance/check-ins…` (decision 038)                                                                            | `/sessions[/…]`, …   | attendance-service |
 
 Everything else is **not routed**. `/health`, `/ready`, `/metrics`, `/docs`, `/openapi.json` and
 `/.well-known/jwks.json` of every service stay inside the cluster. An unknown `/api/…` path

@@ -35,6 +35,15 @@ in the teacher-ui README; read them there. A static React app served by nginx: s
 
 > Status: step 29 done. Live-tested on Windows 11 in Chrome on 2026-11-05 through the gateway: a seed student sees 12 sessions in the timetable, 6 courses with 30 ECTS, the BCS curriculum with semester 1 marked, the profile; 4 data calls, all `200`; phone layout as a list. Earlier (step 19): HTTPS, hidden routes `404`, region move with 0 of 2973 requests failed. Linux and macOS untested.
 
+## Check-in (planned, step 34)
+
+[Decision 040](../../docs/decisions/040-student-check-in-page.md). Tab `/check-in`: with
+`?code=` it sends `POST /api/attendance/check-ins` at once, or after the login when the student
+was logged out; without a code it shows the student's last check-ins. student-ui keeps the login
+across tabs (`portal.ts` `keepLogin: "device"`, refresh token in `localStorage`), so a link
+opened by the phone camera is already logged in. How to test it:
+[docs/testing-check-in.md](../../docs/testing-check-in.md).
+
 ## Change it
 
 - **Something every UI shares** (refresh, retry, a page, nginx, a dependency): change it in

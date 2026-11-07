@@ -4,7 +4,8 @@ Roadmap step 18. Decisions: [022 — Teacher UI](../../docs/decisions/022-teache
 [019 — auth-service](../../docs/decisions/019-auth-service-jwt.md),
 [012 — HTTP/REST between services](../../docs/decisions/012-http-rest-between-services.md),
 [007 — only stateless services move](../../docs/decisions/007-stateless-moves-stateful-home.md),
-[025 — gateway](../../docs/decisions/025-gateway.md).
+[025 — gateway](../../docs/decisions/025-gateway.md),
+[039 — attendance page](../../docs/decisions/039-teacher-attendance-page.md) (step 33).
 Spec: P4 in [spec.md](../../docs/spec.md). Talks to [auth-service](../auth-service/README.md).
 
 The **web UI for teachers**: log in, see "Logged in as …", log out. Nothing else yet; the
@@ -20,11 +21,12 @@ regions by the region-scheduler, 2 replicas.
 
 Look and components: [design system](../../docs/design-system.md) (decision 034).
 
-| Screen | When                                       | What it shows                                                                                          |
-| ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Login  | no session                                 | centered card: logo, "RMO University", portal name, e-mail, password, "Log in"; a red alert on failure |
-| Me     | logged in as a `teacher`                   | top bar (logo, name, e-mail, "Log out"), a welcome card: "Logged in as teacher"                        |
-| Denied | login worked but the role is not `teacher` | "This portal is for teachers." and the login form                                                      |
+| Screen           | When                                       | What it shows                                                                                                                                                         |
+| ---------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login            | no session                                 | centered card: logo, "RMO University", portal name, e-mail, password, "Log in"; a red alert on failure                                                                |
+| Me               | logged in as a `teacher`                   | top bar (logo, name, e-mail, "Log out"), a welcome card: "Logged in as teacher"                                                                                       |
+| Denied           | login worked but the role is not `teacher` | "This portal is for teachers." and the login form                                                                                                                     |
+| Attendance (039) | tab `/attendance`                          | the teacher's classes with **Start check-in** / **Show QR**; the check-in screen (`?session=<id>`): large QR, "changes in N s", "present: 27 of 30", **End check-in** |
 
 1. **Log in:** `POST /api/auth/login` with e-mail and password. `401` → "Wrong e-mail or
    password" (the same text for both, as auth-service). Other errors → "Try again later".
@@ -41,9 +43,24 @@ Look and components: [design system](../../docs/design-system.md) (decision 034)
 6. **Log out:** `POST /api/auth/logout` with the refresh token, then clear `sessionStorage` and
    memory. The UI clears its own state even if the call fails.
 
+**Attendance (step 33, [decision 039](../../docs/decisions/039-teacher-attendance-page.md)).**
+The list reads `GET /api/schedule/classes?teacher_id=<me>`, `GET /api/curriculum/courses?teacher_id=<me>`,
+`GET /api/curriculum/subjects/{id}` per subject, `GET /api/schedule/rooms` and
+`GET /api/attendance/sessions?open=true`. **Start check-in** sends `POST /api/attendance/sessions`;
+the screen fetches `…/sessions/{id}/code` again when `expires_in` runs out and `…/sessions/{id}`
+every 5 s; **End check-in** sends `POST …/close`. `409 session_already_open` opens the existing
+session; `409 session_closed` (15 min passed) shows the final count; `503` an alert with Try
+again. The QR is drawn by `qrcode.react` as an `<svg>` (no `data:` URL, the CSP stays
+`'self'`). Writes go through `session.postJson` (shared with student-ui, same `401` refresh).
+
 Tokens: access token in memory only; refresh token in `sessionStorage` (never `localStorage`,
 never a cookie). The role is a TypeScript union `Role = "student" | "teacher" | "admin"`.
 Details and reasons: decision 022.
+
+**QR link (planned, step 34, [decision 040](../../docs/decisions/040-student-check-in-page.md)).**
+The QR holds `https://student.<same host and port>/check-in?code=…` (the page's host with
+`teacher.` replaced by `student.`), so a phone camera opens the student portal; the same link is
+shown under the QR. How to test it: [docs/testing-check-in.md](../../docs/testing-check-in.md).
 
 ## How it reaches the APIs
 
@@ -115,7 +132,8 @@ services/teacher-ui/
     auth/types.ts                # Role, TokenPair, Me
     auth/api.ts                  # fetch calls to /api/auth, problem+json errors
     auth/session.ts              # tokens: access in memory, refresh in sessionStorage
-    pages/Login.tsx  pages/Me.tsx
+    pages/Login.tsx  pages/Me.tsx  pages/attendance.ts (data, TIMING)
+    pages/Attendance.tsx         # 039: my classes, check-in screen with the QR
   public/logo.svg  favicon.svg   # copies of docs/design/
   tests/                         # Vitest, fetch mocked; contrast.test.ts checks the tokens
 ```
@@ -139,22 +157,24 @@ services/teacher-ui/
 `npm test` in this folder (Vitest + Testing Library). Vital paths only; `fetch` is mocked, no
 network and no cluster.
 
-| Test                  | Checks                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| login stores tokens   | the refresh token is in `sessionStorage`, not in `localStorage`; the access token only in memory                    |
-| wrong password        | shows the error text, stores nothing                                                                                |
-| wrong role            | a student or admin login calls `/logout`, stores nothing, shows "for teachers"                                      |
-| reload                | with a stored refresh token the session comes back through `/refresh`; a restored non-teacher session is logged out |
-| one refresh at a time | two parallel `401`s trigger one `/refresh` call; `/login` and `/refresh` are not retried                            |
-| refresh fails         | the Login screen is shown and the stored token is removed                                                           |
-| logout                | calls `/logout`, clears `sessionStorage` and memory, even if the call fails                                         |
-| late 401              | a 401 that arrives after another call already refreshed uses the new token and does not rotate again                |
-| logout during refresh | a refresh still running when the teacher logs out cannot bring the session back; the token it issued is revoked     |
-| contrast              | every text token on its background reaches WCAG AA (4.5:1), read from `src/index.css`                               |
-| not JSON              | a 200 that is not JSON, or a 204 from a route that must answer with JSON, is an error and stores nothing            |
-| profile fails         | if `/me` fails right after login, the tokens are removed and `/logout` is called                                    |
-| blocked storage       | when the browser blocks `sessionStorage`, the session falls back to memory instead of crashing                      |
-| StrictMode            | React's double effect in development restores the session with one `/refresh` call                                  |
+| Test                  | Checks                                                                                                                                                                                                         |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| login stores tokens   | the refresh token is in `sessionStorage`, not in `localStorage`; the access token only in memory                                                                                                               |
+| wrong password        | shows the error text, stores nothing                                                                                                                                                                           |
+| wrong role            | a student or admin login calls `/logout`, stores nothing, shows "for teachers"                                                                                                                                 |
+| reload                | with a stored refresh token the session comes back through `/refresh`; a restored non-teacher session is logged out                                                                                            |
+| one refresh at a time | two parallel `401`s trigger one `/refresh` call; `/login` and `/refresh` are not retried                                                                                                                       |
+| refresh fails         | the Login screen is shown and the stored token is removed                                                                                                                                                      |
+| logout                | calls `/logout`, clears `sessionStorage` and memory, even if the call fails                                                                                                                                    |
+| late 401              | a 401 that arrives after another call already refreshed uses the new token and does not rotate again                                                                                                           |
+| logout during refresh | a refresh still running when the teacher logs out cannot bring the session back; the token it issued is revoked                                                                                                |
+| contrast              | every text token on its background reaches WCAG AA (4.5:1), read from `src/index.css`                                                                                                                          |
+| not JSON              | a 200 that is not JSON, or a 204 from a route that must answer with JSON, is an error and stores nothing                                                                                                       |
+| profile fails         | if `/me` fails right after login, the tokens are removed and `/logout` is called                                                                                                                               |
+| blocked storage       | when the browser blocks `sessionStorage`, the session falls back to memory instead of crashing                                                                                                                 |
+| StrictMode            | React's double effect in development restores the session with one `/refresh` call                                                                                                                             |
+| attendance            | list with Start / Show QR; start → `POST` and QR; new code after `expires_in`; counts refresh; End → `close`; `session_closed` → final count; `session_already_open` → open one; `503` alert; `?session=` kept |
+| postJson              | JSON body, one refresh on `401`, problem+json `type` on errors                                                                                                                                                 |
 
 CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this folder, so
 `package.json` must define the scripts `typecheck` (`tsc --noEmit`) and `test` (Vitest), and

@@ -93,6 +93,16 @@ while classes exist.
 
 Source: [seq-enrolment.puml](seq-enrolment.puml)
 
+## Sequence: QR check-in (planned)
+
+UC7 (decisions 037, 038): a teacher opens a session (class checked in schedule-service, roster
+copied from curriculum-service), the rotating code every 10 s, and a check-in that asks no other
+service and checks the code before the database.
+
+![QR check-in](png/seq-check-in.png)
+
+Source: [seq-check-in.puml](seq-check-in.puml)
+
 ## Why these diagrams
 
 Each diagram answers one question a reader would ask. Each one stays small on purpose: a diagram

@@ -1,0 +1,50 @@
+# Settings for the attendance-service chart. Docs: services/attendance-service/README.md
+
+image:
+  repository: attendance-service # CD: ghcr.io/dumitrulunic/attendance-service
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8000
+
+# Critical service (CLAUDE.md rule 4, decision 037): two Deployments from one template.
+# The mobile one is carbon-aware: the region-scheduler moves it (no affinity here, rule 6).
+replicas: 2
+# The anchor is never moved: 1 replica pinned to this region (a region name, never a country,
+# rule 7). It keeps check-ins working whatever the grid does.
+anchor:
+  region: central
+
+# The database lives on the platform node (deploy/helm/postgres). The password is read from the
+# Secret postgres-attendance, which `make postgres-up` creates; it is never in this file.
+database:
+  host: postgres
+  port: 5432
+  name: attendance
+  user: attendance
+  secret: postgres-attendance
+
+# HMAC key of the rotating QR codes (decision 038), from the Secret attendance-qr-key, which
+# `make attendance-secrets` creates once. The service does not start without it.
+qrKey:
+  secret: attendance-qr-key
+rotateSeconds: 10
+sessionMinutes: 15
+
+# Read only when a session opens: the class and the course roster (decision 038).
+schedule:
+  url: http://schedule-service:8000
+curriculum:
+  url: http://curriculum-service:8000
+timeoutSeconds: 2
+
+# Where the service fetches the public key to check login tokens (decision 024).
+auth:
+  url: http://auth-service:8000
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi
