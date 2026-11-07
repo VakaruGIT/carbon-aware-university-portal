@@ -111,6 +111,17 @@ export function closeSession(api: Api, id: string): Promise<CheckInSession> {
   return api.postJson(`/api/attendance/sessions/${encodeURIComponent(id)}/close`, {});
 }
 
+/** The link the QR holds (decision 040): the student portal's check-in page with the code. The
+ * student host is this page's host with `teacher.` replaced by `student.` (same port), so it works
+ * on teacher.localhost:8443 and in phone test mode (teacher.<ip>.sslip.io:9443) without a setting. */
+export function checkInLink(
+  code: string,
+  page: Pick<Location, "protocol" | "host"> = window.location,
+): string {
+  const host = page.host.replace(/^teacher\./, "student.");
+  return `${page.protocol}//${host}/check-in?code=${encodeURIComponent(code)}`;
+}
+
 /** Closed by the teacher, or its 15 minutes are over. */
 export const isClosed = (s: CheckInSession, now = Date.now()) =>
   s.closed_at !== null || Date.parse(s.closes_at) <= now;

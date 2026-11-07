@@ -6,7 +6,7 @@ import { vi } from "vitest";
 import App from "../src/App";
 import { REFRESH_KEY, createSession } from "../src/auth/session";
 import { OTHER_ROLES, PORTAL } from "../src/portal";
-import { count, fakeAuthService, json, me, pair, problem } from "./helpers";
+import { count, fakeAuthService, json, me, pair, problem, store } from "./helpers";
 
 // Shared test: the pages are per UI (decision 035), so a stand-in page replaces this UI's menu.
 vi.mock("../src/nav", () => ({
@@ -49,7 +49,7 @@ test(`a ${PORTAL.role} logs in, sees who they are, and logs out`, async () => {
 
   await user.click(screen.getByRole("button", { name: "Log out" }));
   expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
-  expect(sessionStorage.length).toBe(0);
+  expect(store().length).toBe(0);
   expect(calls.find((c) => c.path === "/logout")?.body).toEqual({ refresh_token: "refresh-1" });
 });
 
@@ -61,7 +61,7 @@ test("a wrong password shows an error and keeps the login form", async () => {
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Wrong e-mail or password.");
   expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
-  expect(sessionStorage.length).toBe(0);
+  expect(store().length).toBe(0);
 });
 
 test.each(OTHER_ROLES)("a %s is told the portal is for another role", async (role) => {
@@ -79,7 +79,7 @@ test.each(OTHER_ROLES)("a %s is told the portal is for another role", async (rol
 });
 
 test("after a reload the stored session is restored without asking for a password", async () => {
-  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  store().setItem(REFRESH_KEY, "refresh-old");
   fakeAuthService({
     "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
     "GET /me": () => json(200, me()),
@@ -92,18 +92,18 @@ test("after a reload the stored session is restored without asking for a passwor
 });
 
 test("after a reload an expired session shows the login form", async () => {
-  sessionStorage.setItem(REFRESH_KEY, "refresh-used");
+  store().setItem(REFRESH_KEY, "refresh-used");
   fakeAuthService({ "POST /refresh": () => problem(401) });
 
   render(<App session={createSession()} />);
 
   expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+  expect(store().getItem(REFRESH_KEY)).toBeNull();
 });
 
 test("React's double effect in development restores the session with one refresh", async () => {
-  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  store().setItem(REFRESH_KEY, "refresh-old");
   const calls = fakeAuthService({
     "POST /refresh": () => json(200, pair(PORTAL.role, 2)),
     "GET /me": () => json(200, me()),

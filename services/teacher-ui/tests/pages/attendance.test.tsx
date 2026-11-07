@@ -6,7 +6,7 @@ import { vi } from "vitest";
 
 import App from "../../src/App";
 import { createSession } from "../../src/auth/session";
-import { TIMING } from "../../src/pages/attendance";
+import { TIMING, checkInLink } from "../../src/pages/attendance";
 import { json, pair, problem } from "../helpers";
 
 const TEACHER = "t-1";
@@ -139,6 +139,18 @@ test("start check-in opens the screen with the QR, the countdown and the counts"
   expect(await screen.findByText("Present: 0 of 30")).toBeInTheDocument();
   expect(qrValue()).toBeInTheDocument();
   expect(screen.getByText(/Changes in \d s/)).toBeInTheDocument();
+  const link = screen.getByRole("link", { name: "Open check-in link" });
+  expect(link.getAttribute("href")).toMatch(/\/check-in\?code=s-1\.\d+\.mac$/);
+});
+
+test("the QR link points at the student portal on the same host and port", () => {
+  const link = (host: string) => checkInLink("s-1.5.ab+c/d", { protocol: "https:", host });
+  expect(link("teacher.localhost:8443")).toBe(
+    "https://student.localhost:8443/check-in?code=s-1.5.ab%2Bc%2Fd",
+  );
+  expect(link("teacher.192-168-1-23.sslip.io:9443")).toBe(
+    "https://student.192-168-1-23.sslip.io:9443/check-in?code=s-1.5.ab%2Bc%2Fd",
+  );
 });
 
 test("the code is fetched again when it runs out and the counts refresh", async () => {

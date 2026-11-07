@@ -2,6 +2,12 @@ import { vi } from "vitest";
 
 import type { Me, Role, TokenPair } from "../src/auth/types";
 import { PORTAL } from "../src/portal";
+import { STORAGE_NAME } from "../src/auth/session";
+
+/** The storage that keeps this UI's login, and the one it must never use (decision 040). */
+export const store = (): Storage => window[STORAGE_NAME];
+export const otherStore = (): Storage =>
+  window[STORAGE_NAME === "localStorage" ? "sessionStorage" : "localStorage"];
 
 export interface Call {
   method: string;

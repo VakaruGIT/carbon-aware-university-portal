@@ -1,7 +1,8 @@
 // The login session: tokens, refresh and the one-role rule (decisions 022, 026).
 //
-// - The access token lives only in memory. The refresh token lives in sessionStorage (never
-//   localStorage): a reload keeps the login, closing the tab ends it.
+// - The access token lives only in memory. The refresh token lives in sessionStorage (closing
+//   the tab ends the login) or, when portal.ts says keepLogin "device", in localStorage (the
+//   login also holds in new tabs, decision 040). A reload keeps the login either way.
 // - A refresh token works once, so only one refresh runs at a time; parallel callers wait for
 //   the same answer.
 // - A valid login or refresh for a role other than `PORTAL.role` is undone at once (/logout).
@@ -12,19 +13,23 @@ import { PORTAL } from "../portal";
 
 export const REFRESH_KEY = PORTAL.storageKey;
 
-/** What the session needs from a storage; sessionStorage fits. */
+/** The Web Storage that keeps the refresh token in this UI (decision 040). */
+export const STORAGE_NAME = PORTAL.keepLogin === "device" ? "localStorage" : "sessionStorage";
+
+/** What the session needs from a storage; sessionStorage and localStorage fit. */
 export interface TokenStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
 
-/** sessionStorage, or a plain in-memory store when the browser blocks site storage (the
+/** The UI's Web Storage, or a plain in-memory store when the browser blocks site storage (the
  * session then lasts until the page is reloaded instead of crashing the app). */
 export function browserStore(): TokenStore {
   try {
-    sessionStorage.getItem(REFRESH_KEY);
-    return sessionStorage;
+    const store = window[STORAGE_NAME];
+    store.getItem(REFRESH_KEY);
+    return store;
   } catch {
     const memory = new Map<string, string>();
     return {

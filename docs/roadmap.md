@@ -62,7 +62,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 31  | attendance-service       | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038 | done        |
 | 32  | attendance-service chart | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037 | in progress |
 | 33  | Teacher UI: attendance   | open a session, show the rotating QR, live check-in count (Andrei), decision 039                 | in progress |
-| 34  | Student UI: check-in     | QR link, `/check-in` page (login then check-in), login kept across tabs (Andrei), decision 040   | docs        |
+| 34  | Student UI: check-in     | QR link, `/check-in` page (login then check-in), login kept across tabs (Andrei), decision 040   | in progress |
 | 35  | Phone test mode          | `make phone`: sslip.io hosts, port-forward on the Wi-Fi while it runs (Andrei), decision 040     | docs        |
 
 Later (not planned yet): richer UIs,

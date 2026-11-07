@@ -57,7 +57,7 @@ Tokens: access token in memory only; refresh token in `sessionStorage` (never `l
 never a cookie). The role is a TypeScript union `Role = "student" | "teacher" | "admin"`.
 Details and reasons: decision 022.
 
-**QR link (planned, step 34, [decision 040](../../docs/decisions/040-student-check-in-page.md)).**
+**QR link (step 34, [decision 040](../../docs/decisions/040-student-check-in-page.md)).**
 The QR holds `https://student.<same host and port>/check-in?code=…` (the page's host with
 `teacher.` replaced by `student.`), so a phone camera opens the student portal; the same link is
 shown under the QR. How to test it: [docs/testing-check-in.md](../../docs/testing-check-in.md).

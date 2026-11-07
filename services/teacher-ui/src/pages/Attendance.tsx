@@ -23,6 +23,7 @@ import {
   type CheckInSession,
   type MyClass,
   TIMING,
+  checkInLink,
   closeSession,
   dayName,
   isClosed,
@@ -329,7 +330,7 @@ function CheckInScreen({ api, id, onBack }: { api: Api; id: string; onBack: () =
           <CardContent className="grid place-items-center gap-3 pt-6">
             {code ? (
               <QRCodeSVG
-                value={code.value}
+                value={checkInLink(code.value)}
                 level="M"
                 marginSize={2}
                 size={320}
@@ -342,6 +343,17 @@ function CheckInScreen({ api, id, onBack }: { api: Api; id: string; onBack: () =
             )}
             {seconds !== null && (
               <p className="text-sm text-muted-foreground">Changes in {seconds} s</p>
+            )}
+            {code && (
+              // The same link as text: to test on one computer, or when a camera cannot read it.
+              <a
+                href={checkInLink(code.value)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-primary underline underline-offset-4"
+              >
+                Open check-in link
+              </a>
             )}
           </CardContent>
         </Card>

@@ -3,6 +3,9 @@
 export const ROLES = ["student", "teacher", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 
+/** Where a UI keeps the login (decision 040): this tab only, or this device until "Log out". */
+export type KeepLogin = "tab" | "device";
+
 export interface TokenPair {
   access_token: string;
   refresh_token: string;
