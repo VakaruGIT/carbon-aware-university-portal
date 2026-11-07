@@ -68,6 +68,11 @@ def test_bad_code_is_422_before_anything_else(client, clock, setup):
         assert (response.status_code, response.json()["type"]) == (422, "invalid_code")
 
 
+def test_non_ascii_code_is_422_not_500(client, setup):
+    response = check_in(client, setup["code"][:-1] + "é", bearer("student", setup["ana"]))
+    assert (response.status_code, response.json()["type"]) == (422, "invalid_code")
+
+
 def test_expired_code_is_422(client, clock, setup):
     clock.advance(20)
     response = check_in(client, setup["code"], bearer("student", setup["ana"]))

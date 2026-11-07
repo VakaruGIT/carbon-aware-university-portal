@@ -111,7 +111,9 @@ moved by the region-scheduler) and `attendance-service-anchor` (1 replica, pinne
   bytes, hex) and deploys the chart with the other services.
 - **An existing cluster** has no database `attendance` yet: `make up` skips Postgres when it is
   installed, so run `make postgres-up` once (creates the Secret `postgres-attendance` and the
-  database), then `make gateway-up` (the new routes) and `make deploy SERVICE=attendance-service`.
+  database), `make attendance-secrets` (the QR key), then `make gateway-up` (the new routes) and
+  `make deploy SERVICE=attendance-service`. Without the Secret the pods stay in
+  `CreateContainerConfigError` and the deploy times out.
 - Chart tests (`deploy/tests/test_attendance_service.py`): two Deployments from one template, the
   anchor pinned (also with `--set anchor.region=south`) and without the `carbon-aware` label, the
   mobile one carbon-aware without affinity, distinct selectors, Service and PDB over both, only

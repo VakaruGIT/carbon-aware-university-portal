@@ -54,6 +54,7 @@ def tamper(code: str, index: int, value: str) -> str:
         pytest.param(lambda c: tamper(c, 1, str(int(c.split(".")[1]) - 1)), id="older window"),
         pytest.param(lambda c: c + ".x", id="four parts"),
         pytest.param(lambda c: tamper(c, 1, "１２"), id="non-ascii digits"),
+        pytest.param(lambda c: tamper(c, 2, "é" + c.split(".")[2][1:]), id="non-ascii mac"),
         pytest.param(lambda c: tamper(c, 0, "not-a-uuid"), id="bad session id"),
         pytest.param(lambda c: c + "A" * 200, id="too long"),
         pytest.param(lambda c: "", id="empty"),

@@ -40,8 +40,8 @@ def verify(code: str) -> uuid.UUID | None:
     if len(code) > MAX_CODE_LENGTH:
         return None
     parts = code.split(".")
-    if len(parts) != 3 or not parts[1].isascii() or not parts[1].isdigit():
-        return None
+    if len(parts) != 3 or not code.isascii() or not parts[1].isdigit():
+        return None  # compare_digest refuses non-ASCII text (TypeError): refuse it here
     try:
         session_id = uuid.UUID(parts[0])
     except ValueError:

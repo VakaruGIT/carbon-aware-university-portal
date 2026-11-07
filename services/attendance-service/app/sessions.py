@@ -41,21 +41,34 @@ def own_session(session: SessionDep, session_id: uuid.UUID, user: Principal) -> 
     return row
 
 
-def session_out(session: SessionDep, row: ClassSession) -> SessionOut:
-    def count(model, column) -> int:
-        return session.scalar(select(func.count()).select_from(model).where(column == row.id))
+def counts(session: SessionDep, model, column, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Rows per session for a whole page, in one grouped query."""
+    query = select(column, func.count()).where(column.in_(ids)).group_by(column)
+    return {session_id: count for session_id, count in session.execute(query)}
 
-    return SessionOut(
-        id=row.id,
-        class_id=row.class_id,
-        course_id=row.course_id,
-        teacher_id=row.teacher_id,
-        opened_at=row.opened_at,
-        closes_at=row.closes_at,
-        closed_at=row.closed_at,
-        roster_size=count(RosterEntry, RosterEntry.session_id),
-        check_in_count=count(CheckIn, CheckIn.session_id),
-    )
+
+def sessions_out(session: SessionDep, rows: list[ClassSession]) -> list[SessionOut]:
+    ids = [row.id for row in rows]
+    roster = counts(session, RosterEntry, RosterEntry.session_id, ids)
+    present = counts(session, CheckIn, CheckIn.session_id, ids)
+    return [
+        SessionOut(
+            id=row.id,
+            class_id=row.class_id,
+            course_id=row.course_id,
+            teacher_id=row.teacher_id,
+            opened_at=row.opened_at,
+            closes_at=row.closes_at,
+            closed_at=row.closed_at,
+            roster_size=roster.get(row.id, 0),
+            check_in_count=present.get(row.id, 0),
+        )
+        for row in rows
+    ]
+
+
+def session_out(session: SessionDep, row: ClassSession) -> SessionOut:
+    return sessions_out(session, [row])[0]
 
 
 @router.post("", response_model=SessionOut, status_code=201)
@@ -113,7 +126,7 @@ def list_sessions(
         conditions.append(or_(ClassSession.closed_at.is_not(None), ~open_condition()))
     order = ClassSession.opened_at.desc()
     rows, total = page(session, ClassSession, order, limit, offset, *conditions)
-    items = [session_out(session, row) for row in rows]
+    items = sessions_out(session, list(rows))
     return Page(items=items, total=total, limit=limit, offset=offset)
 
 
