@@ -69,7 +69,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [ ] live test (step 32): through the gateway, check-in of a seed student, region move moves only the mobile pods, 0 failed check-ins
   - [x] teacher-ui attendance page (step 33, [decision 039](docs/decisions/039-teacher-attendance-page.md)): Attendance tab, check-in screen with the QR, `postJson` in both UIs, Vitest (55 teacher-ui, 59 student-ui); browser check open (with the step 32 live test)
   - [x] student-ui check-in page (step 34, [decision 040](docs/decisions/040-student-check-in-page.md)): QR holds a link, `/check-in` page, login kept across tabs (`keepLogin` in `portal.ts`); Vitest: student-ui 69, teacher-ui 56
-  - [ ] phone test mode (step 35, decision 040): `make phone`, `extraHosts` in the gateway and UI charts
+  - [x] phone test mode (step 35, decision 040): `make phone` / `make phone-off`, `extraHosts` in the gateway and UI charts, chart tests; tried on a phone: open
   - [ ] live test following [docs/testing-check-in.md](docs/testing-check-in.md): laptop, phone, API, region move
 - [ ] scheduling-service — timetable solver, runs in green windows + Neural Network (smart)
 

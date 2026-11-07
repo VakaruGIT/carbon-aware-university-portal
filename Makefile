@@ -30,19 +30,26 @@ AUTH_ADMIN_EMAIL ?= admin@example.com
 # make seed SEED_PASSWORD=adminadmin: one chosen password (10+ characters) for every seed login.
 SEED_PASSWORD ?=
 M := "$(MAKE)" --no-print-directory
+# make phone: the port the phone uses (decision 040).
+PHONE_PORT := 9443
+PHONE_IP ?=
+comma := ,
+# Upgrade release $(1) with its last values plus --set $(2) (used by make phone / phone-off).
+helm_hosts = helm upgrade $(1) deploy/helm/$(1) --kube-context $(KUBE_CONTEXT) -n $(NAMESPACE) \
+	--reuse-values --set "$(2)" --wait --timeout 2m >/dev/null
 # Shell test: is Helm release $(1) installed in namespace $(2)? Used by `make up` to skip it.
 installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2>&1
 
 .PHONY: help up down status deploy dev seed passwords \
 	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up \
-	attendance-secrets
+	attendance-secrets phone phone-off
 
 # ---------------------------------------------------------------------------------------
 # Commands you use. `make help` lists only these (the lines with "## ").
 # ---------------------------------------------------------------------------------------
 
 help: ## Show the commands
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
 up: ## Start everything that is not running yet (cluster, Postgres, monitoring, services). DEMO=1, FORCE=1
 	@$(M) cluster-up
@@ -124,6 +131,30 @@ passwords: ## Print the logins: Grafana admin, the portal's first admin and the 
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret auth-admin -o go-template='{{index .data "email" | base64decode}}  {{index .data "password" | base64decode}}{{"\n"}}'
 	@printf "Seed     firstname.lastname@example.com, admin.1@example.com  "
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users -o go-template='{{index .data "password" | base64decode}}{{"\n"}}' 2>/dev/null || echo "(run make seed first)"
+
+phone: ## Open the portal to a phone on this Wi-Fi until Ctrl+C (PHONE_IP=<address> if the guess is wrong)
+	@# Decision 040, docs/testing-check-in.md. The address: PHONE_IP, else macOS, Linux, Windows.
+	@ip="$(PHONE_IP)"; \
+	[ -n "$$ip" ] || ip=$$(ipconfig getifaddr en0 2>/dev/null); \
+	[ -n "$$ip" ] || ip=$$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($$i == "src") print $$(i + 1)}'); \
+	[ -n "$$ip" ] || ip=$$(ipconfig 2>/dev/null | grep -i "IPv4" | head -n 1 | awk -F': ' '{print $$2}' | tr -d '\r '); \
+	[ -n "$$ip" ] || { echo "No Wi-Fi address found: make phone PHONE_IP=<this computer's address>"; exit 1; }; \
+	dns=$$(echo "$$ip" | tr . -).sslip.io; \
+	echo "Adding teacher.$$dns and student.$$dns to the gateway and the UIs ..."; \
+	$(call helm_hosts,gateway,extraHosts={teacher.$$dns$(comma)student.$$dns}) && \
+	$(call helm_hosts,teacher-ui,ingress.extraHosts={teacher.$$dns}) && \
+	$(call helm_hosts,student-ui,ingress.extraHosts={student.$$dns}) || exit 1; \
+	echo ""; \
+	echo "  Teacher (this computer): https://teacher.$$dns:$(PHONE_PORT)"; \
+	echo "  Student (phone):         https://student.$$dns:$(PHONE_PORT)"; \
+	echo "  Accept the certificate warning once per host. Ctrl+C closes the portal to the Wi-Fi again."; \
+	echo ""; \
+	kubectl --context $(KUBE_CONTEXT) -n kube-system port-forward --address 0.0.0.0 svc/traefik $(PHONE_PORT):443
+
+phone-off: ## Remove the phone host names that make phone added
+	@$(call helm_hosts,gateway,extraHosts={}) && \
+	$(call helm_hosts,teacher-ui,ingress.extraHosts={}) && \
+	$(call helm_hosts,student-ui,ingress.extraHosts={}) && echo "Phone host names removed."
 
 # ---------------------------------------------------------------------------------------
 # Steps of `make up`. Each one is safe to run again and can be run alone, e.g. after

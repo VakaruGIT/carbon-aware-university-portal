@@ -89,6 +89,13 @@ def test_ingress_host_is_the_ui_host(ui, objects):
     assert [rule["host"] for rule in ingress["spec"]["rules"]] == [UIS[ui]]
 
 
+def test_phone_hosts_are_extra_rules_of_the_same_ingress(ui):
+    """Decision 040: `make phone` adds host names; the normal host stays first."""
+    extra = f"{UIS[ui].split('.')[0]}.192-168-1-23.sslip.io"
+    (ingress,) = of_kind(render(ui, "--set", "ingress.extraHosts={" + extra + "}"), "Ingress")
+    assert [rule["host"] for rule in ingress["spec"]["rules"]] == [UIS[ui], extra]
+
+
 def test_ui_is_served_over_https_only_and_its_host_is_in_the_gateway(objects):
     """Decision 025: the UI router listens on websecure only; plain HTTP for the host and its
     /api routes come from the gateway chart, which must list the same host."""

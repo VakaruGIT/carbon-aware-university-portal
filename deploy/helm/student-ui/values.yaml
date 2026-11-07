@@ -16,6 +16,8 @@ ingress:
   enabled: true
   className: traefik
   host: student.localhost
+  # More host names, only while `make phone` runs (decision 040). Empty by default.
+  extraHosts: []
 
 # No nodeSelector / affinity here on purpose: the region-scheduler owns placement
 # (CLAUDE.md rule 6).

@@ -173,3 +173,16 @@ def test_plain_http_on_every_ui_host_is_redirected_to_https(objects):
 
     redirect = middleware(objects, "gateway-https-redirect")["redirectScheme"]
     assert redirect == {"scheme": "https", "port": "8443", "permanent": True}
+
+
+def test_phone_hosts_get_the_same_routes_and_the_redirect():
+    """Decision 040: `make phone` adds host names; they carry exactly the public routes."""
+    extra = ["teacher.192-168-1-23.sslip.io", "student.192-168-1-23.sslip.io"]
+    objects = render(
+        CHART, "--namespace", NAMESPACE, "--set", "extraHosts={" + ",".join(extra) + "}"
+    )
+    expected = {(host, *route) for host in UI_HOSTS + extra for route in PUBLIC_ROUTES}
+    assert set(routes(objects)) == expected
+    (redirect,) = of_kind(objects, "IngressRoute")
+    match = redirect["spec"]["routes"][0]["match"]
+    assert all(f"Host(`{host}`)" in match for host in UI_HOSTS + extra)
