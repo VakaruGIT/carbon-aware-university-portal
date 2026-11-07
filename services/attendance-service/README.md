@@ -1,6 +1,6 @@
 # attendance-service
 
-Roadmap steps 31–32 (planned). Decisions: [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
+Roadmap step 31 (service, done) and 32 (chart, planned). Decisions: [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
 [037 — critical services: anchor Deployment](../../docs/decisions/037-critical-anchor-deployment.md),
 [036 — students read own data](../../docs/decisions/036-students-read-own-data.md),
 [024 — shared JWT check](../../docs/decisions/024-shared-jwt-check.md),
@@ -117,7 +117,25 @@ moved by the region-scheduler) and `attendance-service-anchor` (1 replica, pinne
 - **Why a 15-minute session and not the class times?** The teacher starts it when the class really
   starts; it also works for make-up sessions and for the demo on any day.
 
-## Tests (planned, step 31)
+## Code layout
+
+```text
+app/
+  main.py       app, /health, /ready, /metrics; refuses to start without QR_KEY
+  sessions.py   /sessions: open (class + roster), list, read, code, close, check-ins
+  check_ins.py  /check-ins: the check-in rules in order, own-data list
+  codes.py      the rotating HMAC code: make and verify, no database
+  clients.py    schedule-service (class) and curriculum-service (roster, paged), on open only
+  clock.py      the clock in one place (tests move it)
+  auth.py       token check (copy, decisions 024, 036)
+  models.py, schemas.py, crud.py, db.py, errors.py, config.py, metrics.py
+migrations/     Alembic, 0001: sessions, roster, check_ins
+```
+
+## Tests
+
+`uv run pytest` in this folder (needs Docker: a throwaway PostgreSQL, as in the other services).
+72 tests, checked on Linux (macOS and Windows not run yet).
 
 | Test       | Checks                                                                                                                                |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -131,7 +149,8 @@ moved by the region-scheduler) and `attendance-service-anchor` (1 replica, pinne
 
 ## Done when (tested locally before merge)
 
-1. Step 31: all tests pass; `ruff` clean.
+1. Step 31 (done): all tests pass; `ruff` clean; the image builds, runs as a non-root user, refuses
+   a short `QR_KEY`, and answers `/health` `200` and `/ready` `503` without a database.
 2. Step 32: `make up`: 3 pods (`attendance-service` ×2, `-anchor` ×1) `Ready`; a region move moves
    only the two mobile pods; through the gateway a teacher opens a session for a seed class, a
    seed student of the course checks in with the code (`201`), a second time `409`, a student of

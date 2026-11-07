@@ -64,7 +64,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 - [ ] Demo showcase page takes the design system colors and font (decision 034)
 - [~] **attendance-service** — rotating signed QR check-in (**critical**) ([decision 037](docs/decisions/037-critical-anchor-deployment.md), [decision 038](docs/decisions/038-attendance-service.md))
   - [x] docs approved: decisions 037, 038, spec L1 / N4, UC7, service README, `seq-check-in.puml`
-  - [ ] service (step 31): data model + migration, sessions + roster copy, rotating code, check-in rules, `auth.py` with the 036 helpers, metrics, vital tests
+  - [x] service (step 31): data model + migration, sessions + roster copy, rotating code, check-in rules, `auth.py` with the 036 helpers, metrics, vital tests
   - [ ] chart (step 32): anchor + carbon-aware Deployment, PDB, Secrets, database `attendance`, gateway route, chart tests, live test with a region move
   - [ ] teacher-ui attendance page (step 33), student-ui check-in page (step 34)
 - [ ] scheduling-service — timetable solver, runs in green windows + Neural Network (smart)

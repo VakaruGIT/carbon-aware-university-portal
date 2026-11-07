@@ -1,0 +1,155 @@
+"""Routes for /sessions (decision 038): a teacher opens a sitting of a class, shows the rotating
+code and sees who checked in. Docs: services/attendance-service/README.md -> API."""
+
+import uuid
+from datetime import timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy import func, or_, select
+
+from app import clients, clock, codes, config
+from app.auth import TEACHERS, Principal, Role
+from app.crud import get_or_404, page
+from app.db import SessionDep
+from app.errors import ApiError, ErrorType
+from app.metrics import SESSIONS_OPENED
+from app.models import CheckIn, ClassSession, RosterEntry
+from app.schemas import CheckInOut, CodeOut, Page, SessionIn, SessionOut
+
+router = APIRouter(prefix="/sessions", tags=["sessions"])
+Teacher = Annotated[Principal, Depends(TEACHERS)]
+
+
+def is_open(row: ClassSession) -> bool:
+    return row.closed_at is None and clock.now() < row.closes_at
+
+
+def open_condition():
+    return (ClassSession.closed_at.is_(None)) & (ClassSession.closes_at > clock.now())
+
+
+def check_teaches(user: Principal, teacher_id: uuid.UUID) -> None:
+    """A teacher acts only on their own classes and sessions; an admin on any."""
+    if user.role == Role.TEACHER and user.person_id != teacher_id:
+        raise ApiError(ErrorType.FORBIDDEN, 403, "You do not teach this class.")
+
+
+def own_session(session: SessionDep, session_id: uuid.UUID, user: Principal) -> ClassSession:
+    row = get_or_404(session, ClassSession, session_id, "session")
+    check_teaches(user, row.teacher_id)
+    return row
+
+
+def session_out(session: SessionDep, row: ClassSession) -> SessionOut:
+    def count(model, column) -> int:
+        return session.scalar(select(func.count()).select_from(model).where(column == row.id))
+
+    return SessionOut(
+        id=row.id,
+        class_id=row.class_id,
+        course_id=row.course_id,
+        teacher_id=row.teacher_id,
+        opened_at=row.opened_at,
+        closes_at=row.closes_at,
+        closed_at=row.closed_at,
+        roster_size=count(RosterEntry, RosterEntry.session_id),
+        check_in_count=count(CheckIn, CheckIn.session_id),
+    )
+
+
+@router.post("", response_model=SessionOut, status_code=201)
+def open_session(body: SessionIn, response: Response, session: SessionDep, user: Teacher):
+    """Read the class, check the caller teaches it, copy the roster, then store everything in one
+    transaction. Any failure before the commit stores nothing."""
+    info = clients.get_class(body.class_id, user.token)
+    check_teaches(user, info.teacher_id)
+    roster = clients.get_roster(info.course_id, user.token)
+
+    # One open session per class: a lock per class, so two opens at once cannot both pass.
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(info.id), 0))))
+    already = session.scalar(
+        select(ClassSession.id).where(ClassSession.class_id == info.id, open_condition())
+    )
+    if already is not None:
+        detail = f"Class {info.id} already has the open session {already}."
+        raise ApiError(ErrorType.SESSION_ALREADY_OPEN, 409, detail)
+
+    opened_at = clock.now()
+    row = ClassSession(
+        class_id=info.id,
+        course_id=info.course_id,
+        teacher_id=info.teacher_id,
+        opened_at=opened_at,
+        closes_at=opened_at + timedelta(minutes=config.session_minutes()),
+    )
+    session.add(row)
+    session.flush()  # gives row.id for the roster
+    session.add_all(RosterEntry(session_id=row.id, student_id=student) for student in roster)
+    session.commit()
+    SESSIONS_OPENED.inc()
+    response.headers["Location"] = f"/sessions/{row.id}"
+    return session_out(session, row)
+
+
+@router.get("", response_model=Page[SessionOut])
+def list_sessions(
+    session: SessionDep,
+    user: Teacher,
+    class_id: uuid.UUID | None = None,
+    open: bool | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    """A teacher sees their own sessions, an admin all; newest first."""
+    conditions = []
+    if user.role == Role.TEACHER:
+        conditions.append(ClassSession.teacher_id == user.person_id)  # None matches nothing
+    if class_id is not None:
+        conditions.append(ClassSession.class_id == class_id)
+    if open is True:
+        conditions.append(open_condition())
+    elif open is False:
+        conditions.append(or_(ClassSession.closed_at.is_not(None), ~open_condition()))
+    order = ClassSession.opened_at.desc()
+    rows, total = page(session, ClassSession, order, limit, offset, *conditions)
+    items = [session_out(session, row) for row in rows]
+    return Page(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/{session_id}", response_model=SessionOut)
+def read_session(session_id: uuid.UUID, session: SessionDep, user: Teacher):
+    return session_out(session, own_session(session, session_id, user))
+
+
+@router.get("/{session_id}/code", response_model=CodeOut)
+def current_code(session_id: uuid.UUID, session: SessionDep, user: Teacher):
+    row = own_session(session, session_id, user)
+    if not is_open(row):
+        raise ApiError(ErrorType.SESSION_CLOSED, 409, f"Session {row.id} is closed.")
+    code, expires_in = codes.current(row.id)
+    return CodeOut(code=code, expires_in=expires_in)
+
+
+@router.post("/{session_id}/close", response_model=SessionOut)
+def close_session(session_id: uuid.UUID, session: SessionDep, user: Teacher):
+    """Close now. Closing a closed or expired session changes nothing (safe to repeat)."""
+    row = own_session(session, session_id, user)
+    if row.closed_at is None:
+        row.closed_at = min(clock.now(), row.closes_at)
+        session.commit()
+    return session_out(session, row)
+
+
+@router.get("/{session_id}/check-ins", response_model=Page[CheckInOut])
+def session_check_ins(
+    session_id: uuid.UUID,
+    session: SessionDep,
+    user: Teacher,
+    limit: Annotated[int, Query(ge=1, le=200)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    own_session(session, session_id, user)
+    condition = CheckIn.session_id == session_id
+    rows, total = page(session, CheckIn, CheckIn.checked_at, limit, offset, condition)
+    return Page(items=rows, total=total, limit=limit, offset=offset)
