@@ -162,7 +162,8 @@ def test_course_enrolment_asks_no_other_service(client, others, school):
 @pytest.mark.parametrize("role", ["student", "teacher"])
 def test_only_admins_enrol(client, others, school, role):
     student = put_in_programme(client, others, school["bcs"])
-    client.headers["Authorization"] = f"Bearer {make_token(role)}"
+    own = student if role == "student" else None  # a student reads only their own (036)
+    client.headers["Authorization"] = f"Bearer {make_token(role, person_id=own)}"
     refused = [
         enrol(client, student, school["bcs_1"]),
         client.post("/programme-enrolments", json={"student_id": others.student(),

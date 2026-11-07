@@ -79,7 +79,7 @@ def test_teacher_and_admin_write(raw_client, role):
 def test_student_cannot_change_or_delete(raw_client, client):
     created = client.post("/students", json={"name": "A", "email": "a@x.org", "group": "A1"})
     url = f"/students/{created.json()['id']}"
-    headers = bearer(make_token("student"))
+    headers = bearer(make_token("student", person_id=created.json()["id"]))  # own record (036)
     assert raw_client.patch(url, json={"name": "B"}, headers=headers).status_code == 403
     assert raw_client.delete(url, headers=headers).status_code == 403
     assert raw_client.get(url, headers=headers).status_code == 200

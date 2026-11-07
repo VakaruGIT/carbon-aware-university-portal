@@ -18,7 +18,7 @@ for approval) → `approved` → `in progress` → `done`.
 
 | #   | Step                   | Output                                                                                                                                                 | Status |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–032), diagrams, roadmap, repo config files                                                              | done   |
+| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–036), diagrams, roadmap, repo config files                                                              | done   |
 | 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done   |
 | 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done   |
 | 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done   |
@@ -33,26 +33,27 @@ for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 2 — minimal portal (steps 13–21)
 
-| #   | Step                        | Notes                                                                                                                                              | Status |
-| --- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 13  | PostgreSQL                  | separate container, one database per service (Andrei)                                                                                              | done   |
-| 14  | auth-service                | JWT, roles student/teacher/admin (Dima), decision 019                                                                                              | done   |
-| 15  | people-service              | students, teachers (Andrei)                                                                                                                        | done   |
-| 16  | Ingress / gateway           | single HTTPS entry point (Dima), decision 025                                                                                                      | done   |
-| 17  | class-service               | classes, rooms (Andrei), decision 021                                                                                                              | done   |
-| 18a | CI for UIs                  | test and build folders with a `package.json` (Andrei), decision 023                                                                                | done   |
-| 18  | Teacher UI                  | minimal: login, logout (Andrei), decision 022                                                                                                      | done   |
-| 19  | Student UI                  | minimal: login, logout (Dima), decision 026                                                                                                        | done   |
-| 20  | Admin UI                    | minimal: login, logout (Dima)                                                                                                                      | todo   |
-| 21  | Shared JWT check            | `auth.py` in people-service and class-service (Andrei), decision 024                                                                               | done   |
-| 22  | Seed data                   | `make seed`: 300 students, 30 teachers, logins for all (Dima), decision 027                                                                        | done   |
-| 23  | schedule-service            | rename of class-service, no behaviour change (Dima), decision 029                                                                                  | done   |
-| 24  | One seed                    | `make seed` only: service demo seeds removed, unique names, `@example.com` (Dima), decision 030                                                    | done   |
-| 25  | curriculum-service          | programmes, subjects (ECTS), semesters, courses, programme enrolments, admin course enrolment (Dima), decision 031                                 | done   |
-| 26  | schedule-service on courses | class → course, teacher copied, no room/teacher overlap, old classes deleted (Dima), decision 032                                                  | done   |
-| 27  | Seed: academic data         | `make seed`: 10 programmes, 300 subjects, 60 courses, 300 programme enrolments, 1 800 course enrolments, 120 sessions (Dima), decisions 030–032    | done   |
-| 28  | Design system               | RMO name, logo, burgundy/plum tokens, Tailwind v4 + shadcn/ui in teacher-ui and student-ui; Login and "logged in as" restyled (Dima), decision 034 | done   |
-| 29  | Student pages               | timetable, courses, programme, profile in student-ui; combined reads in curriculum, schedule, people (Dima), decision 035                          | done   |
+| #   | Step                        | Notes                                                                                                                                              | Status      |
+| --- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 13  | PostgreSQL                  | separate container, one database per service (Andrei)                                                                                              | done        |
+| 14  | auth-service                | JWT, roles student/teacher/admin (Dima), decision 019                                                                                              | done        |
+| 15  | people-service              | students, teachers (Andrei)                                                                                                                        | done        |
+| 16  | Ingress / gateway           | single HTTPS entry point (Dima), decision 025                                                                                                      | done        |
+| 17  | class-service               | classes, rooms (Andrei), decision 021                                                                                                              | done        |
+| 18a | CI for UIs                  | test and build folders with a `package.json` (Andrei), decision 023                                                                                | done        |
+| 18  | Teacher UI                  | minimal: login, logout (Andrei), decision 022                                                                                                      | done        |
+| 19  | Student UI                  | minimal: login, logout (Dima), decision 026                                                                                                        | done        |
+| 20  | Admin UI                    | minimal: login, logout (Dima)                                                                                                                      | todo        |
+| 21  | Shared JWT check            | `auth.py` in people-service and class-service (Andrei), decision 024                                                                               | done        |
+| 22  | Seed data                   | `make seed`: 300 students, 30 teachers, logins for all (Dima), decision 027                                                                        | done        |
+| 23  | schedule-service            | rename of class-service, no behaviour change (Dima), decision 029                                                                                  | done        |
+| 24  | One seed                    | `make seed` only: service demo seeds removed, unique names, `@example.com` (Dima), decision 030                                                    | done        |
+| 25  | curriculum-service          | programmes, subjects (ECTS), semesters, courses, programme enrolments, admin course enrolment (Dima), decision 031                                 | done        |
+| 26  | schedule-service on courses | class → course, teacher copied, no room/teacher overlap, old classes deleted (Dima), decision 032                                                  | done        |
+| 27  | Seed: academic data         | `make seed`: 10 programmes, 300 subjects, 60 courses, 300 programme enrolments, 1 800 course enrolments, 120 sessions (Dima), decisions 030–032    | done        |
+| 28  | Design system               | RMO name, logo, burgundy/plum tokens, Tailwind v4 + shadcn/ui in teacher-ui and student-ui; Login and "logged in as" restyled (Dima), decision 034 | done        |
+| 29  | Student pages               | timetable, courses, programme, profile in student-ui; combined reads in curriculum, schedule, people (Dima), decision 035                          | done        |
+| 30  | Students read own data      | own record, enrolments and overview only, in people and curriculum; teachers, catalogue, classes open (Andrei), decision 036                       | in progress |
 
 Later, Stage 3+ (not planned yet): attendance-service (QR check-in, **critical**), richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,

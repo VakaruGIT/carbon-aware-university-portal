@@ -5,23 +5,27 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.auth import WRITERS, require_login
+from app.auth import WRITERS, Principal, check_own_student, own_student_filter, require_login
 from app.crud import commit, get_or_404, page
 from app.db import SessionDep
 from app.models import Student
 from app.schemas import Page, StudentIn, StudentOut, StudentPatch, student_out
 
 router = APIRouter(prefix="/students", tags=["students"])
+Reader = Annotated[Principal, Depends(require_login)]
 
 
-@router.get("", response_model=Page[StudentOut], dependencies=[Depends(require_login)])
+@router.get("", response_model=Page[StudentOut])
 def list_students(
     session: SessionDep,
+    user: Reader,
     group: str | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     conditions = [Student.group_name == group] if group is not None else []
+    if (own := own_student_filter(user)) is not None:  # a student sees only their row (036)
+        conditions.append(Student.id.in_(own))
     rows, total = page(session, Student, limit, offset, *conditions)
     return Page(items=[student_out(row) for row in rows], total=total, limit=limit, offset=offset)
 
@@ -35,8 +39,9 @@ def create_student(body: StudentIn, response: Response, session: SessionDep):
     return student_out(student)
 
 
-@router.get("/{student_id}", response_model=StudentOut, dependencies=[Depends(require_login)])
-def read_student(student_id: uuid.UUID, session: SessionDep):
+@router.get("/{student_id}", response_model=StudentOut)
+def read_student(student_id: uuid.UUID, session: SessionDep, user: Reader):
+    check_own_student(user, student_id)  # before the database: same 403 for unknown ids (036)
     return student_out(get_or_404(session, Student, student_id, "student"))
 
 

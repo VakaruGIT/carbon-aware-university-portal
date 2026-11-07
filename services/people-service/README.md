@@ -78,6 +78,18 @@ Every route except `/health`, `/ready` and `/metrics` needs
 | `GET` (list, read)        | yes       | yes       | yes     |
 | `POST`, `PATCH`, `DELETE` | `403`     | yes       | yes     |
 
+**Students read only their own record ([decision 036](../../docs/decisions/036-students-read-own-data.md)).**
+For role `student`, the token's `person_id` is the own id:
+
+| Call                      | `student`                                                                  |
+| ------------------------- | -------------------------------------------------------------------------- |
+| `GET /students/{id}`      | own id → `200`; any other id → `403`, checked before the database is read  |
+| `GET /students`           | only the own row (`total` 1, or 0 without `person_id`), whatever `?group=` |
+| `GET /teachers`, `…/{id}` | unchanged: teachers are not personal student data                          |
+
+Teacher and admin read every student as before. Helpers `check_own_student` and
+`own_student_filter` in `app/auth.py`.
+
 No or a bad token → `401 unauthorized`; a valid token with the wrong role → `403 forbidden`;
 no public key fetchable (auth-service down at start, or a token with a new key while it is down) → `503`. `/docs` shows an
 **Authorize** button (paste an access token).
@@ -213,6 +225,7 @@ it, so they check the schema too. No cluster, no internet beyond pulling the ima
 | delete                     | `204`, then `404`                                                                                                                                                                                                 |
 | migrations                 | upgrade from an empty database creates both tables; downgrade removes them                                                                                                                                        |
 | login check                | no / expired / forged token, other `alg`, wrong `aud` / `iss` / `kid` → `401`; student write → `403`; teacher and admin write; auth-service down → `503` and recovery; key cached; no refetch flood; key rotation |
+| own data (036)             | student reads own record `200`, another id `403` (also unknown); list has only the own row, also with `?group=`; no `person_id` → `403` / empty list; teacher and admin read all; teachers readable for a student |
 | readiness                  | `/ready` is `200` with the database and `503 service_unavailable` when it is unreachable                                                                                                                          |
 
 `deploy/tests` also checks the chart: carbon-aware without placement fields, migration Job on the

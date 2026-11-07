@@ -56,7 +56,11 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [~] live test: passed (16 checks: no token → 401, student write → 403, teacher write → 201, token forwarded, unknown teacher → 422); auth-service down: pods with a cached key keep working, a new pod answers `503` and recovers when auth-service is back; region move south ↔ west with 0 of 5537 failed requests (including class PATCH with the forwarded token)
 
 - [ ] Holidays and cancelled sessions in the timetable (today every semester week is the same; decision 035)
-- [ ] Students read only their own enrolments, classes and profile in the services (decision 035 trade-off)
+- [~] **Students read only their own data** ([decision 036](docs/decisions/036-students-read-own-data.md), closes the decision 035 trade-off)
+  - [x] docs approved: decision 036, spec P1 / N15, roadmap, people-service and curriculum-service READMEs
+  - [x] people-service: `check_own_student` / `own_student_filter` in `auth.py`, `/students` routes, vital tests
+  - [x] curriculum-service: same helpers, programme enrolments, course enrolments, overview, vital tests
+  - [ ] live test through the gateway: own data `200`, another student `403`, lists narrowed, student pages still work
 - [ ] Demo showcase page takes the design system colors and font (decision 034)
 - [ ] attendance-service — rotating signed QR check-in (**critical**) + attendance pages in the UIs
 - [ ] scheduling-service — timetable solver, runs in green windows + Neural Network (smart)
