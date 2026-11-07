@@ -67,7 +67,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] service (step 31): data model + migration, sessions + roster copy, rotating code, check-in rules, `auth.py` with the 036 helpers, metrics, vital tests
   - [x] chart (step 32): anchor + carbon-aware Deployment, PDB, Secrets, database `attendance`, gateway route, chart tests
   - [ ] live test (step 32): through the gateway, check-in of a seed student, region move moves only the mobile pods, 0 failed check-ins
-  - [~] teacher-ui attendance page (step 33, [decision 039](docs/decisions/039-teacher-attendance-page.md)): docs approved
+  - [x] teacher-ui attendance page (step 33, [decision 039](docs/decisions/039-teacher-attendance-page.md)): Attendance tab, check-in screen with the QR, `postJson` in both UIs, Vitest (55 teacher-ui, 59 student-ui); browser check open (with the step 32 live test)
   - [ ] student-ui check-in page (step 34)
 - [ ] scheduling-service — timetable solver, runs in green windows + Neural Network (smart)
 

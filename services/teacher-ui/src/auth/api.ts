@@ -68,6 +68,20 @@ export function getJson<T>(path: string, accessToken: string): Promise<T> {
   return request(path, { headers: { Authorization: `Bearer ${accessToken}` } }, "");
 }
 
+/** POST a JSON body to a public API through the gateway (`/api/attendance/...`, decision 039)
+ * with a token. Same errors as getJson. */
+export function postJson<T>(path: string, body: unknown, accessToken: string): Promise<T> {
+  return request(
+    path,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    "",
+  );
+}
+
 export function me(accessToken: string): Promise<Me> {
   return request("/me", { headers: { Authorization: `Bearer ${accessToken}` } });
 }

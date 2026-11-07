@@ -277,3 +277,31 @@ test("an API read that fails with 503 is an ApiError with that status", async ()
   expect(error).toBeInstanceOf(ApiError);
   expect((error as ApiError).status).toBe(503);
 });
+
+test("API writes send JSON with the token, refresh once on a 401 and keep the problem type", async () => {
+  sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+  let answer = problem(401);
+  const calls = fakeAuthService({
+    "POST /refresh": () => json(200, pair(PORTAL.role, calls.length)),
+    "POST /api/attendance/sessions": () => {
+      const now = answer;
+      answer = json(201, { id: "s1" });
+      return now;
+    },
+  });
+  const session = createSession();
+
+  await expect(session.postJson("/api/attendance/sessions", { class_id: "c1" })).resolves.toEqual({
+    id: "s1",
+  });
+  const writes = calls.filter((c) => c.path === "/api/attendance/sessions");
+  expect(writes.map((c) => c.body)).toEqual([{ class_id: "c1" }, { class_id: "c1" }]);
+  expect(writes[0].authorization).not.toBe(writes[1].authorization);
+  expect(count(calls, "POST", "/refresh")).toBe(2);
+
+  answer = problem(409, "session_already_open");
+  const error: unknown = await session
+    .postJson("/api/attendance/sessions", { class_id: "c1" })
+    .catch((e: unknown) => e);
+  expect((error as ApiError).type).toBe("session_already_open");
+});

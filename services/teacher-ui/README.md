@@ -5,7 +5,7 @@ Roadmap step 18. Decisions: [022 — Teacher UI](../../docs/decisions/022-teache
 [012 — HTTP/REST between services](../../docs/decisions/012-http-rest-between-services.md),
 [007 — only stateless services move](../../docs/decisions/007-stateless-moves-stateful-home.md),
 [025 — gateway](../../docs/decisions/025-gateway.md),
-[039 — attendance page](../../docs/decisions/039-teacher-attendance-page.md) (step 33, planned).
+[039 — attendance page](../../docs/decisions/039-teacher-attendance-page.md) (step 33).
 Spec: P4 in [spec.md](../../docs/spec.md). Talks to [auth-service](../auth-service/README.md).
 
 The **web UI for teachers**: log in, see "Logged in as …", log out. Nothing else yet; the
@@ -21,12 +21,12 @@ regions by the region-scheduler, 2 replicas.
 
 Look and components: [design system](../../docs/design-system.md) (decision 034).
 
-| Screen                    | When                                       | What it shows                                                                                                                                                         |
-| ------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Login                     | no session                                 | centered card: logo, "RMO University", portal name, e-mail, password, "Log in"; a red alert on failure                                                                |
-| Me                        | logged in as a `teacher`                   | top bar (logo, name, e-mail, "Log out"), a welcome card: "Logged in as teacher"                                                                                       |
-| Denied                    | login worked but the role is not `teacher` | "This portal is for teachers." and the login form                                                                                                                     |
-| Attendance (planned, 039) | tab `/attendance`                          | the teacher's classes with **Start check-in** / **Show QR**; the check-in screen (`?session=<id>`): large QR, "changes in N s", "present: 27 of 30", **End check-in** |
+| Screen           | When                                       | What it shows                                                                                                                                                         |
+| ---------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login            | no session                                 | centered card: logo, "RMO University", portal name, e-mail, password, "Log in"; a red alert on failure                                                                |
+| Me               | logged in as a `teacher`                   | top bar (logo, name, e-mail, "Log out"), a welcome card: "Logged in as teacher"                                                                                       |
+| Denied           | login worked but the role is not `teacher` | "This portal is for teachers." and the login form                                                                                                                     |
+| Attendance (039) | tab `/attendance`                          | the teacher's classes with **Start check-in** / **Show QR**; the check-in screen (`?session=<id>`): large QR, "changes in N s", "present: 27 of 30", **End check-in** |
 
 1. **Log in:** `POST /api/auth/login` with e-mail and password. `401` → "Wrong e-mail or
    password" (the same text for both, as auth-service). Other errors → "Try again later".
@@ -43,7 +43,7 @@ Look and components: [design system](../../docs/design-system.md) (decision 034)
 6. **Log out:** `POST /api/auth/logout` with the refresh token, then clear `sessionStorage` and
    memory. The UI clears its own state even if the call fails.
 
-**Attendance (planned, step 33, [decision 039](../../docs/decisions/039-teacher-attendance-page.md)).**
+**Attendance (step 33, [decision 039](../../docs/decisions/039-teacher-attendance-page.md)).**
 The list reads `GET /api/schedule/classes?teacher_id=<me>`, `GET /api/curriculum/courses?teacher_id=<me>`,
 `GET /api/curriculum/subjects/{id}` per subject, `GET /api/schedule/rooms` and
 `GET /api/attendance/sessions?open=true`. **Start check-in** sends `POST /api/attendance/sessions`;
@@ -127,8 +127,8 @@ services/teacher-ui/
     auth/types.ts                # Role, TokenPair, Me
     auth/api.ts                  # fetch calls to /api/auth, problem+json errors
     auth/session.ts              # tokens: access in memory, refresh in sessionStorage
-    pages/Login.tsx  pages/Me.tsx
-    pages/Attendance.tsx         # planned (039): my classes, check-in screen with the QR
+    pages/Login.tsx  pages/Me.tsx  pages/attendance.ts (data, TIMING)
+    pages/Attendance.tsx         # 039: my classes, check-in screen with the QR
   public/logo.svg  favicon.svg   # copies of docs/design/
   tests/                         # Vitest, fetch mocked; contrast.test.ts checks the tokens
 ```
@@ -168,8 +168,8 @@ network and no cluster.
 | profile fails         | if `/me` fails right after login, the tokens are removed and `/logout` is called                                                                                                                               |
 | blocked storage       | when the browser blocks `sessionStorage`, the session falls back to memory instead of crashing                                                                                                                 |
 | StrictMode            | React's double effect in development restores the session with one `/refresh` call                                                                                                                             |
-| attendance (planned)  | list with Start / Show QR; start → `POST` and QR; new code after `expires_in`; counts refresh; End → `close`; `session_closed` → final count; `session_already_open` → open one; `503` alert; `?session=` kept |
-| postJson (planned)    | JSON body, one refresh on `401`, problem+json `type` on errors                                                                                                                                                 |
+| attendance            | list with Start / Show QR; start → `POST` and QR; new code after `expires_in`; counts refresh; End → `close`; `session_closed` → final count; `session_already_open` → open one; `503` alert; `?session=` kept |
+| postJson              | JSON body, one refresh on `401`, problem+json `type` on errors                                                                                                                                                 |
 
 CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this folder, so
 `package.json` must define the scripts `typecheck` (`tsc --noEmit`) and `test` (Vitest), and
