@@ -41,7 +41,8 @@ A new tab **Check-in** (`/check-in`):
 - answers: `201` "You are checked in" with the time; `422 invalid_code` "The code changed. Scan
   the code on the screen again."; `409 session_closed` "This check-in is closed."; `403
 not_on_roster` "You are not on the list of this class."; `409 already_checked_in` "You are
-  already checked in."; `503` the alert with Try again;
+  already checked in."; `503` "Check-in not sent … scan the code again" (a retry would resend an expired code);
+  a login that ended (`401`) "Your login has ended";
 - without a code: "Scan the QR code on the teacher's screen with your phone camera", and the
   student's last check-ins (`GET /api/attendance/check-ins`, own rows only, decision 036).
 

@@ -20,17 +20,18 @@ service's database, never another service.
 Decision 017: JSON, `snake_case`, UUID ids, UTC timestamps, `problem+json` errors, `limit` /
 `offset` lists. Through the gateway: `/api/attendance/<path>`.
 
-| Method | Path                            | Who                                | What it does                                                   |
-| ------ | ------------------------------- | ---------------------------------- | -------------------------------------------------------------- |
-| `POST` | `/sessions`                     | teacher of the class, admin        | open a session `{class_id}` for 15 min; copies the roster      |
-| `GET`  | `/sessions`                     | teacher (own), admin (all)         | list; `?class_id=`, `?open=true`                               |
-| `GET`  | `/sessions/{id}`                | teacher of the session, admin      | session, `roster_size`, `check_in_count`                       |
-| `GET`  | `/sessions/{id}/code`           | teacher of the session, admin      | `{code, expires_in}`: the current code and seconds to rotation |
-| `POST` | `/sessions/{id}/close`          | teacher of the session, admin      | close now                                                      |
-| `GET`  | `/sessions/{id}/check-ins`      | teacher of the session, admin      | who checked in, when                                           |
-| `POST` | `/check-ins`                    | student                            | check in `{code}`                                              |
-| `GET`  | `/check-ins`                    | student (own rows), teacher, admin | list; `?session_id=`, `?student_id=`                           |
-| `GET`  | `/health`, `/ready`, `/metrics` | —                                  | liveness, database check, Prometheus                           |
+| Method | Path                            | Who                                                             | What it does                                                   |
+| ------ | ------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------- |
+| `POST` | `/sessions`                     | teacher of the class, admin                                     | open a session `{class_id}` for 15 min; copies the roster      |
+| `GET`  | `/sessions`                     | teacher (own), admin (all)                                      | list; `?class_id=`, `?open=true`                               |
+| `GET`  | `/sessions/{id}`                | teacher of the session, admin                                   | session, `roster_size`, `check_in_count`                       |
+| `GET`  | `/sessions/{id}/code`           | teacher of the session, admin                                   | `{code, expires_in}`: the current code and seconds to rotation |
+| `POST` | `/sessions/{id}/close`          | teacher of the session, admin                                   | close now                                                      |
+| `GET`  | `/sessions/{id}/check-ins`      | teacher of the session, admin                                   | who checked in, when                                           |
+| `GET`  | `/sessions/{id}/roster`         | teacher of the session, admin (decision 041)                    | the student ids copied at open                                 |
+| `POST` | `/check-ins`                    | student                                                         | check in `{code}`                                              |
+| `GET`  | `/check-ins`                    | student (own rows), teacher (own sessions, decision 041), admin | list; `?session_id=`, `?student_id=`                           |
+| `GET`  | `/health`, `/ready`, `/metrics` | —                                                               | liveness, database check, Prometheus                           |
 
 Session:
 

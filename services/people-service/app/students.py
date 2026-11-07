@@ -20,10 +20,14 @@ def list_students(
     session: SessionDep,
     user: Reader,
     group: str | None = None,
+    # Repeat it for several students (?id=a&id=b), at most 50 (decision 041).
+    id: Annotated[list[uuid.UUID] | None, Query(max_length=50)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     conditions = [Student.group_name == group] if group is not None else []
+    if id:
+        conditions.append(Student.id.in_(id))
     if (own := own_student_filter(user)) is not None:  # a student sees only their row (036)
         conditions.append(Student.id.in_(own))
     rows, total = page(session, Student, limit, offset, *conditions)

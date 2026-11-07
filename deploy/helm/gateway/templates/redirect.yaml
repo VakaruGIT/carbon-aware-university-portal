@@ -14,7 +14,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: {{ range $i, $host := .Values.hosts }}{{ if $i }} || {{ end }}Host(`{{ $host }}`){{ end }}
+    - match: {{ range $i, $host := concat .Values.hosts .Values.extraHosts }}{{ if $i }} || {{ end }}Host(`{{ $host }}`){{ end }}
       kind: Rule
       middlewares:
         - name: gateway-https-redirect

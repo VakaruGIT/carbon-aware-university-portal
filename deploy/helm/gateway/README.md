@@ -63,6 +63,10 @@ curl -sk -o /dev/null -w "%{http_code}\n" $R https://$H:8443/api/people/metrics 
 
 ## Change it
 
+- **Phone test mode** (decision 040): `extraHosts` (empty by default) adds host names such as
+  `teacher.192-168-1-23.sslip.io` with the same routes and redirect. Only `make phone` sets it;
+  `make phone-off` empties it again. Steps: [docs/testing-check-in.md](../../../docs/testing-check-in.md).
+
 - **New public route:** add the path under `apis` in `values.yaml` **and** in `PUBLIC_ROUTES` of
   `deploy/tests/test_gateway.py`. Going public is a decision, so it is two edits on purpose.
 - **New UI host** (Student UI, Admin UI): add it to `hosts` here, give the UI's own Ingress the

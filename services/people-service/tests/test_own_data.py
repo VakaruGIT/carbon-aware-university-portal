@@ -66,3 +66,14 @@ def test_teachers_stay_readable_for_a_student(client, people):
     headers = bearer("student", people["ana"])
     assert client.get(f"/teachers/{people['teacher']}", headers=headers).status_code == 200
     assert client.get("/teachers", headers=headers).json()["total"] == 1
+
+
+def test_several_students_by_id_and_a_student_still_sees_only_itself(client, people):
+    """Decision 041: ?id= like /teachers (at most 50); decision 036 still narrows a student."""
+    query = f"/students?id={people['ana']}&id={people['bob']}"
+    body = client.get(query, headers=bearer("teacher", people["teacher"])).json()
+    assert sorted(row["id"] for row in body["items"]) == sorted([people["ana"], people["bob"]])
+    own = client.get(query, headers=bearer("student", people["ana"])).json()
+    assert [row["id"] for row in own["items"]] == [people["ana"]]
+    too_many = "&".join(f"id={uuid.uuid4()}" for _ in range(51))
+    assert client.get(f"/students?{too_many}").status_code == 422

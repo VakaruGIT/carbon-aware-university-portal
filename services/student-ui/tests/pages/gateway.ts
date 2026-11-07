@@ -62,15 +62,15 @@ const SUBJECTS = [
 
 const page = (items: unknown[]) => json(200, { items, total: items.length, limit: 50, offset: 0 });
 
-export type Answer = (url: string) => Response | undefined;
+export type Answer = (url: string, init?: RequestInit) => Response | undefined;
 
 /** Stubs fetch. `override` answers first (return undefined to fall through). Returns the URLs. */
 export function fakeGateway(override: Answer = () => undefined): string[] {
   const urls: string[] = [];
-  sessionStorage.setItem("student-ui.refresh_token", "refresh-old");
-  vi.stubGlobal("fetch", async (url: string) => {
+  localStorage.setItem("student-ui.refresh_token", "refresh-old"); // keepLogin "device" (040)
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     urls.push(url);
-    const special = override(url);
+    const special = override(url, init);
     if (special) return special;
     const path = url.split("?")[0];
     if (path === "/api/auth/refresh") return json(200, pair("student"));

@@ -71,6 +71,7 @@ Local settings go in `.env` (git ignores it): `cp .env.example .env`, then set
 | `make status`             | nodes with their region and where every pod runs                                                           |
 | `make seed`               | the only test data: 300 students, 30 teachers, rooms, classes, logins (decisions 027, 030; about a minute) |
 | `make passwords`          | logins: Grafana admin, the portal's first admin and the seed users                                         |
+| `make phone`              | open the portal to a phone on the same Wi-Fi until Ctrl+C, for the QR check-in (decision 040)              |
 | `make dev SERVICE=<s>`    | run one service in plain Docker, no Kubernetes                                                             |
 | `make down`               | delete the cluster (all data in it is lost)                                                                |
 

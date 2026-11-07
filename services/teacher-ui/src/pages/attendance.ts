@@ -111,6 +111,63 @@ export function closeSession(api: Api, id: string): Promise<CheckInSession> {
   return api.postJson(`/api/attendance/sessions/${encodeURIComponent(id)}/close`, {});
 }
 
+export interface CheckInRow {
+  student_id: string;
+  checked_at: string;
+}
+
+const PAGE = 200; // the largest page attendance-service gives (decision 017)
+const IDS_PER_CALL = 50; // people-service accepts at most 50 ids (decision 041)
+
+/** Every page of a list of attendance-service. */
+async function all<T>(api: Api, path: string): Promise<T[]> {
+  const items: T[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const page = await api.getJson<Page<T>>(`${path}?limit=${PAGE}&offset=${offset}`);
+    items.push(...page.items);
+    if (page.items.length === 0 || offset + PAGE >= page.total) return items;
+  }
+}
+
+/** The students copied when the session opened (decision 041). */
+export async function readRoster(api: Api, id: string): Promise<string[]> {
+  const rows = await all<{ student_id: string }>(
+    api,
+    `/api/attendance/sessions/${encodeURIComponent(id)}/roster`,
+  );
+  return rows.map((row) => row.student_id);
+}
+
+/** Who checked in to the session, and when. */
+export function readCheckIns(api: Api, id: string): Promise<CheckInRow[]> {
+  return all<CheckInRow>(api, `/api/attendance/sessions/${encodeURIComponent(id)}/check-ins`);
+}
+
+/** Names of students by id, 50 ids per call to people-service. */
+export async function readNames(api: Api, ids: string[]): Promise<Map<string, string>> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += IDS_PER_CALL) chunks.push(ids.slice(i, i + IDS_PER_CALL));
+  const pages = await Promise.all(
+    chunks.map((chunk) =>
+      api.getJson<Page<{ id: string; name: string }>>(
+        `/api/people/students?${chunk.map((id) => `id=${encodeURIComponent(id)}`).join("&")}&limit=${IDS_PER_CALL}`,
+      ),
+    ),
+  );
+  return new Map(pages.flatMap((page) => page.items.map((s) => [s.id, s.name] as const)));
+}
+
+/** The link the QR holds (decision 040): the student portal's check-in page with the code. The
+ * student host is this page's host with `teacher.` replaced by `student.` (same port), so it works
+ * on teacher.localhost:8443 and in phone test mode (teacher.<ip>.sslip.io:9443) without a setting. */
+export function checkInLink(
+  code: string,
+  page: Pick<Location, "protocol" | "host"> = window.location,
+): string {
+  const host = page.host.replace(/^teacher\./, "student.");
+  return `${page.protocol}//${host}/check-in?code=${encodeURIComponent(code)}`;
+}
+
 /** Closed by the teacher, or its 15 minutes are over. */
 export const isClosed = (s: CheckInSession, now = Date.now()) =>
   s.closed_at !== null || Date.parse(s.closes_at) <= now;

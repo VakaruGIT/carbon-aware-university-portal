@@ -6,7 +6,7 @@ import { vi } from "vitest";
 
 import App from "../../src/App";
 import { createSession } from "../../src/auth/session";
-import { TIMING } from "../../src/pages/attendance";
+import { TIMING, checkInLink, readNames, readRoster } from "../../src/pages/attendance";
 import { json, pair, problem } from "../helpers";
 
 const TEACHER = "t-1";
@@ -16,13 +16,19 @@ interface Gateway {
   calls: string[]; // "GET /api/..." with the query
   sessions: Map<string, Record<string, unknown>>;
   codes: number; // how many codes were handed out
+  checkIns: { student_id: string; checked_at: string }[]; // of every session
+  peopleDown: boolean;
 }
+
+// The roster of every fake session: 3 students, one without a record in people-service.
+const ROSTER = ["st-ana", "st-bob", "st-gone"];
+const NAMES: Record<string, string> = { "st-ana": "Ana Pop", "st-bob": "Bob Ionescu" };
 
 type Override = (method: string, path: string, body: unknown) => Response | undefined;
 
 /** Stubs fetch with auth-service, schedule, curriculum and attendance. */
 function fakeGateway(override: Override = () => undefined): Gateway {
-  const gw: Gateway = { calls: [], sessions: new Map(), codes: 0 };
+  const gw: Gateway = { calls: [], sessions: new Map(), codes: 0, checkIns: [], peopleDown: false };
   sessionStorage.setItem("teacher-ui.refresh_token", "refresh-old");
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
@@ -71,6 +77,14 @@ function fakeGateway(override: Override = () => undefined): Gateway {
       gw.sessions.set(id, created);
       return json(201, created);
     }
+    if (path === "/api/people/students") {
+      if (gw.peopleDown) return problem(503, "service_unavailable");
+      const ids = new URLSearchParams(query).getAll("id");
+      return page(ids.filter((id) => NAMES[id]).map((id) => ({ id, name: NAMES[id] })));
+    }
+    if (/^\/api\/attendance\/sessions\/[^/]+\/roster$/.test(path))
+      return page(ROSTER.map((student_id) => ({ student_id })));
+    if (/^\/api\/attendance\/sessions\/[^/]+\/check-ins$/.test(path)) return page(gw.checkIns);
     const match = path.match(/^\/api\/attendance\/sessions\/([^/]+)(\/code|\/close)?$/);
     const found = match && gw.sessions.get(match[1]);
     if (match && !found) return problem(404, "not_found");
@@ -139,6 +153,18 @@ test("start check-in opens the screen with the QR, the countdown and the counts"
   expect(await screen.findByText("Present: 0 of 30")).toBeInTheDocument();
   expect(qrValue()).toBeInTheDocument();
   expect(screen.getByText(/Changes in \d s/)).toBeInTheDocument();
+  const link = screen.getByRole("link", { name: "Open check-in link" });
+  expect(link.getAttribute("href")).toMatch(/\/check-in\?code=s-1\.\d+\.mac$/);
+});
+
+test("the QR link points at the student portal on the same host and port", () => {
+  const link = (host: string) => checkInLink("s-1.5.ab+c/d", { protocol: "https:", host });
+  expect(link("teacher.localhost:8443")).toBe(
+    "https://student.localhost:8443/check-in?code=s-1.5.ab%2Bc%2Fd",
+  );
+  expect(link("teacher.192-168-1-23.sslip.io:9443")).toBe(
+    "https://student.192-168-1-23.sslip.io:9443/check-in?code=s-1.5.ab%2Bc%2Fd",
+  );
 });
 
 test("the code is fetched again when it runs out and the counts refresh", async () => {
@@ -284,4 +310,101 @@ test("a start that fails says so and stays on the list", async () => {
     await screen.findByText("The check-in could not start. Try again in a moment."),
   ).toBeInTheDocument();
   expect(window.location.search).toBe("");
+});
+
+test("present and missing names: a check-in moves a name, an unknown id says so", async () => {
+  const gw = fakeGateway();
+  render(<App session={createSession()} />);
+  const user = userEvent.setup();
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  await user.click(within(rows[1]).getByRole("button", { name: "Start check-in" }));
+
+  const missing = await screen.findByRole("list", { name: "Missing" });
+  expect(
+    within(missing)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["Ana Pop", "Bob Ionescu", "Unknown student"]);
+  gw.checkIns.push({ student_id: "st-bob", checked_at: "2026-11-09T08:03:00Z" });
+  const present = await screen.findByRole("list", { name: "Present" });
+  await waitFor(() => expect(present).toHaveTextContent("Bob Ionescu"));
+  expect(screen.getByRole("list", { name: "Missing" })).not.toHaveTextContent("Bob Ionescu");
+});
+
+test("names not available while people-service is down; counts stay; names come back", async () => {
+  const gw = fakeGateway();
+  gw.peopleDown = true;
+  render(<App session={createSession()} />);
+  const user = userEvent.setup();
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  await user.click(within(rows[1]).getByRole("button", { name: "Start check-in" }));
+
+  expect(await screen.findByText("Names not available.")).toBeInTheDocument();
+  expect(screen.getByText("Present: 0 of 30")).toBeInTheDocument();
+  expect(qrValue()).toBeInTheDocument();
+  gw.peopleDown = false;
+  expect(await screen.findByRole("list", { name: "Missing" })).toHaveTextContent("Ana Pop");
+});
+
+test("names are asked for 50 ids per call", async () => {
+  const urls: string[] = [];
+  const ids = Array.from({ length: 120 }, (_, i) => `st-${i}`);
+  const api = {
+    getJson: async (url: string) => {
+      urls.push(url);
+      return { items: [], total: 0 } as never;
+    },
+    postJson: async () => ({}) as never,
+  };
+  await readNames(api, ids);
+  expect(urls.map((u) => new URLSearchParams(u.split("?")[1]).getAll("id").length)).toEqual([
+    50, 50, 20,
+  ]);
+});
+
+test("Present is newest first, also with and without fractions of a second", async () => {
+  const gw = fakeGateway();
+  gw.checkIns.push(
+    { student_id: "st-ana", checked_at: "2026-11-09T08:03:00Z" },
+    { student_id: "st-bob", checked_at: "2026-11-09T08:03:00.250000Z" },
+  );
+  render(<App session={createSession()} />);
+  const user = userEvent.setup();
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  await user.click(within(rows[1]).getByRole("button", { name: "Start check-in" }));
+
+  const present = await screen.findByRole("list", { name: "Present" });
+  await waitFor(() => expect(within(present).getAllByRole("listitem")).toHaveLength(2));
+  expect(within(present).getAllByRole("listitem")[0]).toHaveTextContent("Bob Ionescu");
+});
+
+test("a failing check-ins list never hides the QR or the counts", async () => {
+  fakeGateway((_method, path) =>
+    /\/check-ins$/.test(path) ? problem(500, "internal_error") : undefined,
+  );
+  render(<App session={createSession()} />);
+  const user = userEvent.setup();
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  await user.click(within(rows[1]).getByRole("button", { name: "Start check-in" }));
+
+  expect(await screen.findByRole("img", { name: "Check-in QR code" })).toBeInTheDocument();
+  expect(screen.getByText("Present: 0 of 30")).toBeInTheDocument();
+  expect(screen.queryByText(/could not be updated/)).not.toBeInTheDocument();
+});
+
+test("the roster is read page by page until total", async () => {
+  const urls: string[] = [];
+  const api = {
+    getJson: async (url: string) => {
+      urls.push(url);
+      const offset = Number(new URLSearchParams(url.split("?")[1]).get("offset"));
+      const size = Math.min(200, 250 - offset);
+      const items = Array.from({ length: size }, (_, i) => ({ student_id: `st-${offset + i}` }));
+      return { items, total: 250 } as never;
+    },
+    postJson: async () => ({}) as never,
+  };
+  const roster = await readRoster(api, "s-1");
+  expect(roster).toHaveLength(250);
+  expect(urls.map((u) => new URLSearchParams(u.split("?")[1]).get("offset"))).toEqual(["0", "200"]);
 });

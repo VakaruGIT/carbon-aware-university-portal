@@ -18,7 +18,7 @@ for approval) → `approved` → `in progress` → `done`.
 
 | #   | Step                   | Output                                                                                                                                                 | Status |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–040), diagrams, roadmap, repo config files                                                              | done   |
+| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–041), diagrams, roadmap, repo config files                                                              | done   |
 | 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done   |
 | 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done   |
 | 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done   |
@@ -57,13 +57,14 @@ for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 3 — critical portal services
 
-| #   | Step                     | Notes                                                                                            | Status      |
-| --- | ------------------------ | ------------------------------------------------------------------------------------------------ | ----------- |
-| 31  | attendance-service       | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038 | done        |
-| 32  | attendance-service chart | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037 | in progress |
-| 33  | Teacher UI: attendance   | open a session, show the rotating QR, live check-in count (Andrei), decision 039                 | in progress |
-| 34  | Student UI: check-in     | QR link, `/check-in` page (login then check-in), login kept across tabs (Andrei), decision 040   | docs        |
-| 35  | Phone test mode          | `make phone`: sslip.io hosts, port-forward on the Wi-Fi while it runs (Andrei), decision 040     | docs        |
+| #   | Step                          | Notes                                                                                                              | Status      |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------- |
+| 31  | attendance-service            | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038                   | done        |
+| 32  | attendance-service chart      | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037                   | in progress |
+| 33  | Teacher UI: attendance        | open a session, show the rotating QR, live check-in count (Andrei), decision 039                                   | in progress |
+| 34  | Student UI: check-in          | QR link, `/check-in` page (login then check-in), login kept across tabs (Andrei), decision 040                     | in progress |
+| 35  | Phone test mode               | `make phone`: sslip.io hosts, port-forward on the Wi-Fi while it runs (Andrei), decision 040                       | in progress |
+| 36  | Check-in names, teacher scope | present / missing names on the teacher screen; teachers read only their sessions' check-ins (Andrei), decision 041 | in progress |
 
 Later (not planned yet): richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,

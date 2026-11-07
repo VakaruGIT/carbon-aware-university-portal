@@ -15,7 +15,7 @@ from app.db import SessionDep
 from app.errors import ApiError, ErrorType
 from app.metrics import SESSIONS_OPENED
 from app.models import CheckIn, ClassSession, RosterEntry
-from app.schemas import CheckInOut, CodeOut, Page, SessionIn, SessionOut
+from app.schemas import CheckInOut, CodeOut, Page, RosterOut, SessionIn, SessionOut
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 Teacher = Annotated[Principal, Depends(TEACHERS)]
@@ -165,4 +165,19 @@ def session_check_ins(
     own_session(session, session_id, user)
     condition = CheckIn.session_id == session_id
     rows, total = page(session, CheckIn, CheckIn.checked_at, limit, offset, condition)
+    return Page(items=rows, total=total, limit=limit, offset=offset)
+
+
+@router.get("/{session_id}/roster", response_model=Page[RosterOut])
+def session_roster(
+    session_id: uuid.UUID,
+    session: SessionDep,
+    user: Teacher,
+    limit: Annotated[int, Query(ge=1, le=200)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    """The students copied at open: the list check-ins are checked against (decision 041)."""
+    own_session(session, session_id, user)
+    condition = RosterEntry.session_id == session_id
+    rows, total = page(session, RosterEntry, RosterEntry.student_id, limit, offset, condition)
     return Page(items=rows, total=total, limit=limit, offset=offset)

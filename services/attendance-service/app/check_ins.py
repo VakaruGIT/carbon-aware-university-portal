@@ -95,11 +95,15 @@ def list_check_ins(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    """A student sees only their own check-ins (decision 036); teacher and admin any."""
+    """A student sees only their own check-ins (decision 036), a teacher only those of their own
+    sessions (decision 041), an admin all. Lists are narrowed, never refused."""
     filters = {CheckIn.session_id: session_id, CheckIn.student_id: student_id}
     conditions = [column == value for column, value in filters.items() if value is not None]
     if (own := own_student_filter(user)) is not None:
         conditions.append(CheckIn.student_id.in_(own))
+    if user.role == Role.TEACHER:
+        taught = select(ClassSession.id).where(ClassSession.teacher_id == user.person_id)
+        conditions.append(CheckIn.session_id.in_(taught))  # no person_id: matches nothing
     order = CheckIn.checked_at.desc()
     rows, total = page(session, CheckIn, order, limit, offset, *conditions)
     return Page(items=rows, total=total, limit=limit, offset=offset)

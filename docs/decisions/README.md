@@ -43,9 +43,10 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 035 | [Student pages: per-UI pages, one combined read per owning service](035-student-pages.md)                               | Accepted                                |
 | 036 | [Students read only their own records, enrolments and overview](036-students-read-own-data.md)                          | Accepted                                |
 | 037 | [Critical services: a pinned anchor Deployment next to the carbon-aware one](037-critical-anchor-deployment.md)         | Accepted                                |
-| 038 | [attendance-service: rotating HMAC-signed QR codes, roster copied at open](038-attendance-service.md)                   | Accepted                                |
-| 039 | [Teacher attendance page: QR shown with `qrcode.react`, writes through the session](039-teacher-attendance-page.md)     | Accepted                                |
+| 038 | [attendance-service: rotating HMAC-signed QR codes, roster copied at open](038-attendance-service.md)                   | Accepted, amended by 041                |
+| 039 | [Teacher attendance page: QR shown with `qrcode.react`, writes through the session](039-teacher-attendance-page.md)     | Accepted, amended by 041                |
 | 040 | [Student check-in: the QR holds a link, student login kept across tabs, phone test mode](040-student-check-in-page.md)  | Accepted                                |
+| 041 | [Check-in screen with names; teachers read only their own sessions' check-ins](041-check-in-names-and-teacher-scope.md) | Accepted                                |
 
 ## Template
 

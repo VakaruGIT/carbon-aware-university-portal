@@ -8,6 +8,10 @@ hosts:
   - teacher.localhost
   - student.localhost
 
+# More host names for the same routes, only while `make phone` runs (decision 040), e.g.
+# teacher.192-168-1-23.sslip.io. Empty by default.
+extraHosts: []
+
 # k3d maps 127.0.0.1:8443 to Traefik's 443; http:// on 127.0.0.1:8080 is redirected here.
 httpsPort: 8443
 

@@ -2,6 +2,7 @@
 // from the other role UIs. The first item is shown after login.
 import type { NavItem } from "@/lib/pages";
 
+import CheckIn from "./pages/CheckIn";
 import Courses from "./pages/Courses";
 import Profile from "./pages/Profile";
 import Programme from "./pages/Programme";
@@ -12,4 +13,5 @@ export const NAV: NavItem[] = [
   { path: "/courses", label: "My courses", page: Courses },
   { path: "/programme", label: "My programme", page: Programme },
   { path: "/profile", label: "Profile", page: Profile },
+  { path: "/check-in", label: "Check-in", page: CheckIn }, // decision 040
 ];
