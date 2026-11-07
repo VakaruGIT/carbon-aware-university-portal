@@ -44,6 +44,7 @@ supersedes the old one (set the old one's status to `Superseded by NNN`).
 | 036 | [Students read only their own records, enrolments and overview](036-students-read-own-data.md)                          | Accepted                                |
 | 037 | [Critical services: a pinned anchor Deployment next to the carbon-aware one](037-critical-anchor-deployment.md)         | Accepted                                |
 | 038 | [attendance-service: rotating HMAC-signed QR codes, roster copied at open](038-attendance-service.md)                   | Accepted                                |
+| 039 | [Teacher attendance page: QR shown with `qrcode.react`, writes through the session](039-teacher-attendance-page.md)     | Accepted                                |
 
 ## Template
 
