@@ -20,6 +20,7 @@ import type { PageProps } from "@/lib/pages";
 
 import { ApiError } from "../auth/api";
 import {
+  type CheckInRow,
   type CheckInSession,
   type MyClass,
   TIMING,
@@ -29,7 +30,10 @@ import {
   isClosed,
   loadClasses,
   openSessionOf,
+  readCheckIns,
   readCode,
+  readNames,
+  readRoster,
   readSession,
   startSession,
 } from "./attendance";
@@ -227,11 +231,33 @@ function CheckInScreen({ api, id, onBack }: { api: Api; id: string; onBack: () =
   const [code, setCode] = useState<{ value: string; expiresAt: number } | null>(null);
   const [, setTick] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const [checkIns, setCheckIns] = useState<CheckInRow[]>([]);
+  const [people, setPeople] = useState<People>({ state: "loading" });
+  const [namesAttempt, setNamesAttempt] = useState(0);
+
+  // The roster and its names (decision 041): read once; while it fails (people-service down),
+  // tried again with every count refresh. The counts and the QR never wait for it.
+  useEffect(() => {
+    let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    readRoster(api, id)
+      .then(async (roster) => ({ roster, names: await readNames(api, roster) }))
+      .then(({ roster, names }) => !cancelled && setPeople({ state: "ready", roster, names }))
+      .catch(() => {
+        if (cancelled) return;
+        setPeople({ state: "failed" });
+        retry = setTimeout(() => setNamesAttempt((n) => n + 1), TIMING.countsMs);
+      });
+    return () => {
+      cancelled = true;
+      clearTimeout(retry);
+    };
+  }, [api, id, namesAttempt]);
 
   // The counts: now, then every TIMING.countsMs while the screen is open.
   useEffect(() => {
     let cancelled = false;
-    const refresh = () =>
+    const refresh = () => {
       readSession(api, id)
         .then((s) => {
           if (cancelled) return;
@@ -240,6 +266,11 @@ function CheckInScreen({ api, id, onBack }: { api: Api; id: string; onBack: () =
           if (isClosed(s)) setClosed(true);
         })
         .catch(() => !cancelled && setFailed(true));
+      // Its own call: a failed list keeps the last one and never hides the QR or the counts.
+      readCheckIns(api, id)
+        .then((rows) => !cancelled && setCheckIns(rows))
+        .catch(() => undefined);
+    };
     void refresh();
     const timer = setInterval(refresh, TIMING.countsMs);
     return () => {
@@ -310,11 +341,13 @@ function CheckInScreen({ api, id, onBack }: { api: Api; id: string; onBack: () =
     );
   }
   const present = `Present: ${info.check_in_count} of ${info.roster_size}`;
+  const lists = <Lists people={people} checkIns={checkIns} />;
   if (closed) {
     return (
       <>
         {back}
         <Title title="Check-in closed">{present}</Title>
+        <div className="max-w-md">{lists}</div>
       </>
     );
   }
@@ -366,7 +399,54 @@ function CheckInScreen({ api, id, onBack }: { api: Api; id: string; onBack: () =
         <Button variant="destructive" onClick={end}>
           End check-in
         </Button>
+        {lists}
       </div>
     </>
+  );
+}
+
+type People =
+  | { state: "loading" }
+  | { state: "failed" }
+  | { state: "ready"; roster: string[]; names: Map<string, string> };
+
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+/** Present (newest first) and Missing (by name) under the counts (decision 041). */
+function Lists({ people, checkIns }: { people: People; checkIns: CheckInRow[] }) {
+  if (people.state === "loading") return null;
+  if (people.state === "failed") {
+    return <p className="text-sm text-muted-foreground">Names not available.</p>;
+  }
+  const name = (id: string) => people.names.get(id) ?? "Unknown student";
+  const here = new Set(checkIns.map((row) => row.student_id));
+  const present = [...checkIns].sort((a, b) => Date.parse(b.checked_at) - Date.parse(a.checked_at));
+  const missing = people.roster
+    .filter((id) => !here.has(id))
+    .map(name)
+    .sort((a, b) => a.localeCompare(b));
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <section>
+        <h2 className="mb-2 font-semibold">Present ({present.length})</h2>
+        <ul className="grid gap-1 text-sm" aria-label="Present">
+          {present.map((row) => (
+            <li key={row.student_id}>
+              {name(row.student_id)}{" "}
+              <span className="text-muted-foreground">{time(row.checked_at)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h2 className="mb-2 font-semibold">Missing ({missing.length})</h2>
+        <ul className="grid gap-1 text-sm" aria-label="Missing">
+          {missing.map((student, i) => (
+            <li key={`${student}-${i}`}>{student}</li>
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }

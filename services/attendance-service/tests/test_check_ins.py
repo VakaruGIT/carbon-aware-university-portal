@@ -117,9 +117,27 @@ def test_student_lists_only_own_check_ins(client, setup):
         body = client.get(f"/check-ins{query}", headers=ana).json()
         expected = [] if "student_id" in query else [setup["ana"]]
         assert [row["student_id"] for row in body["items"]] == expected, query
-    assert client.get("/check-ins", headers=bearer("teacher")).json()["total"] == 2
+    assert client.get("/check-ins").json()["total"] == 2  # admin; teachers: own sessions (041)
     assert client.get("/check-ins", headers=bearer("student")).json()["total"] == 0
 
 
 def test_check_in_needs_a_token(raw_client):
     assert raw_client.post("/check-ins", json={"code": "x"}).status_code == 401
+
+
+def test_teacher_lists_only_check_ins_of_own_sessions(client, clock, others, setup):
+    """Decision 041: narrowed by the session's teacher, whatever the filters say."""
+    check_in(client, setup["code"], bearer("student", setup["ana"]))
+    own = others.classes[setup["session"]["class_id"]]["teacher_id"]
+    # Ana also checks in to a session of another teacher.
+    other_lesson = others.add_class(str(uuid.uuid4()), [setup["ana"]])
+    other = client.post("/sessions", json={"class_id": other_lesson["id"]}).json()
+    other_code = client.get(f"/sessions/{other['id']}/code").json()["code"]
+    check_in(client, other_code, bearer("student", setup["ana"]))
+
+    mine = client.get(f"/check-ins?student_id={setup['ana']}", headers=bearer("teacher", own))
+    assert [row["session_id"] for row in mine.json()["items"]] == [setup["session"]["id"]]
+    theirs = client.get(f"/check-ins?session_id={other['id']}", headers=bearer("teacher", own))
+    assert theirs.json()["total"] == 0
+    assert client.get("/check-ins", headers=bearer("teacher")).json()["total"] == 0  # no person_id
+    assert client.get("/check-ins").json()["total"] == 2  # admin

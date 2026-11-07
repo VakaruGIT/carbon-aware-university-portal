@@ -48,6 +48,12 @@ class CheckInOut(BaseModel):
     checked_at: datetime
 
 
+class RosterOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    student_id: uuid.UUID
+
+
 class Page[T](BaseModel):
     items: list[T]
     total: int

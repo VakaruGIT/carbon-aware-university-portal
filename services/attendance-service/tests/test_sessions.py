@@ -155,3 +155,18 @@ def test_list_own_sessions_and_open_filter(client, clock, others, teacher, lesso
 
 def test_unknown_session_is_404(client):
     assert client.get(f"/sessions/{uuid.uuid4()}").status_code == 404
+
+
+def test_roster_is_the_list_copied_at_open(client, others, teacher, lesson):
+    """Decision 041: the screen shows who is missing from this list."""
+    headers = bearer("teacher", teacher)
+    session = open_session(client, lesson, headers).json()
+    body = client.get(f"/sessions/{session['id']}/roster", headers=headers).json()
+    expected = sorted(others.enrolments[lesson["course_id"]])
+    assert [row["student_id"] for row in body["items"]] == expected
+    assert body["total"] == 3
+    assert client.get(f"/sessions/{session['id']}/roster").status_code == 200  # admin
+    stranger = bearer("teacher", str(uuid.uuid4()))
+    assert client.get(f"/sessions/{session['id']}/roster", headers=stranger).status_code == 403
+    student = bearer("student", expected[0])
+    assert client.get(f"/sessions/{session['id']}/roster", headers=student).status_code == 403

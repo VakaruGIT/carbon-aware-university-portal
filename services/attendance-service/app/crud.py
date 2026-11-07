@@ -29,5 +29,7 @@ def page[T: Base](
     """One page of rows in `order` (then by id) and the total count for the same filter."""
     where = and_(*conditions) if conditions else true()
     total = session.scalar(select(func.count()).select_from(model).where(where))
-    query: Select = select(model).where(where).order_by(order, model.id).limit(limit).offset(offset)
+    tie = getattr(model, "id", None)  # the roster has no id: its key is (session, student)
+    order_by = (order,) if tie is None else (order, tie)
+    query: Select = select(model).where(where).order_by(*order_by).limit(limit).offset(offset)
     return session.scalars(query).all(), total
