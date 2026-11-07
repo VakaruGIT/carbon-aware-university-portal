@@ -95,6 +95,7 @@ test.each([
   ["already_checked_in", 409, "You are already checked in"],
   ["forbidden", 403, "This login cannot check in"],
   ["service_unavailable", 503, "Check-in not sent"],
+  ["unauthorized", 401, "Your login has ended"],
 ])("%s shows its message", async (type, status, title) => {
   attendance(() => problem(status, type));
   render(<App session={createSession()} />);

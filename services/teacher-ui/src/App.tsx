@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 
 import type { Me as User } from "./auth/types";
-import { type Session, session as defaultSession } from "./auth/session";
+import { REFRESH_KEY, type Session, session as defaultSession } from "./auth/session";
 import { ApiError } from "./auth/api";
 import AppShell from "./components/AppShell";
 import Login from "./components/Login";
@@ -36,6 +36,18 @@ export default function App({ session = defaultSession }: { session?: Session })
     return () => {
       cancelled = true;
     };
+  }, [session]);
+
+  // Another tab of this device logged out (keepLogin "device", decision 040): end the login
+  // here too. sessionStorage sends no such event across tabs, so per-tab UIs never get it.
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key === REFRESH_KEY && event.newValue === null) {
+        void session.signOut().then(() => setView({ kind: "login" }));
+      }
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, [session]);
 
   if (view.kind === "loading") {

@@ -284,6 +284,33 @@ test("an API read that fails with 503 is an ApiError with that status", async ()
   expect((error as ApiError).status).toBe(503);
 });
 
+test("two tabs refreshing at once: the late one uses the token the other one stored", async () => {
+  const shared = new Map<string, string>([[REFRESH_KEY, "refresh-old"]]);
+  const storage = {
+    getItem: (key: string) => shared.get(key) ?? null,
+    setItem: (key: string, value: string) => void shared.set(key, value),
+    removeItem: (key: string) => void shared.delete(key),
+  };
+  let used = false;
+  fakeAuthService({
+    "POST /refresh": (call) => {
+      const token = (call.body as { refresh_token: string }).refresh_token;
+      if (token === "refresh-old" && !used) {
+        used = true;
+        return json(200, pair(PORTAL.role, 1));
+      }
+      return token === "refresh-1" ? json(200, pair(PORTAL.role, 2)) : problem(401);
+    },
+    "GET /me": () => json(200, me()),
+  });
+  const first = createSession(storage);
+  const second = createSession(storage);
+  // The first tab rotates refresh-old; the second still sent refresh-old and gets a 401.
+  await first.currentUser();
+  await expect(second.currentUser()).resolves.toEqual(me());
+  expect(shared.get(REFRESH_KEY)).toBe("refresh-2");
+});
+
 test("API writes send JSON with the token, refresh once on a 401 and keep the problem type", async () => {
   store().setItem(REFRESH_KEY, "refresh-old");
   let answer = problem(401);

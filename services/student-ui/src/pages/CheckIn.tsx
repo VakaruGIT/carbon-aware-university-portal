@@ -39,6 +39,10 @@ const REFUSALS: Record<string, { title: string; text: string; good?: boolean }> 
     text: "Nothing else to do.",
     good: true,
   },
+  unauthorized: {
+    title: "Your login has ended",
+    text: "Reload the page, log in, then scan the code on the screen again.",
+  },
   forbidden: {
     title: "This login cannot check in",
     text: "Only a student login linked to a student record can check in.",

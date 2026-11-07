@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { vi } from "vitest";
@@ -117,4 +117,20 @@ test("React's double effect in development restores the session with one refresh
 
   expect(await screen.findByText("ana@example.com")).toBeInTheDocument();
   expect(count(calls, "POST", "/refresh")).toBe(1);
+});
+
+test("a logout in another tab of the device ends the login here too", async () => {
+  store().setItem(REFRESH_KEY, "refresh-old");
+  fakeAuthService({
+    "POST /refresh": () => json(200, pair(PORTAL.role)),
+    "GET /me": () => json(200, me()),
+  });
+  render(<App session={createSession()} />);
+  expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument();
+
+  store().removeItem(REFRESH_KEY);
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: REFRESH_KEY, newValue: null }));
+  });
+  expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
 });

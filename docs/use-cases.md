@@ -197,14 +197,15 @@ UC12 was added after UC7–UC11 were planned.
 These services do not exist yet. They are listed here because each one forces an
 architectural rule that the platform already has to support.
 
-## UC7 — Student scans the rotating QR code at class start (planned)
+## UC7 — Student scans the rotating QR code at class start (implemented, live test open)
 
 - **Realizes:** L1 ([spec](spec.md)).
 - **Trigger:** class starts; the teacher opens a session and shows the QR code; students scan it.
 - **Flow:** attendance-service checks that the caller teaches the class (schedule-service) and
   copies the course's roster (curriculum-service) into its own database. It shows a code that
-  changes every 10 s: an HMAC over the session id and the time window. The student's phone sends
-  the code with the login token; the service checks the code before touching the database, then
+  changes every 10 s: an HMAC over the session id and the time window. The QR holds a link to the
+  student portal (decision 040), so the phone camera opens it; the page sends the code with the
+  login token; the service checks the code before touching the database, then
   the session, the roster and duplicates, and stores the check-in. No other service is asked during
   check-in.
 - **Why significant:** many students check in within the same minute (peak load), and the service

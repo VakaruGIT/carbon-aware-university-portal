@@ -71,7 +71,7 @@ export function createSession(storage: TokenStore = browserStore()) {
     throw new WrongRoleError(pair.role);
   }
 
-  async function doRefresh(): Promise<TokenPair> {
+  async function doRefresh(retried = false): Promise<TokenPair> {
     const stored = storage.getItem(REFRESH_KEY);
     if (stored === null) {
       throw new api.ApiError(401, "unauthorized", "Not logged in.");
@@ -81,7 +81,15 @@ export function createSession(storage: TokenStore = browserStore()) {
       pair = await api.refresh(stored);
     } catch (error) {
       if (error instanceof api.ApiError && error.status === 401) {
-        forget(); // the token is used up or expired: it will never work again
+        const now = storage.getItem(REFRESH_KEY);
+        if (now !== null && now !== stored && !retried) {
+          // Another tab of this device rotated the token meanwhile (keepLogin "device"): use
+          // the new one instead of logging both tabs out.
+          return doRefresh(true);
+        }
+        if (now === stored) {
+          forget(); // the token is used up or expired: it will never work again
+        }
       }
       throw error;
     }
