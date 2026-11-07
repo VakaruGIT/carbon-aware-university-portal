@@ -63,13 +63,13 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 
 **Stage 3+ (planned)**
 
-| ID  | Feature                                                                                                        | Service                       |
-| --- | -------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| L1  | Rotating signed QR code per class session (HMAC, 10 s); roster copied at open; student check-in (decision 038) | attendance-service (critical) |
-| L2  | Sensor events (smoke, temperature, motion) over MQTT; alarms                                                   | alarm-service (critical)      |
-| L3  | Timetable generation (constraint solver), deferred to green windows                                            | scheduling-service            |
-| L4  | Attendance anomaly detection, nightly / green window                                                           | anomaly-service               |
-| L5  | Notifications: urgent now, digests batched                                                                     | notification-service          |
+| ID  | Feature                                                                                                                                                                                                                      | Service                       |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| L1  | Rotating signed QR code per class session (HMAC, 10 s); roster copied at open; student check-in (decision 038); the teacher sees who is present and missing, teachers read only their own sessions' check-ins (decision 041) | attendance-service (critical) |
+| L2  | Sensor events (smoke, temperature, motion) over MQTT; alarms                                                                                                                                                                 | alarm-service (critical)      |
+| L3  | Timetable generation (constraint solver), deferred to green windows                                                                                                                                                          | scheduling-service            |
+| L4  | Attendance anomaly detection, nightly / green window                                                                                                                                                                         | anomaly-service               |
+| L5  | Notifications: urgent now, digests batched                                                                                                                                                                                   | notification-service          |
 
 ## 5. Non-functional requirements
 

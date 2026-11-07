@@ -205,7 +205,7 @@ architectural rule that the platform already has to support.
   copies the course's roster (curriculum-service) into its own database. It shows a code that
   changes every 10 s: an HMAC over the session id and the time window. The QR holds a link to the
   student portal (decision 040), so the phone camera opens it; the page sends the code with the
-  login token; the service checks the code before touching the database, then
+  login token; the teacher's screen lists who is present and who is missing (decision 041); the service checks the code before touching the database, then
   the session, the roster and duplicates, and stores the check-in. No other service is asked during
   check-in.
 - **Why significant:** many students check in within the same minute (peak load), and the service
@@ -216,7 +216,8 @@ architectural rule that the platform already has to support.
 - **Quality attributes:** availability (N4), security (signed codes that live about 20 s, a
   student checks in only as themselves).
 - **Decisions:** [037](decisions/037-critical-anchor-deployment.md),
-  [038](decisions/038-attendance-service.md), [036](decisions/036-students-read-own-data.md),
+  [038](decisions/038-attendance-service.md), [041](decisions/041-check-in-names-and-teacher-scope.md),
+  [036](decisions/036-students-read-own-data.md),
   [024](decisions/024-shared-jwt-check.md).
 
 ## UC8 — Smoke sensor crosses a threshold, alarm goes out (planned)

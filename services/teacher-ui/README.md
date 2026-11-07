@@ -53,6 +53,11 @@ session; `409 session_closed` (15 min passed) shows the final count; `503` an al
 again. The QR is drawn by `qrcode.react` as an `<svg>` (no `data:` URL, the CSP stays
 `'self'`). Writes go through `session.postJson` (shared with student-ui, same `401` refresh).
 
+**Names ([decision 041](../../docs/decisions/041-check-in-names-and-teacher-scope.md)):**
+under the counts, **Present** (name, time) and **Missing** lists, from `…/sessions/{id}/roster` (once),
+`…/sessions/{id}/check-ins` (every 5 s) and `GET /api/people/students?id=…` (50 ids per call); if
+people-service is down they say "Names not available" and are tried again every 5 s.
+
 Tokens: access token in memory only; refresh token in `sessionStorage` (never `localStorage`,
 never a cookie). The role is a TypeScript union `Role = "student" | "teacher" | "admin"`.
 Details and reasons: decision 022.
