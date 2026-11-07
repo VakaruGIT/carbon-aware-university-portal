@@ -63,13 +63,13 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 
 **Stage 3+ (planned)**
 
-| ID  | Feature                                                             | Service                       |
-| --- | ------------------------------------------------------------------- | ----------------------------- |
-| L1  | Rotating signed QR code per class; student check-in                 | attendance-service (critical) |
-| L2  | Sensor events (smoke, temperature, motion) over MQTT; alarms        | alarm-service (critical)      |
-| L3  | Timetable generation (constraint solver), deferred to green windows | scheduling-service            |
-| L4  | Attendance anomaly detection, nightly / green window                | anomaly-service               |
-| L5  | Notifications: urgent now, digests batched                          | notification-service          |
+| ID  | Feature                                                                                                        | Service                       |
+| --- | -------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| L1  | Rotating signed QR code per class session (HMAC, 10 s); roster copied at open; student check-in (decision 038) | attendance-service (critical) |
+| L2  | Sensor events (smoke, temperature, motion) over MQTT; alarms                                                   | alarm-service (critical)      |
+| L3  | Timetable generation (constraint solver), deferred to green windows                                            | scheduling-service            |
+| L4  | Attendance anomaly detection, nightly / green window                                                           | anomaly-service               |
+| L5  | Notifications: urgent now, digests batched                                                                     | notification-service          |
 
 ## 5. Non-functional requirements
 
@@ -78,7 +78,7 @@ separate clusters (see [decision 003](decisions/003-k3d-regions-as-node-labels.m
 | N1  | Sustainability | Carbon-aware workloads run in the best-scoring region at least 90% of the time when the gap is above the threshold. Measured in Grafana over 24 h: of the time when the best region's `region_score` is lower than the current region's by at least `MIN_SCORE_GAP`, the share where `scheduler_workload_region` is the region with the lowest `region_score`. |
 | N2  | Sustainability | Every workload has an estimated gCO2/h visible in Grafana.                                                                                                                                                                                                                                                                                                     |
 | N3  | Availability   | A region move causes **zero downtime** (rolling update, `maxUnavailable: 0`). Check: poll `/health` of a moved service during a move; 0 failed requests.                                                                                                                                                                                                       |
-| N4  | Availability   | Critical services (attendance, alarm) are never scaled to zero or fully moved for carbon reasons.                                                                                                                                                                                                                                                              |
+| N4  | Availability   | Critical services (attendance, alarm) are never scaled to zero or fully moved for carbon reasons: a pinned anchor Deployment keeps one replica in its region (decision 037).                                                                                                                                                                                   |
 | N5  | Stability      | No more than one move per `MIN_STAY_SECONDS` (10 min; 60 s in demo mode).                                                                                                                                                                                                                                                                                      |
 | N6  | Responsiveness | Scheduler decides on a new best region within 60 s (the move itself still obeys N5).                                                                                                                                                                                                                                                                           |
 | N7  | Freshness      | Grid data polled every 15 min; data age exposed; cached fallback on failures.                                                                                                                                                                                                                                                                                  |

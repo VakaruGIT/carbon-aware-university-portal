@@ -18,7 +18,7 @@ for approval) → `approved` → `in progress` → `done`.
 
 | #   | Step                   | Output                                                                                                                                                 | Status |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–036), diagrams, roadmap, repo config files                                                              | done   |
+| 1   | Project documentation  | CLAUDE.md, spec, use cases, decisions (now 001–038), diagrams, roadmap, repo config files                                                              | done   |
 | 2   | Local cluster          | `deploy/k3d/cluster.yaml` (1 platform node + 3 region nodes), Makefile `cluster-up/down/status`. Docs: [deploy/k3d/README.md](../deploy/k3d/README.md) | done   |
 | 3   | carbon-service         | service + vital tests + Dockerfile + README                                                                                                            | done   |
 | 4   | carbon-service chart   | Helm chart, runs on platform node                                                                                                                      | done   |
@@ -55,7 +55,16 @@ for approval) → `approved` → `in progress` → `done`.
 | 29  | Student pages               | timetable, courses, programme, profile in student-ui; combined reads in curriculum, schedule, people (Dima), decision 035                          | done        |
 | 30  | Students read own data      | own record, enrolments and overview only, in people and curriculum; teachers, catalogue, classes open (Andrei), decision 036                       | in progress |
 
-Later, Stage 3+ (not planned yet): attendance-service (QR check-in, **critical**), richer UIs,
+## Stage 3 — critical portal services
+
+| #   | Step                     | Notes                                                                                            | Status |
+| --- | ------------------------ | ------------------------------------------------------------------------------------------------ | ------ |
+| 31  | attendance-service       | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038 | docs   |
+| 32  | attendance-service chart | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037 | todo   |
+| 33  | Teacher UI: attendance   | open a session, show the rotating QR, live check-in count (Andrei)                               | todo   |
+| 34  | Student UI: check-in     | scan the QR with the camera, check in, own attendance list (Andrei)                              | todo   |
+
+Later (not planned yet): richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,
 logs + traces.
 

@@ -1,0 +1,143 @@
+# attendance-service
+
+Roadmap steps 31–32 (planned). Decisions: [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
+[037 — critical services: anchor Deployment](../../docs/decisions/037-critical-anchor-deployment.md),
+[036 — students read own data](../../docs/decisions/036-students-read-own-data.md),
+[024 — shared JWT check](../../docs/decisions/024-shared-jwt-check.md),
+[017 — API conventions](../../docs/decisions/017-api-conventions.md),
+[018 — SQLAlchemy, psycopg, Alembic](../../docs/decisions/018-data-access-sqlalchemy-alembic.md).
+Spec: L1, N4 in [spec.md](../../docs/spec.md). Use case: UC7 in [use-cases.md](../../docs/use-cases.md).
+
+**QR check-in.** A teacher opens a session for one of their classes; the service copies the
+course's roster and shows a code that changes every 10 s; students scan it and are marked present.
+
+It is the first **critical** service (CLAUDE.md rule 4): one replica (the anchor) never moves, the
+others follow the green region (decision 037). A check-in needs only the token, the code and this
+service's database, never another service.
+
+## API
+
+Decision 017: JSON, `snake_case`, UUID ids, UTC timestamps, `problem+json` errors, `limit` /
+`offset` lists. Through the gateway: `/api/attendance/<path>`.
+
+| Method | Path                            | Who                                | What it does                                                   |
+| ------ | ------------------------------- | ---------------------------------- | -------------------------------------------------------------- |
+| `POST` | `/sessions`                     | teacher of the class, admin        | open a session `{class_id}` for 15 min; copies the roster      |
+| `GET`  | `/sessions`                     | teacher (own), admin (all)         | list; `?class_id=`, `?open=true`                               |
+| `GET`  | `/sessions/{id}`                | teacher of the session, admin      | session, `roster_size`, `check_in_count`                       |
+| `GET`  | `/sessions/{id}/code`           | teacher of the session, admin      | `{code, expires_in}`: the current code and seconds to rotation |
+| `POST` | `/sessions/{id}/close`          | teacher of the session, admin      | close now                                                      |
+| `GET`  | `/sessions/{id}/check-ins`      | teacher of the session, admin      | who checked in, when                                           |
+| `POST` | `/check-ins`                    | student                            | check in `{code}`                                              |
+| `GET`  | `/check-ins`                    | student (own rows), teacher, admin | list; `?session_id=`, `?student_id=`                           |
+| `GET`  | `/health`, `/ready`, `/metrics` | —                                  | liveness, database check, Prometheus                           |
+
+Session:
+
+```json
+{
+  "id": "2b6f0c1e-4d3a-4e55-9b0e-1a2f3c4d5e60",
+  "class_id": "7d1f6b3e-2c44-4a0e-9d52-3e6f7a8b9c0d",
+  "course_id": "5a7c2e10-9b3d-4f1a-8c6e-2d4f6a8b0c1e",
+  "teacher_id": "3f2b8c1e-6d4a-4c55-9b0e-1a2f3c4d5e6f",
+  "opened_at": "2026-11-09T08:02:00Z",
+  "closes_at": "2026-11-09T08:17:00Z",
+  "closed_at": null,
+  "roster_size": 30,
+  "check_in_count": 27
+}
+```
+
+Code: `{"code": "2b6f0c1e-….178905432.q3Jx…", "expires_in": 7}`. The teacher UI turns the string
+into a QR image; the student UI reads it with the camera and sends it unchanged.
+
+### Errors (examples)
+
+| Case                                                     | Status | `type`                 |
+| -------------------------------------------------------- | ------ | ---------------------- |
+| open: class not in schedule-service                      | `422`  | `unknown_class`        |
+| open: caller does not teach the class                    | `403`  | `forbidden`            |
+| open: the class already has an open session              | `409`  | `session_already_open` |
+| open: schedule- or curriculum-service down or bad answer | `503`  | `service_unavailable`  |
+| check-in: not a student, or no `person_id`               | `403`  | `forbidden`            |
+| check-in: bad, tampered or expired code                  | `422`  | `invalid_code`         |
+| check-in: session closed or past `closes_at`             | `409`  | `session_closed`       |
+| check-in: student not on the roster                      | `403`  | `not_on_roster`        |
+| check-in: second check-in to the same session            | `409`  | `already_checked_in`   |
+| code: session closed                                     | `409`  | `session_closed`       |
+
+Check-in checks run in this order; the code is checked before the database is read.
+
+## Data
+
+Database `attendance` in the shared PostgreSQL (decision 013), migrations with Alembic (hook Job).
+
+| Table       | Columns                                                                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions`  | `id`, `class_id`, `course_id`, `teacher_id` (copied from schedule-service, no foreign key), `opened_at`, `closes_at`, `closed_at`, `created_at` |
+| `roster`    | `session_id` FK → `sessions`, `student_id`; primary key `(session_id, student_id)`                                                              |
+| `check_ins` | `id`, `session_id`, `student_id`, `checked_at`; unique `(session_id, student_id)`; FK `(session_id, student_id)` → `roster`                     |
+
+## Configuration (environment variables)
+
+| Variable                 | Default                          | Meaning                                              |
+| ------------------------ | -------------------------------- | ---------------------------------------------------- |
+| `DATABASE_URL`           | —                                | from Secret `postgres-attendance`                    |
+| `QR_KEY`                 | —                                | HMAC key, at least 32 bytes, from a Secret; required |
+| `ROTATE_SECONDS`         | `10`                             | how often the code changes                           |
+| `SESSION_MINUTES`        | `15`                             | how long a session stays open                        |
+| `AUTH_SERVICE_URL`       | `http://auth-service:8000`       | JWKS (decision 024)                                  |
+| `SCHEDULE_SERVICE_URL`   | `http://schedule-service:8000`   | the class, on open                                   |
+| `CURRICULUM_SERVICE_URL` | `http://curriculum-service:8000` | the roster, on open                                  |
+| `SERVICE_TIMEOUT`        | `2`                              | seconds per call to another service                  |
+
+## Metrics
+
+| Metric                             | Labels   | Meaning                                                                                    |
+| ---------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `attendance_check_ins_total`       | `result` | `ok`, `invalid_code`, `session_closed`, `not_on_roster`, `already_checked_in`, `forbidden` |
+| `attendance_sessions_opened_total` | —        | sessions opened                                                                            |
+| HTTP request metrics               | route    | as in the other services                                                                   |
+
+## Kubernetes (chart `deploy/helm/attendance-service/`, step 32)
+
+Two Deployments from one template (decision 037): `attendance-service` (carbon-aware, 2 replicas,
+moved by the region-scheduler) and `attendance-service-anchor` (1 replica, pinned to
+`anchor.region`, default `central`). One Service over both, a `PodDisruptionBudget` with
+`minAvailable: 1`, the migration hook Job on the platform node, Secrets `postgres-attendance` and
+`attendance-qr-key`. Gateway routes `/api/attendance/sessions…` and `/api/attendance/check-ins`.
+
+## Why
+
+- **Why copy the roster at open?** At the peak a whole class checks in within a minute. With the
+  roster local, a check-in needs no other service, so a moved or scaled-down curriculum-service
+  cannot block a critical one.
+- **Why HMAC and clock windows?** Short codes (easy QR), no database write per rotation, and every
+  replica (also the anchor in another region) computes the same code. Details in decision 038.
+- **Why a 15-minute session and not the class times?** The teacher starts it when the class really
+  starts; it also works for make-up sessions and for the demo on any day.
+
+## Tests (planned, step 31)
+
+| Test       | Checks                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| code       | valid now and one window back; older, tampered, other session, other key → `invalid_code`                                             |
+| check-in   | each rule in order; nothing stored on a refusal; two at once → one `201`, one `409`                                                   |
+| open       | teacher of the class only; unknown class `422`; schedule- / curriculum-service down → `503`, nothing stored; roster over pages; `409` |
+| close      | close and expiry → `session_closed` on check-in and on `/code`                                                                        |
+| own data   | a student's `GET /check-ins` holds only their rows (decision 036)                                                                     |
+| login      | no / bad token `401`; the token-check cases of decision 024                                                                           |
+| migrations | upgrade creates the three tables, downgrade removes them; the roster foreign key refuses an unknown student                           |
+
+## Done when (tested locally before merge)
+
+1. Step 31: all tests pass; `ruff` clean.
+2. Step 32: `make up`: 3 pods (`attendance-service` ×2, `-anchor` ×1) `Ready`; a region move moves
+   only the two mobile pods; through the gateway a teacher opens a session for a seed class, a
+   seed student of the course checks in with the code (`201`), a second time `409`, a student of
+   another programme `403 not_on_roster`; 0 failed check-ins during a region move.
+
+## Trade-offs
+
+See decision 038: the code can be shared for about 20 s; enrolments made after open are missed
+until the session is reopened; the check-in path still needs PostgreSQL and a cached auth key.

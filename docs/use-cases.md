@@ -26,7 +26,7 @@ later:
 - **UC13 (planned):** how a rule that spans data of several kinds (programme, semester number, course)
   stays inside one service, and how two services keep a copied value (the teacher) consistent.
 - **UC7–UC11 (planned):** each one adds a rule the platform must already support: critical
-  services never move away (UC7, UC8), deferrable work waits for green windows (UC9, UC10),
+  services never move away (UC7, UC8; anchor Deployment, decision 037), deferrable work waits for green windows (UC9, UC10),
   graceful degradation (UC11).
 
 Numbering follows the order in which the use cases were written, not their importance:
@@ -42,7 +42,7 @@ UC12 was added after UC7–UC11 were planned.
 | UC4      | F5         | N5                  | 005, 016                     | [components 2/2](diagrams/png/component-platform.png) |
 | UC5      | F9, F10    | N9, N10             | 004, 009                     | [CI/CD](diagrams/png/seq-ci-cd.png)                   |
 | UC6      | F7, F8     | N2, N11             | 008, 014                     | [components 2/2](diagrams/png/component-platform.png) |
-| UC7      | L1         | N4                  | 007, 024                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
+| UC7      | L1         | N4                  | 024, 036, 037, 038           | [check-in](diagrams/png/seq-check-in.png)             |
 | UC8      | L2         | N4                  | 007, 010                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
 | UC9      | L3         | N1                  | 010, 011                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
 | UC10     | L4         | N1                  | 010, 012                     | [use cases 2/2](diagrams/png/use-case-portal.png)     |
@@ -200,20 +200,22 @@ architectural rule that the platform already has to support.
 ## UC7 — Student scans the rotating QR code at class start (planned)
 
 - **Realizes:** L1 ([spec](spec.md)).
-- **Trigger:** class starts; students scan a QR code shown by the teacher.
-- **Flow:** attendance-service issues a signed QR code that changes every few seconds; the
-  student's phone sends the code and the login token; the service checks signature, age and
-  enrolment, and stores the check-in.
-- **Why significant:** many students check in within the same minute (peak load), and
-  the service must not be unavailable then. It is **critical**: it keeps at least one replica
-  and is never scaled down or moved away completely for carbon (CLAUDE.md rule 4, N4).
-- **Quality attributes:** availability (N4), security (signed, short-lived codes).
-- **Open:** decision 007 keeps at least one replica of a critical service in its current region
-  while extra replicas follow the green region. The mechanism of decision 011 cannot do that yet:
-  it sets one required `nodeAffinity` per Deployment, so all replicas move together. How critical
-  services are placed is decided in a new decision (superseding 007) with the attendance-service
-  step, before its code. The same point applies to UC8 and UC11.
-- **Decisions:** [007](decisions/007-stateless-moves-stateful-home.md),
+- **Trigger:** class starts; the teacher opens a session and shows the QR code; students scan it.
+- **Flow:** attendance-service checks that the caller teaches the class (schedule-service) and
+  copies the course's roster (curriculum-service) into its own database. It shows a code that
+  changes every 10 s: an HMAC over the session id and the time window. The student's phone sends
+  the code with the login token; the service checks the code before touching the database, then
+  the session, the roster and duplicates, and stores the check-in. No other service is asked during
+  check-in.
+- **Why significant:** many students check in within the same minute (peak load), and the service
+  must not be unavailable then. It is **critical**: it keeps at least one replica and is never
+  scaled down or moved away completely for carbon (CLAUDE.md rule 4, N4). This forces the anchor
+  Deployment pattern (decision 037), and forces the check-in path to depend on no non-critical
+  service (roster copied at open, decision 038).
+- **Quality attributes:** availability (N4), security (signed codes that live about 20 s, a
+  student checks in only as themselves).
+- **Decisions:** [037](decisions/037-critical-anchor-deployment.md),
+  [038](decisions/038-attendance-service.md), [036](decisions/036-students-read-own-data.md),
   [024](decisions/024-shared-jwt-check.md).
 
 ## UC8 — Smoke sensor crosses a threshold, alarm goes out (planned)
