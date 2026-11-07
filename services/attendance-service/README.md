@@ -1,6 +1,6 @@
 # attendance-service
 
-Roadmap step 31 (service, done) and 32 (chart, planned). Decisions: [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
+Roadmap step 31 (service, done) and 32 (chart, done; live test open). Decisions: [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
 [037 — critical services: anchor Deployment](../../docs/decisions/037-critical-anchor-deployment.md),
 [036 — students read own data](../../docs/decisions/036-students-read-own-data.md),
 [024 — shared JWT check](../../docs/decisions/024-shared-jwt-check.md),
@@ -106,6 +106,17 @@ moved by the region-scheduler) and `attendance-service-anchor` (1 replica, pinne
 `anchor.region`, default `central`). One Service over both, a `PodDisruptionBudget` with
 `minAvailable: 1`, the migration hook Job on the platform node, Secrets `postgres-attendance` and
 `attendance-qr-key`. Gateway routes `/api/attendance/sessions…` and `/api/attendance/check-ins`.
+
+- `make up` creates the Secret `attendance-qr-key` once (`make attendance-secrets`: 32 random
+  bytes, hex) and deploys the chart with the other services.
+- **An existing cluster** has no database `attendance` yet: `make up` skips Postgres when it is
+  installed, so run `make postgres-up` once (creates the Secret `postgres-attendance` and the
+  database), then `make gateway-up` (the new routes) and `make deploy SERVICE=attendance-service`.
+- Chart tests (`deploy/tests/test_attendance_service.py`): two Deployments from one template, the
+  anchor pinned (also with `--set anchor.region=south`) and without the `carbon-aware` label, the
+  mobile one carbon-aware without affinity, distinct selectors, Service and PDB over both, only
+  its own Secrets (the migration Job gets no QR key), settings, probes, migration hook.
+  `test_charts.py` now accepts a pinned anchor next to carbon-aware and platform workloads.
 
 ## Why
 

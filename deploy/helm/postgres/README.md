@@ -32,6 +32,7 @@ namespace, and each service must read its own database password.
 | `people`     | `people`     | `postgres-people`     | people-service     |
 | `schedule`   | `schedule`   | `postgres-schedule`   | schedule-service   |
 | `curriculum` | `curriculum` | `postgres-curriculum` | curriculum-service |
+| `attendance` | `attendance` | `postgres-attendance` | attendance-service |
 
 The init Job runs, for every name in the list (details in the script, tested):
 

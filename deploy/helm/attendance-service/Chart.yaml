@@ -1,0 +1,6 @@
+apiVersion: v2
+name: attendance-service
+description: QR check-in, critical (anchor + carbon-aware Deployment, decision 037), data in PostgreSQL
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

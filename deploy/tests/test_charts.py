@@ -12,6 +12,7 @@ MONITORED = [
     "auth-service",
     "schedule-service",
     "curriculum-service",
+    "attendance-service",
 ]
 
 
@@ -35,16 +36,33 @@ def test_service_monitor_matches_service(chart):
     assert endpoint["port"] in {p["name"] for p in service["spec"]["ports"]}
 
 
+def is_anchor(workload: dict) -> bool:
+    """The pinned Deployment of a critical service (decision 037)."""
+    labels = workload["metadata"].get("labels", {})
+    return (
+        workload["kind"] == "Deployment" and labels.get("app.kubernetes.io/component") == "anchor"
+    )
+
+
 @pytest.mark.parametrize("chart", chart_names())
 def test_deployment_placement(chart):
-    """Rules 4-6: carbon-aware Deployments leave placement to the region-scheduler,
-    everything else (StatefulSets, Jobs, other Deployments) stays on the platform node."""
+    """Rules 4-6: carbon-aware Deployments leave placement to the region-scheduler; the anchor of a
+    critical service is pinned to one region (decision 037); everything else (StatefulSets, Jobs,
+    other Deployments) stays on the platform node."""
     for workload in workloads(render(chart)):
         pod = pod_spec(workload)
         carbon_aware = workload["metadata"].get("labels", {}).get("carbon-aware") == "true"
         if carbon_aware:
             assert "affinity" not in pod
             assert "nodeSelector" not in pod
+        elif is_anchor(workload):
+            assert "nodeSelector" not in pod
+            (term,) = pod["affinity"]["nodeAffinity"][
+                "requiredDuringSchedulingIgnoredDuringExecution"
+            ]["nodeSelectorTerms"]
+            (expression,) = term["matchExpressions"]
+            assert (expression["key"], expression["operator"]) == ("region", "In")
+            assert len(expression["values"]) == 1
         else:
             assert pod.get("nodeSelector") == PLATFORM
 

@@ -1,0 +1,109 @@
+{{- /* Decision 037: one pod template, two Deployments.
+       - mobile: carbon-aware, the region-scheduler owns its nodeAffinity (rule 6);
+       - anchor: 1 replica, not carbon-aware, pinned to anchor.region by this chart, never moved.
+       The component label keeps the two selectors apart, so neither adopts the other's pods. */}}
+{{- range $component := list "mobile" "anchor" }}
+{{- $anchor := eq $component "anchor" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $.Chart.Name }}{{ if $anchor }}-anchor{{ end }}
+  labels:
+    {{- include "attendance-service.podLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+    app.kubernetes.io/version: {{ $.Values.image.tag | quote }}
+    {{- if not $anchor }}
+    carbon-aware: "true" # the region-scheduler moves Deployments with this label
+    {{- end }}
+spec:
+  replicas: {{ if $anchor }}1{{ else }}{{ $.Values.replicas }}{{ end }}
+  strategy:
+    type: RollingUpdate # new pods Ready before old ones stop (region move, upgrade)
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "attendance-service.podLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $component }}
+  template:
+    metadata:
+      labels:
+        {{- include "attendance-service.podLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $component }}
+    spec:
+      {{- if $anchor }}
+      # The anchor stays in its region whatever the carbon or the price (decision 037).
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: region
+                    operator: In
+                    values: [{{ $.Values.anchor.region | quote }}]
+      {{- else }}
+      # No nodeSelector / affinity: set only by the region-scheduler (rule 6).
+      {{- end }}
+      automountServiceAccountToken: false # this service never talks to the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: {{ $.Chart.Name }}
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $.Values.port }}
+          env:
+            - name: PORT
+              value: {{ $.Values.port | quote }}
+            {{- include "attendance-service.databaseEnv" $ | nindent 12 }}
+            - name: QR_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.qrKey.secret }}
+                  key: key
+            - name: ROTATE_SECONDS
+              value: {{ $.Values.rotateSeconds | quote }}
+            - name: SESSION_MINUTES
+              value: {{ $.Values.sessionMinutes | quote }}
+            - name: AUTH_SERVICE_URL
+              value: {{ $.Values.auth.url | quote }}
+            - name: SCHEDULE_SERVICE_URL
+              value: {{ $.Values.schedule.url | quote }}
+            - name: CURRICULUM_SERVICE_URL
+              value: {{ $.Values.curriculum.url | quote }}
+            - name: SERVICE_TIMEOUT
+              value: {{ $.Values.timeoutSeconds | quote }}
+          # Keep serving 5 s after "stop" while Service routing drops this pod,
+          # otherwise requests in flight fail during a region move.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # Ready only while the database answers; a database outage stops traffic
+          # but does not restart the pod (liveness ignores the database).
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+{{- end }}

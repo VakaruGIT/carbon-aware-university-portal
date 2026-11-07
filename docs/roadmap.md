@@ -57,12 +57,12 @@ for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 3 — critical portal services
 
-| #   | Step                     | Notes                                                                                            | Status |
-| --- | ------------------------ | ------------------------------------------------------------------------------------------------ | ------ |
-| 31  | attendance-service       | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038 | done   |
-| 32  | attendance-service chart | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037 | todo   |
-| 33  | Teacher UI: attendance   | open a session, show the rotating QR, live check-in count (Andrei)                               | todo   |
-| 34  | Student UI: check-in     | scan the QR with the camera, check in, own attendance list (Andrei)                              | todo   |
+| #   | Step                     | Notes                                                                                            | Status      |
+| --- | ------------------------ | ------------------------------------------------------------------------------------------------ | ----------- |
+| 31  | attendance-service       | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038 | done        |
+| 32  | attendance-service chart | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037 | in progress |
+| 33  | Teacher UI: attendance   | open a session, show the rotating QR, live check-in count (Andrei)                               | todo        |
+| 34  | Student UI: check-in     | scan the QR with the camera, check in, own attendance list (Andrei)                              | todo        |
 
 Later (not planned yet): richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,

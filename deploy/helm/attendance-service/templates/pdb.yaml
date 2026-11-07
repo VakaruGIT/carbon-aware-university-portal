@@ -1,0 +1,12 @@
+{{- /* Decision 037: a node drain never takes the last pod of the critical service. */}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Chart.Name }}
+  labels:
+    {{- include "attendance-service.podLabels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "attendance-service.podLabels" . | nindent 6 }}
