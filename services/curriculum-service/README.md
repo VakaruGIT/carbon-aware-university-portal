@@ -46,13 +46,21 @@ Routes: `app/routes/` (one file per collection). Decision 017: JSON, `snake_case
 | `GET`   | `/courses`, `/courses/{id}`                                   | list (`?semester_id=`, `?teacher_id=`, `?subject_id=`), read                                                                                               | any login |
 | `POST`  | `/courses`                                                    | create (teacher checked in people-service)                                                                                                                 | admin     |
 | `PATCH` | `/courses/{id}`                                               | change `teacher_id` (`409` while the course has classes)                                                                                                   | admin     |
-| `GET`   | `/programme-enrolments`, `/programme-enrolments/{student_id}` | list (`?programme_id=`, `?semester_number=`), read                                                                                                         | any login |
+| `GET`   | `/programme-enrolments`, `/programme-enrolments/{student_id}` | list (`?programme_id=`, `?semester_number=`), read                                                                                                         | own data  |
 | `POST`  | `/programme-enrolments`                                       | put a student into a programme and semester number                                                                                                         | admin     |
 | `PATCH` | `/programme-enrolments/{student_id}`                          | change the semester number (or programme)                                                                                                                  | admin     |
-| `GET`   | `/course-enrolments`, `/course-enrolments/{id}`               | list (`?course_id=`, `?student_id=`), read                                                                                                                 | any login |
-| `GET`   | `/students/{student_id}/overview`                             | programme, semester number, current semester, its courses with subject and `teacher_id` (decision 035); `?semester_id=`; `404` without programme enrolment | any login |
+| `GET`   | `/course-enrolments`, `/course-enrolments/{id}`               | list (`?course_id=`, `?student_id=`), read                                                                                                                 | own data  |
+| `GET`   | `/students/{student_id}/overview`                             | programme, semester number, current semester, its courses with subject and `teacher_id` (decision 035); `?semester_id=`; `404` without programme enrolment | own data  |
 | `POST`  | `/course-enrolments`                                          | enrol a student in a course (strict rule below)                                                                                                            | admin     |
 | `GET`   | `/health`, `/ready`, `/metrics`                               | liveness, database check, Prometheus                                                                                                                       | —         |
+
+**Own data** (Who column, [decision 036](../../docs/decisions/036-students-read-own-data.md)). For
+role `student` (the token's `person_id` is the own id): a programme enrolment or overview of
+another student → `403`, checked before the database is read; a course enrolment of another
+student → `403` (unknown id → `404`); lists of programme and course enrolments hold only the own
+rows, whatever filters are sent. A student token without `person_id` gets `403` and empty lists.
+Programmes, subjects, semesters and courses stay readable for any login. Helpers
+`check_own_student` and `own_student_filter` in `app/auth.py`.
 
 Not yet: deleting course enrolments, enrolment by the course's teacher, self-enrolment, capacity;
 a programme change keeps the course enrolments made before it.
@@ -159,8 +167,9 @@ None in the service (decision 030). `make seed` creates 10 programmes, 300 subje
 | courses API           | create, read, filter by teacher and semester; `course_exists`; `unknown_subject` / `unknown_semester`; unknown course on `PATCH` → `404`                                                                                                       | done    |
 | catalogue API         | programmes, subjects, semesters: create and read; filters and paging; `409` for a used code or name ignoring case; `unknown_programme`; impossible values `422`                                                                                | done    |
 | semester bounds       | subject and programme enrolment semester number outside the programme → `422`, also on `PATCH`                                                                                                                                                 | done    |
-| student overview      | own courses of the current semester with subjects; current-semester rule (first and last day, between, after, before all); `?semester_id=`, unknown → `422`; no programme enrolment → `404`; no semester → `null`; any login, no token → `401` | done    |
+| student overview      | own courses of the current semester with subjects; current-semester rule (first and last day, between, after, before all); `?semester_id=`, unknown → `422`; no programme enrolment → `404`; no semester → `null`; own/staff, no token → `401` | done    |
 | roles                 | student and teacher writes → `403`, reads for any login, no token → `401`                                                                                                                                                                      | done    |
+| own data              | student: own programme enrolment, course enrolment, overview `200`; another student's `403` (also unknown ids); lists only own rows, also with `?student_id=<other>`; no `person_id` → `403` / empty; teacher, admin read all                  | done    |
 | chart                 | carbon-aware without placement fields, migration Job on the platform node, only `postgres-curriculum` read                                                                                                                                     | planned |
 
 ## Done when (tested locally before merge)

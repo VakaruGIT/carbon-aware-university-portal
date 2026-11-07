@@ -3,12 +3,13 @@ from this service in one read. Docs: services/curriculum-service/README.md -> AP
 
 import uuid
 from datetime import UTC, date, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import require_login
+from app.auth import Principal, check_own_student, require_login
 from app.crud import get_or_404
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
@@ -36,12 +37,16 @@ def current_semester(session: Session, day: date) -> Semester | None:
     return semesters[-1] if semesters else None
 
 
-@router.get(
-    "/{student_id}/overview", response_model=OverviewOut, dependencies=[Depends(require_login)]
-)
-def overview(student_id: uuid.UUID, session: SessionDep, semester_id: uuid.UUID | None = None):
+@router.get("/{student_id}/overview", response_model=OverviewOut)
+def overview(
+    student_id: uuid.UUID,
+    session: SessionDep,
+    user: Annotated[Principal, Depends(require_login)],
+    semester_id: uuid.UUID | None = None,
+):
     """Programme, semester number, the current (or given) semester and the student's courses in
-    it, each with its subject. Any login may read it, like every read (decision 035 trade-off)."""
+    it, each with its subject. A student reads only their own (decision 036)."""
+    check_own_student(user, student_id)  # before the database: same 403 for unknown ids
     enrolment = get_or_404(
         session, ProgrammeEnrolment, student_id, "programme enrolment for student"
     )

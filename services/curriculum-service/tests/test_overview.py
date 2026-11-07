@@ -123,9 +123,10 @@ def test_without_any_semester_semester_is_null(client, others):
     assert (body["semester"], body["courses"]) == (None, [])
 
 
-def test_every_login_may_read_it_but_not_without_a_token(client, raw_client, school):
+def test_the_student_may_read_it_but_not_without_a_token(client, raw_client, school):
     path = f"/students/{school['student']}/overview"
-    client.headers["Authorization"] = f"Bearer {make_token('student')}"
+    own = make_token("student", person_id=school["student"])  # others: test_own_data.py (036)
+    client.headers["Authorization"] = f"Bearer {own}"
     assert client.get(path).status_code == 200
     del raw_client.headers["Authorization"]
     assert raw_client.get(path).status_code == 401

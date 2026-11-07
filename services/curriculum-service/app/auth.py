@@ -198,5 +198,20 @@ def require_role(*roles: Role) -> Callable[..., Principal]:
     return check
 
 
+# Decision 036: a student reads only their own personal data; teacher and admin read any.
+def check_own_student(user: Principal, student_id: uuid.UUID) -> None:
+    """403 when a student asks for another student's data (or has no `person_id`)."""
+    if user.role == Role.STUDENT and user.person_id != student_id:
+        raise ApiError(ErrorType.FORBIDDEN, 403, "Your role may not do this.")
+
+
+def own_student_filter(user: Principal) -> list[uuid.UUID] | None:
+    """The student ids a list may show: None = all (teacher, admin); for a student only the own
+    id, or no id at all when the token has no `person_id`."""
+    if user.role != Role.STUDENT:
+        return None
+    return [user.person_id] if user.person_id else []
+
+
 # Decision 031: every write of this service is admin only.
 ADMINS = require_role(Role.ADMIN)

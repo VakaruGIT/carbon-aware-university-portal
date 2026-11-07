@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
-from app.auth import ADMINS, require_login
+from app.auth import ADMINS, Principal, check_own_student, own_student_filter, require_login
 from app.crud import commit, get_or_404, page
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
@@ -15,6 +15,7 @@ from app.models import Course, CourseEnrolment, ProgrammeEnrolment, Subject
 from app.schemas import CourseEnrolmentIn, CourseEnrolmentOut, Page
 
 router = APIRouter(prefix="/course-enrolments", tags=["course enrolments"])
+Reader = Annotated[Principal, Depends(require_login)]
 
 
 def check_rule(session: Session, student_id: uuid.UUID, course_id: uuid.UUID) -> None:
@@ -40,9 +41,10 @@ def check_rule(session: Session, student_id: uuid.UUID, course_id: uuid.UUID) ->
         raise ApiError(ErrorType.WRONG_SEMESTER_NUMBER, 422, detail)
 
 
-@router.get("", response_model=Page[CourseEnrolmentOut], dependencies=[Depends(require_login)])
+@router.get("", response_model=Page[CourseEnrolmentOut])
 def list_course_enrolments(
     session: SessionDep,
+    user: Reader,
     course_id: uuid.UUID | None = None,
     student_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -50,6 +52,8 @@ def list_course_enrolments(
 ):
     filters = {CourseEnrolment.course_id: course_id, CourseEnrolment.student_id: student_id}
     conditions = [column == value for column, value in filters.items() if value is not None]
+    if (own := own_student_filter(user)) is not None:  # a student sees only their rows (036)
+        conditions.append(CourseEnrolment.student_id.in_(own))
     order = CourseEnrolment.created_at
     rows, total = page(session, CourseEnrolment, order, limit, offset, *conditions)
     return Page(items=rows, total=total, limit=limit, offset=offset)
@@ -65,8 +69,8 @@ def create_course_enrolment(body: CourseEnrolmentIn, response: Response, session
     return enrolment
 
 
-@router.get(
-    "/{enrolment_id}", response_model=CourseEnrolmentOut, dependencies=[Depends(require_login)]
-)
-def read_course_enrolment(enrolment_id: uuid.UUID, session: SessionDep):
-    return get_or_404(session, CourseEnrolment, enrolment_id, "course enrolment")
+@router.get("/{enrolment_id}", response_model=CourseEnrolmentOut)
+def read_course_enrolment(enrolment_id: uuid.UUID, session: SessionDep, user: Reader):
+    enrolment = get_or_404(session, CourseEnrolment, enrolment_id, "course enrolment")
+    check_own_student(user, enrolment.student_id)  # the path holds no student id (036)
+    return enrolment

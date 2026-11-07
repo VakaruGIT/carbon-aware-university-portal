@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.auth import ADMINS, Principal, require_login
+from app.auth import ADMINS, Principal, check_own_student, own_student_filter, require_login
 from app.clients import Person, check_person
 from app.crud import check_semester_number, commit, get_or_404, page, programme_or_422
 from app.db import SessionDep
@@ -20,11 +20,13 @@ from app.schemas import (
 
 router = APIRouter(prefix="/programme-enrolments", tags=["programme enrolments"])
 Admin = Annotated[Principal, Depends(ADMINS)]
+Reader = Annotated[Principal, Depends(require_login)]
 
 
-@router.get("", response_model=Page[ProgrammeEnrolmentOut], dependencies=[Depends(require_login)])
+@router.get("", response_model=Page[ProgrammeEnrolmentOut])
 def list_programme_enrolments(
     session: SessionDep,
+    user: Reader,
     programme_id: uuid.UUID | None = None,
     semester_number: Annotated[int | None, Query(ge=1)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -35,6 +37,8 @@ def list_programme_enrolments(
         ProgrammeEnrolment.semester_number: semester_number,
     }
     conditions = [column == value for column, value in filters.items() if value is not None]
+    if (own := own_student_filter(user)) is not None:  # a student sees only their row (036)
+        conditions.append(ProgrammeEnrolment.student_id.in_(own))
     order = ProgrammeEnrolment.created_at
     rows, total = page(session, ProgrammeEnrolment, order, limit, offset, *conditions)
     return Page(items=rows, total=total, limit=limit, offset=offset)
@@ -54,10 +58,9 @@ def create_programme_enrolment(
     return enrolment
 
 
-@router.get(
-    "/{student_id}", response_model=ProgrammeEnrolmentOut, dependencies=[Depends(require_login)]
-)
-def read_programme_enrolment(student_id: uuid.UUID, session: SessionDep):
+@router.get("/{student_id}", response_model=ProgrammeEnrolmentOut)
+def read_programme_enrolment(student_id: uuid.UUID, session: SessionDep, user: Reader):
+    check_own_student(user, student_id)  # before the database: same 403 for unknown ids (036)
     return get_or_404(session, ProgrammeEnrolment, student_id, "programme enrolment for student")
 
 
