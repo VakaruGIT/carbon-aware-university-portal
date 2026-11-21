@@ -18,6 +18,7 @@ Every student and teacher has a different full name and the e-mail
 | programme enrolments |     300 | 40 per bachelor, 20 per master programme, semester number 1                                                                      |
 | course enrolments    |   1 800 | every student in the 6 courses of their programme's semester number 1 (strict rule)                                              |
 | logins               |     333 | auth-service `POST /users`: every student and teacher (linked by `person_id`) + 3 admins                                         |
+| past sessions        |     720 | attendance-service `POST /history`: every class in the 6 full weeks before this one (decision 042)                               |
 
 **Curriculum** (decision 031). 30 semester-1 subject names: 10 are taught in 3 programmes, 10 in
 2, 10 in one (`FIRST_SEMESTER` in `files/seed.py`). Teacher _i_ teaches name _i_ in every programme
@@ -30,6 +31,14 @@ Friday. Each course gets 2 sessions on different days; busiest teachers are plac
 session on the day where its programme has the fewest so far, then in the first free room. A
 student has 12 sessions a week, 2 or 3 a day. schedule-service copies the teacher from the course
 and refuses a clash with `409`.
+
+**Past attendance** (decision 042), for the AI scan. Most students attend 80–95% (their own rate)
+and check in 0–4 minutes late. Every 25th student (index 7, 32, 57 …) gets a planted pattern, in
+turn: **fade-out** (95%, then 10% in the last 2 weeks), **weekday** (never on the weekday of their
+first class), **streak** (misses every session of their first course in the last 2 weeks),
+**late** (9–13 minutes late): 3 of each, 12 of 300. Draws are seeded by e-mail, date and start
+time, so every run plans the same. `make seed` turns on `historyImport` of the attendance-service
+chart before the Job and off after it (one rollout each); a second run sends nothing.
 
 Everything goes **through the service APIs**, logged in as the first admin (rule 2: no script
 writes into another service's database). A one-shot Job runs `files/seed.py` (Python standard
@@ -73,14 +82,15 @@ Exit codes of the script: `0` all done, `1` some items failed (listed in the log
 
 ## Settings (`values.yaml`)
 
-| Value             | Default                 | Meaning                                                                                           |
-| ----------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
-| `counts.*`        | 300 / 30 / 3 / 20       | students, teachers, admins, rooms (classes: 2 per course)                                         |
-| `services.*`      | `http://<service>:8000` | cluster addresses of auth, people, schedule, curriculum (not the gateway: `/users` is not public) |
-| `secrets.admin`   | `auth-admin`            | first admin login (`make auth-secrets`)                                                           |
-| `secrets.seed`    | `seed-users`            | the one seed password (`make seed` creates it)                                                    |
-| `resetPasswords`  | `false`                 | set by `SEED_PASSWORD=`: existing seed logins get the new password                                |
-| `deadlineSeconds` | `900`                   | the Job never runs longer                                                                         |
+| Value                 | Default                 | Meaning                                                                                                       |
+| --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `counts.*`            | 300 / 30 / 3 / 20       | students, teachers, admins, rooms (classes: 2 per course)                                                     |
+| `counts.historyWeeks` | `6`                     | past weeks of attendance (decision 042); `0` = none                                                           |
+| `services.*`          | `http://<service>:8000` | cluster addresses of auth, people, schedule, curriculum, attendance (not the gateway: `/users` is not public) |
+| `secrets.admin`       | `auth-admin`            | first admin login (`make auth-secrets`)                                                                       |
+| `secrets.seed`        | `seed-users`            | the one seed password (`make seed` creates it)                                                                |
+| `resetPasswords`      | `false`                 | set by `SEED_PASSWORD=`: existing seed logins get the new password                                            |
+| `deadlineSeconds`     | `900`                   | the Job never runs longer                                                                                     |
 
 More users: `helm upgrade seed deploy/helm/seed -n carbon-portal --set counts.students=1000 ...`.
 With fewer than 10 rooms the sessions do not fit (10 programmes at the same time): the seed stops before any write.
@@ -105,7 +115,9 @@ With fewer than 10 rooms the sessions do not fit (10 programmes at the same time
 run, no duplicate e-mails, sessions never clash for a room, a teacher or a programme (2 per course, on different days), complete curricula with unique codes, 10 / 10 / 10
 teachers with 3 / 2 / 1 courses, 40 / 20 students per programme, every course enrolment accepted
 by the strict rule, `409` counts as "already there" and is not
-retried, a full run then a second run that sends nothing, wrong admin password stops before any
+retried, 720 past sessions inside the session time, the planted patterns stand out and normal
+students attend 60–100%, the same history plan on every run, import off is reported and the rest
+stays, a full run then a second run that sends nothing, wrong admin password stops before any
 write, an expired token logs in again, the chart runs non-root on the platform node with both
 Secrets and the ConfigMap holds the same script.
 

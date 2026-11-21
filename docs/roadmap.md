@@ -57,19 +57,19 @@ for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 3 — critical portal services
 
-| #   | Step                          | Notes                                                                                                                   | Status      |
-| --- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 31  | attendance-service            | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038                        | done        |
-| 32  | attendance-service chart      | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037                        | done        |
-| 33  | Teacher UI: attendance        | open a session, show the rotating QR, live check-in count (Andrei), decision 039                                        | done        |
-| 34  | Student UI: check-in          | QR link, `/check-in` page (login then check-in), login kept across tabs (Andrei), decision 040                          | done        |
-| 35  | Phone test mode               | `make phone`: sslip.io hosts, port-forward on the Wi-Fi while it runs (Andrei), decision 040                            | done        |
-| 36  | Check-in names, teacher scope | present / missing names on the teacher screen; teachers read only their sessions' check-ins (Andrei), decision 041      | done        |
-| 37  | AI: anomaly-service docs      | decision 042, service README, spec L4, UC10 (Andrei)                                                                    | done        |
-| 38  | Attendance history            | attendance-service `GET /records`, `POST /history`; `make seed` adds 6 past weeks (Andrei), decision 042                | in progress |
-| 39  | anomaly-service               | night loop, features, Isolation Forest, Groq reason with template fallback, API, vital tests (Andrei), decision 042     | todo        |
-| 40  | anomaly-service chart         | carbon-aware Deployment, database `anomaly`, Secret `groq-api`, gateway `/api/anomaly`, diagrams (Andrei), decision 042 | todo        |
-| 41  | Teacher UI: warnings          | Warnings tab: flagged students of own courses with the reason (Andrei), decision 042                                    | todo        |
+| #   | Step                          | Notes                                                                                                                   | Status |
+| --- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------ |
+| 31  | attendance-service            | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038                        | done   |
+| 32  | attendance-service chart      | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037                        | done   |
+| 33  | Teacher UI: attendance        | open a session, show the rotating QR, live check-in count (Andrei), decision 039                                        | done   |
+| 34  | Student UI: check-in          | QR link, `/check-in` page (login then check-in), login kept across tabs (Andrei), decision 040                          | done   |
+| 35  | Phone test mode               | `make phone`: sslip.io hosts, port-forward on the Wi-Fi while it runs (Andrei), decision 040                            | done   |
+| 36  | Check-in names, teacher scope | present / missing names on the teacher screen; teachers read only their sessions' check-ins (Andrei), decision 041      | done   |
+| 37  | AI: anomaly-service docs      | decision 042, service README, spec L4, UC10 (Andrei)                                                                    | done   |
+| 38  | Attendance history            | attendance-service `GET /records`, `POST /history`; `make seed` adds 6 past weeks (Andrei), decision 042                | done   |
+| 39  | anomaly-service               | night loop, features, Isolation Forest, Groq reason with template fallback, API, vital tests (Andrei), decision 042     | todo   |
+| 40  | anomaly-service chart         | carbon-aware Deployment, database `anomaly`, Secret `groq-api`, gateway `/api/anomaly`, diagrams (Andrei), decision 042 | todo   |
+| 41  | Teacher UI: warnings          | Warnings tab: flagged students of own courses with the reason (Andrei), decision 042                                    | todo   |
 
 Later (not planned yet): richer UIs,
 RabbitMQ, alarm-service, scheduling-service, notification-service,

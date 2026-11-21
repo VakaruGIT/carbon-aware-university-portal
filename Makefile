@@ -34,7 +34,7 @@ M := "$(MAKE)" --no-print-directory
 PHONE_PORT := 9443
 PHONE_IP ?=
 comma := ,
-# Upgrade release $(1) with its last values plus --set $(2) (used by make phone / phone-off).
+# Upgrade release $(1) with its last values plus --set $(2) (used by make phone / phone-off / seed).
 helm_hosts = helm upgrade $(1) deploy/helm/$(1) --kube-context $(KUBE_CONTEXT) -n $(NAMESPACE) \
 	--reuse-values --set "$(2)" --wait --timeout 2m >/dev/null
 # Shell test: is Helm release $(1) installed in namespace $(2)? Used by `make up` to skip it.
@@ -110,13 +110,17 @@ seed: ## Add many test users of every role with logins (about a minute). SEED_PA
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic seed-users \
 			--from-literal=password=$$(openssl rand -hex 12) >/dev/null; \
 	fi
+	@# Decision 042: attendance-service takes past sessions only while the seed runs.
+	@$(call helm_hosts,attendance-service,historyImport=true) || \
+		echo "attendance-service not installed: the seed adds no attendance history"
 	@echo "Seeding through the service APIs, one login after the other (about a minute) ..."
 	@# --reset-values: without it Helm would keep resetPasswords=true from the last run.
 	@helm upgrade --install seed deploy/helm/seed \
 		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 20m \
 		--reset-values --set resetPasswords=$(if $(SEED_PASSWORD),true,false) >/dev/null; \
 		status=$$?; \
-		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=14; \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=15; \
+		$(call helm_hosts,attendance-service,historyImport=false) 2>/dev/null || true; \
 		if [ -n "$(SEED_PASSWORD)" ]; then \
 			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) patch secret auth-admin \
 				-p "{\"stringData\":{\"password\":\"$$SEED_PASSWORD\"}}" >/dev/null && \

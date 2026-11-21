@@ -3,6 +3,7 @@
 import importlib.util
 import uuid
 from collections import Counter
+from datetime import date, datetime
 from urllib.parse import urlsplit
 
 import pytest
@@ -16,10 +17,13 @@ _spec.loader.exec_module(seed)
 
 AUTH, PEOPLE, CLASS = "http://auth", "http://people", "http://class"
 CURRICULUM = "http://curriculum"
+ATTENDANCE = "http://attendance"
 ADMIN = ("admin@example.com", "admin-password-1")
+TODAY = date(2026, 11, 21)  # a Saturday: the 6 past weeks start on Monday 2026-10-05
 
 
 def settings(password: str = "seed-password-1", **options) -> "seed.Settings":
+    options = {"attendance_url": ATTENDANCE, "today": TODAY, **options}
     return seed.Settings(AUTH, PEOPLE, CLASS, *ADMIN, password, CURRICULUM, **options)
 
 
@@ -47,9 +51,11 @@ class FakeServices:
             "teachers": [],
             "rooms": [],
             "classes": [],
+            "sessions": [],  # attendance-service: past sessions from POST /history
             **{table: [] for table in KEYS},
         }
         self.fail = fail
+        self.history_import = True  # ALLOW_HISTORY_IMPORT of attendance-service
         self.admin_password = ADMIN[1]
         self.patched: list[str] = []  # e-mails, in the order their password was changed
         self.posts = Counter()
@@ -76,6 +82,8 @@ class FakeServices:
             if row["email"] == ADMIN[0]:
                 self.admin_password = body["password"]
             return 200, row
+        if path == "history":
+            return self.import_history(body)
         rows = self.tables[path]
         if method == "GET":
             query = dict(p.split("=") for p in parts.query.split("&"))
@@ -101,6 +109,22 @@ class FakeServices:
         row = {**body, "id": str(uuid.uuid4())}
         rows.append(row)
         return 201, row
+
+    def import_history(self, body: dict) -> tuple[int, object]:
+        """attendance-service POST /history: off by default, at most 50, skips known ones."""
+        self.posts["history"] += 1
+        if not self.history_import:
+            return 403, {"type": "history_import_off"}
+        assert 1 <= len(body["sessions"]) <= 50
+        known = {(s["class_id"], s["opened_at"]) for s in self.tables["sessions"]}
+        added = 0
+        for past in body["sessions"]:
+            roster = set(past["roster"])
+            assert all(c["student_id"] in roster for c in past["check_ins"])
+            if (past["class_id"], past["opened_at"]) not in known:
+                self.tables["sessions"].append({**past, "id": str(uuid.uuid4())})
+                added += 1
+        return 201, {"added": added, "existing": len(body["sessions"]) - added}
 
     def as_class(self, body: dict) -> dict | None:
         """schedule-service copies teacher and semester from the course (decision 032)."""
@@ -206,6 +230,7 @@ def test_a_full_run_creates_everything_and_a_second_run_adds_nothing():
         seed.Kind.COURSE: 60,
         seed.Kind.PROGRAMME_ENROLMENT: 300,
         seed.Kind.COURSE_ENROLMENT: 1800,  # every one accepted by the strict rule
+        seed.Kind.HISTORY: 720,  # 120 classes x 6 past weeks (decision 042)
     }
     assert {kind: first[kind][seed.Outcome.ADDED] for kind in curriculum} == curriculum
     assert not any(c[seed.Outcome.FAILED] for c in first.values())
@@ -390,3 +415,105 @@ def test_same_subject_name_in_several_programmes_has_one_teacher():
         if plan.semester_number == 1:
             teacher_of.setdefault(plan.name, set()).add(plan.teacher)
     assert all(len(teachers) == 1 for teachers in teacher_of.values())
+
+
+# --- decision 042: past attendance for the AI scan ---
+
+
+def attendance(services: FakeServices) -> dict[str, list[tuple[datetime, str, str, int | None]]]:
+    """Per student e-mail: (opened_at, course_id, weekday, seconds late or None) per session."""
+    email_of = {s["id"]: s["email"] for s in services.tables["students"]}
+    result: dict[str, list] = {}
+    for past in services.tables["sessions"]:
+        opened = datetime.fromisoformat(past["opened_at"])
+        present = {
+            c["student_id"]: (datetime.fromisoformat(c["checked_at"]) - opened).seconds
+            for c in past["check_ins"]
+        }
+        for student in past["roster"]:
+            row = (opened, past["course_id"], opened.strftime("%A").lower(), present.get(student))
+            result.setdefault(email_of[student], []).append(row)
+    return result
+
+
+def rate(rows: list) -> float:
+    return sum(r[3] is not None for r in rows) / len(rows)
+
+
+def test_history_has_six_past_weeks_inside_the_session_time():
+    services = FakeServices()
+    seed.run(settings(), services)
+    opened = sorted({datetime.fromisoformat(s["opened_at"]) for s in services.tables["sessions"]})
+    assert opened[0].date() == date(2026, 10, 5) and opened[-1].date() < date(2026, 11, 16)
+    assert all(t.tzinfo is not None for t in opened)
+    lateness = [r[3] for rows in attendance(services).values() for r in rows if r[3] is not None]
+    assert 0 <= min(lateness) and max(lateness) < seed.SESSION_MINUTES * 60
+
+
+def test_planted_patterns_stand_out_and_the_rest_attend_well():
+    services = FakeServices()
+    seed.run(settings(), services)
+    rows = attendance(services)
+    students = seed.students(300)
+    recent = datetime(2026, 11, 2, tzinfo=opened_zone(services))  # the last 2 weeks start here
+    seen = Counter()
+    for index, person in enumerate(students):
+        mine = rows[person.email]
+        pattern = seed.pattern_of(index)
+        seen[pattern] += 1
+        if pattern == seed.Pattern.NORMAL:
+            assert 0.6 <= rate(mine) <= 1.0, person.email
+        elif pattern == seed.Pattern.FADE_OUT:
+            assert rate([r for r in mine if r[0] >= recent]) < 0.35
+            assert rate([r for r in mine if r[0] < recent]) > 0.8
+        elif pattern == seed.Pattern.WEEKDAY:
+            first = min(mine, key=lambda r: (seed.WEEKDAYS.index(r[2]), r[0].time()))[2]
+            assert rate([r for r in mine if r[2] == first]) == 0
+        elif pattern == seed.Pattern.STREAK:
+            assert any(rate([r for r in mine if r[1] == c and r[0] >= recent]) == 0
+                       for c in {r[1] for r in mine})  # fmt: skip
+        else:
+            late = [r[3] for r in mine if r[3] is not None]
+            assert sum(late) / len(late) >= 9 * 60
+    assert {p: seen[p] for p in seed.PLANTED} == {p: 3 for p in seed.PLANTED}  # 12 of 300
+
+
+def opened_zone(services: FakeServices):
+    return datetime.fromisoformat(services.tables["sessions"][0]["opened_at"]).tzinfo
+
+
+def test_history_plan_is_the_same_on_every_run():
+    first, second = FakeServices(), FakeServices()
+    seed.run(settings(), first)
+    seed.run(settings(), second)
+
+    def shape(services: FakeServices) -> list:
+        email_of = {s["id"]: s["email"] for s in services.tables["students"]}
+        return sorted(
+            (s["opened_at"], sorted(email_of[c["student_id"]] for c in s["check_ins"]))
+            for s in services.tables["sessions"]
+        )
+
+    assert shape(first) == shape(second)
+
+
+def test_import_off_is_reported_and_the_rest_of_the_seed_stands():
+    services = FakeServices()
+    services.history_import = False
+    report = seed.run(settings(), services)
+    assert report[seed.Kind.HISTORY][seed.Outcome.FAILED] == 720
+    assert services.posts["history"] == 1  # stops after the first refusal
+    assert report[seed.Kind.LOGIN][seed.Outcome.ADDED] == 333
+
+
+def test_no_history_when_weeks_is_zero():
+    services = FakeServices()
+    seed.run(settings(history_weeks=0), services)
+    assert services.posts["history"] == 0
+
+
+def test_chart_passes_the_attendance_settings():
+    (job,) = of_kind(render("seed"), "Job")
+    env = {e["name"]: e.get("value") for e in pod_spec(job)["containers"][0]["env"]}
+    assert env["ATTENDANCE_SERVICE_URL"] == "http://attendance-service:8000"
+    assert env["SEED_HISTORY_WEEKS"] == "6"

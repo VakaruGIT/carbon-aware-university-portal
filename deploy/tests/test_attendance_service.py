@@ -113,3 +113,14 @@ def test_probes_and_migration_hook(objects):
 def test_pods_do_not_get_a_kubernetes_api_token(objects):
     for item in [*of_kind(objects, "Deployment"), *of_kind(objects, "Job")]:
         assert pod_spec(item)["automountServiceAccountToken"] is False
+
+
+def test_history_import_is_off_unless_asked():
+    """Decision 042: POST /history is open only while make seed runs."""
+
+    def flag(*args) -> str:
+        env = container(deployments(render("attendance-service", *args))["attendance-service"])
+        return next(e["value"] for e in env["env"] if e["name"] == "ALLOW_HISTORY_IMPORT")
+
+    assert flag() == "false"
+    assert flag("--set", "historyImport=true") == "true"

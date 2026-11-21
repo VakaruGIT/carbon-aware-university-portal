@@ -47,6 +47,8 @@ spec:
               value: {{ .Values.services.schedule | quote }}
             - name: CURRICULUM_SERVICE_URL
               value: {{ .Values.services.curriculum | quote }}
+            - name: ATTENDANCE_SERVICE_URL
+              value: {{ .Values.services.attendance | quote }}
             - name: SEED_STUDENTS
               value: {{ .Values.counts.students | quote }}
             - name: SEED_TEACHERS
@@ -55,6 +57,8 @@ spec:
               value: {{ .Values.counts.admins | quote }}
             - name: SEED_ROOMS
               value: {{ .Values.counts.rooms | quote }}
+            - name: SEED_HISTORY_WEEKS
+              value: {{ .Values.counts.historyWeeks | quote }}
             - name: SEED_RESET_PASSWORDS
               value: {{ ternary "1" "0" .Values.resetPasswords | quote }}
             - name: AUTH_ADMIN_EMAIL

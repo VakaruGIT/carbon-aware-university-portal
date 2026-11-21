@@ -30,6 +30,7 @@ class ClassSession(Base):
         CheckConstraint("closes_at > opened_at", name="ck_sessions_times"),
         Index("ix_sessions_class_id", "class_id"),
         Index("ix_sessions_teacher_id", "teacher_id"),
+        Index("ix_sessions_opened_at", "opened_at"),  # GET /records reads by time (decision 042)
     )
 
     id: Mapped[uuid.UUID] = mapped_column(

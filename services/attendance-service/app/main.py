@@ -5,7 +5,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app import check_ins, config, errors, sessions
+from app import check_ins, config, errors, history, sessions
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
 from app.metrics import REQUESTS, UP
@@ -15,6 +15,7 @@ app = FastAPI(title="attendance-service")
 errors.install(app)
 app.include_router(sessions.router)
 app.include_router(check_ins.router)
+app.include_router(history.router)
 
 
 @app.middleware("http")
