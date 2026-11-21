@@ -42,7 +42,7 @@ workloads.
 
 ## Prerequisites
 
-k3d, kubectl, make — see [root README → Prerequisites](../../README.md#prerequisites).
+k3d, kubectl, make — see [setup → Prerequisites](../../docs/setup.md#prerequisites).
 
 ## Commands (Makefile)
 

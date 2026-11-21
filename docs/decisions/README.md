@@ -1,52 +1,82 @@
 # Architecture Decisions
 
-One file per decision: `NNN-short-title.md`. A decision is written **before** the code
-that implements it. Accepted decisions are never rewritten — a new decision
-supersedes the old one (set the old one's status to `Superseded by NNN`).
+One file per decision: `NNN-short-title.md`. A decision is written **before** the code that
+implements it. Accepted decisions are never rewritten — a new decision supersedes the old one (set
+the old one's status to `Superseded by NNN`). Each line below is the decision in one sentence; the
+file has the context, the alternatives and the trade-offs.
 
-| #   | Decision                                                                                                                | Status                                  |
-| --- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| 001 | [Microservices in one monorepo](001-microservices-monorepo.md)                                                          | Accepted                                |
-| 002 | [Python + FastAPI for services](002-python-fastapi.md)                                                                  | Accepted                                |
-| 003 | [Local k3d cluster, regions as node labels](003-k3d-regions-as-node-labels.md)                                          | Accepted                                |
-| 004 | [Helm for all deployments](004-helm.md)                                                                                 | Accepted                                |
-| 005 | [Energy-Charts as carbon and price source](005-energy-charts-data-source.md)                                            | Accepted                                |
-| 006 | [Region score and anti-flapping rules](006-region-score-anti-flapping.md)                                               | Accepted                                |
-| 007 | [Only stateless services move](007-stateless-moves-stateful-home.md)                                                    | Accepted, critical part replaced by 037 |
-| 008 | [Estimate energy from CPU usage instead of Kepler](008-energy-estimation-not-kepler.md)                                 | Accepted                                |
-| 009 | [GitHub Actions CI + self-hosted runner CD](009-ci-cd-github-actions.md)                                                | Accepted, branch flow replaced by 033   |
-| 010 | [RabbitMQ instead of Kafka](010-rabbitmq-not-kafka.md)                                                                  | Accepted                                |
-| 011 | [Plain Python scheduler loop, no CRD/KEDA yet](011-plain-scheduler-loop.md)                                             | Accepted                                |
-| 012 | [HTTP/REST (JSON) between services, not gRPC](012-http-rest-between-services.md)                                        | Accepted                                |
-| 013 | [One Postgres container, one database per service](013-postgres-one-instance-db-per-service.md)                         | Accepted                                |
-| 014 | [Monitoring: kube-prometheus-stack, persistent Prometheus](014-monitoring-stack.md)                                     | Accepted                                |
-| 015 | [PostgreSQL: own chart on the official image](015-postgres-own-chart.md)                                                | Accepted                                |
-| 016 | [Showcase page in the demo service](016-showcase-ui.md)                                                                 | Accepted                                |
-| 017 | [API conventions for the portal services](017-api-conventions.md)                                                       | Accepted                                |
-| 018 | [Data access: SQLAlchemy 2, psycopg 3, Alembic](018-data-access-sqlalchemy-alembic.md)                                  | Accepted                                |
-| 019 | [auth-service: RS256 JWT, stored refresh tokens, argon2id](019-auth-service-jwt.md)                                     | Accepted                                |
-| 020 | [CI: on PRs only changed services](020-ci-affected-services-only.md)                                                    | Superseded by 023                       |
-| 021 | [class-service (now schedule-service, 029): rooms and classes, teacher checked in people-service](021-class-service.md) | Accepted                                |
-| 022 | [Teacher UI: React + nginx, auth-service reached through the UI's own proxy](022-teacher-ui.md)                         | Accepted                                |
-| 023 | [CI: check and build web UIs next to the Python services](023-ci-node-uis.md)                                           | Accepted                                |
-| 024 | [Shared JWT check (`auth.py`) in people-service and class-service](024-shared-jwt-check.md)                             | Accepted, student reads changed by 036  |
-| 025 | [Gateway: Traefik Ingress routes `/api/<service>`, HTTPS at the edge](025-gateway.md)                                   | Accepted                                |
-| 026 | [Student UI: a copy of the Teacher UI, role settings in one file](026-student-ui.md)                                    | Accepted, pure-copy rule changed by 035 |
-| 027 | [`make seed`: many test users through the service APIs](027-make-seed.md)                                               | Accepted, password part replaced by 028 |
-| 028 | [Seed password chosen at seed time, existing seed logins reset](028-seed-password-choice.md)                            | Accepted                                |
-| 029 | [Rename class-service to schedule-service](029-schedule-service.md)                                                     | Accepted                                |
-| 030 | [One seed for the whole app, unique names, `@example.com`](030-one-seed.md)                                             | Accepted                                |
-| 031 | [curriculum-service: programmes, subjects, semesters, courses, enrolments](031-curriculum-service.md)                   | Accepted                                |
-| 032 | [schedule-service: classes belong to a course, no overlaps, 180-minute sessions](032-schedule-on-courses.md)            | Accepted                                |
-| 033 | [Squash merge into `main`](033-squash-merge.md)                                                                         | Accepted                                |
-| 034 | [Design system: RMO look, Tailwind v4 and shadcn/ui in the React UIs](034-design-system.md)                             | Accepted                                |
-| 035 | [Student pages: per-UI pages, one combined read per owning service](035-student-pages.md)                               | Accepted                                |
-| 036 | [Students read only their own records, enrolments and overview](036-students-read-own-data.md)                          | Accepted                                |
-| 037 | [Critical services: a pinned anchor Deployment next to the carbon-aware one](037-critical-anchor-deployment.md)         | Accepted                                |
-| 038 | [attendance-service: rotating HMAC-signed QR codes, roster copied at open](038-attendance-service.md)                   | Accepted, amended by 041                |
-| 039 | [Teacher attendance page: QR shown with `qrcode.react`, writes through the session](039-teacher-attendance-page.md)     | Accepted, amended by 041                |
-| 040 | [Student check-in: the QR holds a link, student login kept across tabs, phone test mode](040-student-check-in-page.md)  | Accepted                                |
-| 041 | [Check-in screen with names; teachers read only their own sessions' check-ins](041-check-in-names-and-teacher-scope.md) | Accepted                                |
+## Carbon-aware platform
+
+| #   | Decision                                                                                                                                                             | Status                         |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| 003 | [Regions are labelled nodes of one local k3d cluster](003-k3d-regions-as-node-labels.md), because real multi-region hardware is out of reach.                        | Accepted                       |
+| 005 | [Energy-Charts is the data source](005-energy-charts-data-source.md): one free API gives prices and the generation mix we compute carbon from.                       | Accepted                       |
+| 006 | [Regions are ranked by 70% carbon, 30% price](006-region-score-anti-flapping.md), and a move needs a clear gap and a minimum stay, so workloads do not flap.         | Accepted                       |
+| 007 | [Only stateless services move](007-stateless-moves-stateful-home.md); databases and other state stay in their home region.                                           | Accepted, critical part by 037 |
+| 008 | [Energy is estimated from CPU and memory use](008-energy-estimation-not-kepler.md), not measured with Kepler, which has no access to power sensors on k3d in Docker. | Accepted                       |
+| 011 | [The region-scheduler is a plain Python loop](011-plain-scheduler-loop.md), not a custom operator or KEDA: simple to read, test and explain.                         | Accepted                       |
+| 014 | [Monitoring is kube-prometheus-stack](014-monitoring-stack.md) on the platform node, with Prometheus data kept on a volume.                                          | Accepted                       |
+| 016 | [A showcase page in the demo service](016-showcase-ui.md) shows the regions on a map and lets the presenter force a move.                                            | Accepted                       |
+| 037 | [A critical service keeps a pinned copy](037-critical-anchor-deployment.md) next to its moving copy, so it always runs, whatever the carbon.                         | Accepted                       |
+
+## Structure and data
+
+| #   | Decision                                                                                                                                                           | Status   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 001 | [Microservices in one repository](001-microservices-monorepo.md): each piece can move on its own, and one repo keeps docs, code and deployment in sync.            | Accepted |
+| 002 | [Python 3.12 and FastAPI](002-python-fastapi.md) for the backend services, React for small UIs.                                                                    | Accepted |
+| 012 | [Services talk REST over HTTP with JSON](012-http-rest-between-services.md), not gRPC; asynchronous work goes through RabbitMQ.                                    | Accepted |
+| 010 | [RabbitMQ, not Kafka](010-rabbitmq-not-kafka.md), when the first asynchronous service arrives: far lighter for our message volume.                                 | Accepted |
+| 013 | [One PostgreSQL instance, one database and user per service](013-postgres-one-instance-db-per-service.md): each service owns its data at a fraction of the memory. | Accepted |
+| 015 | [PostgreSQL runs from our own small chart](015-postgres-own-chart.md) on the official image, instead of the Bitnami chart and its images.                          | Accepted |
+| 017 | [One set of API conventions](017-api-conventions.md) (JSON, errors, IDs, time, pagination) for every portal service.                                               | Accepted |
+| 018 | [SQLAlchemy 2, psycopg 3 and Alembic](018-data-access-sqlalchemy-alembic.md) for data access and migrations in every service.                                      | Accepted |
+
+## Portal services and UIs
+
+| #   | Decision                                                                                                                                                            | Status                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 021 | [class-service holds rooms and weekly classes](021-class-service.md) and checks the teacher through the people API.                                                 | Accepted, renamed by 029    |
+| 031 | [curriculum-service owns programmes, courses and enrolments](031-curriculum-service.md), so the enrolment rule is one local check.                                  | Accepted                    |
+| 032 | [Every class belongs to a course](032-schedule-on-courses.md); schedule-service copies the course's teacher and refuses room or teacher overlaps.                   | Accepted                    |
+| 038 | [attendance-service checks in with rotating signed QR codes](038-attendance-service.md) and copies the roster at session start, so check-in needs no other service. | Accepted, amended by 041    |
+| 022 | [The Teacher UI is a static React app behind nginx](022-teacher-ui.md), the template for the other UIs.                                                             | Accepted, proxy part by 025 |
+| 026 | [The Student UI is a copy of the Teacher UI](026-student-ui.md) with the role settings in one file.                                                                 | Accepted, changed by 035    |
+| 035 | [Student pages read from the owning service](035-student-pages.md): one combined read per service, no extra backend.                                                | Accepted                    |
+| 040 | [The QR code holds a link to the student portal](040-student-check-in-page.md), so a phone camera opens the check-in directly.                                      | Accepted                    |
+| 041 | [The teacher sees who is present and missing](041-check-in-names-and-teacher-scope.md), and reads only their own sessions' check-ins.                               | Accepted                    |
+
+## Security
+
+| #   | Decision                                                                                                                                  | Status                         |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| 019 | [auth-service issues signed tokens (RS256)](019-auth-service-jwt.md), stores refresh tokens hashed and passwords with argon2id.           | Accepted                       |
+| 024 | [Every service checks the token itself](024-shared-jwt-check.md) with a cached public key, so auth-service is not called on each request. | Accepted, student reads by 036 |
+| 025 | [One gateway with an allow-list of routes and HTTPS](025-gateway.md): only published `/api/<service>` paths are reachable from outside.   | Accepted                       |
+| 036 | [Students read only their own data](036-students-read-own-data.md); teachers and admins read what their role needs.                       | Accepted                       |
+
+## Delivery
+
+| #   | Decision                                                                                                                | Status                       |
+| --- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 004 | [Helm for every deployment](004-helm.md): our own chart per service, official charts for third-party parts.             | Accepted                     |
+| 009 | [CI on GitHub Actions, CD through a self-hosted runner](009-ci-cd-github-actions.md) that deploys to the local cluster. | Accepted, branch flow by 033 |
+| 020 | [CI checks only the services a pull request changes](020-ci-affected-services-only.md).                                 | Superseded by 023            |
+| 023 | [CI checks and builds web UIs next to the Python services](023-ci-node-uis.md), with the same changed-only rule.        | Accepted                     |
+
+## Project choices
+
+Small choices about how we work, kept for the record.
+
+| #   | Decision                                                                                                              | Status                    |
+| --- | --------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 027 | [`make seed` creates test users through the service APIs](027-make-seed.md).                                          | Accepted, password by 028 |
+| 028 | [The seed password is chosen at seed time](028-seed-password-choice.md); nothing is written to the repo.              | Accepted                  |
+| 029 | [class-service is renamed schedule-service](029-schedule-service.md), with no change in behaviour.                    | Accepted                  |
+| 030 | [`make seed` is the only source of test data](030-one-seed.md); services start empty.                                 | Accepted                  |
+| 033 | [Pull requests are squash-merged](033-squash-merge.md): one commit per PR on `main`.                                  | Accepted                  |
+| 034 | [The UIs share the RMO design system](034-design-system.md), built with Tailwind v4 and shadcn/ui.                    | Accepted                  |
+| 039 | [The teacher's attendance page draws the QR code in the browser](039-teacher-attendance-page.md) with `qrcode.react`. | Accepted, amended by 041  |
 
 ## Template
 

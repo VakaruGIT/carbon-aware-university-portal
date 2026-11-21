@@ -1,51 +1,42 @@
 @startuml component-platform
-title Components 2/2 — Carbon-aware platform (as built)
-skinparam componentStyle uml2
-skinparam packageStyle rectangle
+title Components 2/2 — Carbon-aware platform
 
-actor "Browser" as User
-[Traefik ingress] as ING
+!include rmo-style.iuml
 
-[demo + showcase\n(movable, carbon-aware=true)] as DEMO
+component "<color:#7A1F3D><&globe{scale=1.5}></color> Energy-Charts" as EC <<external>>
+component "<color:#7A1F3D><&bolt{scale=1.5}></color> carbon-service" as CS
+component "<color:#7A1F3D><&transfer{scale=1.5}></color> region-scheduler" as RS
+component "<color:#7A1F3D><&layers{scale=1.5}></color> Kubernetes" as K8S <<external>>
+component "<color:#7A1F3D><&people{scale=1.5}></color> Portal services" as PORTAL <<carbon-aware>>
+component "<color:#7A1F3D><&pulse{scale=1.5}></color> Prometheus" as PROM
+component "<color:#7A1F3D><&dashboard{scale=1.5}></color> Grafana" as GRAF
 
-' The trailing no-break spaces shift the title left, away from the grafana.localhost arrow.
-package "Home region              " {
-  [Grafana] as GRAF
-  [Prometheus] as PROM
-  [region-scheduler] as RS
-  () "/status" as IStatus
-  [carbon-service] as CS
-  () "/regions\n/override" as IRegions
-}
+() "Grid data" as IGrid
+() "Region scores" as IScores
+() "Kubernetes API" as IK8S
+() "Metrics" as IMetrics
 
-cloud "Energy-Charts API" as EC
-[Kubernetes API] as API
+EC -right- IGrid
+IGrid )-right- CS
+CS -right- IScores
+IScores )-right- RS
+RS -right-( IK8S
+IK8S -right- K8S
 
-User -down-> ING : HTTP
-ING -down-> DEMO : demo.localhost
-ING -down-> GRAF : grafana.localhost
+RS .down.> PORTAL : <<moves>>
 
-GRAF -down-> PROM : PromQL
-DEMO ..> PROM : move history
-DEMO ..> IStatus : placement
-DEMO ..> IRegions : region table,\nscenario buttons
+CS -down- IMetrics
+RS -down- IMetrics
+PORTAL -down- IMetrics
+IMetrics )-down- PROM
+GRAF .right.> PROM : <<reads>>
 
-RS -up- IStatus
-CS -up- IRegions
-RS ..> IRegions : read scores\n(every 60 s)
-PROM -down-> RS : scrape
-PROM -down-> CS : scrape
-
-CS -down-> EC : poll every 15 min
-RS -down-> API : patch
-
-note bottom of API
-  region-scheduler patches nodeAffinity:
-  moves demo and the portal services
-  (diagram 1/2) to the best region node.
-  Home region = platform node: its
-  components never move.
-  Prometheus also scrapes /metrics of
-  demo and the portal services.
-end note
+legend right
+  <b><color:#7A1F3D>Legend</color></b>
+  <color:#7A1F3D>●</color>—  provided interface
+  —(  required interface
+  - - ->  dependency
+  <color:#2E6B45>■</color>  <<carbon-aware>>: moved between regions
+  <color:#6B5664>■</color>  <<external>>: not built by us
+endlegend
 @enduml

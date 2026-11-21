@@ -5,7 +5,7 @@ project rules in [CLAUDE.md](../../CLAUDE.md), so a broken chart fails in CI ins
 the cluster. Same tools as the services: Python 3.12, uv, pytest, ruff.
 
 No cluster. Needs the `helm` binary (CI installs it; locally see the
-[root README](../../README.md#prerequisites)).
+[setup](../../docs/setup.md#prerequisites)).
 
 ## What is tested
 

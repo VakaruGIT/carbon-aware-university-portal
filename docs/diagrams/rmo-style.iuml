@@ -1,0 +1,103 @@
+' Shared diagram look: RMO design system (docs/design-system.md).
+' Include it with: !include rmo-style.iuml
+skinparam componentStyle uml2
+skinparam nodesep 70
+skinparam ranksep 60
+skinparam shadowing false
+skinparam roundCorner 14
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #2A1724
+skinparam backgroundColor #FBF8FA
+skinparam titleFontSize 22
+skinparam titleFontColor #7A1F3D
+skinparam ArrowColor #5E2A54
+skinparam ArrowThickness 1.4
+skinparam ArrowFontColor #5E2A54
+skinparam ArrowFontSize 12
+
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #7A1F3D
+  BorderThickness 1.6
+  FontSize 15
+  StereotypeFontColor #6B5664
+  BackgroundColor<<external>> #F4EEF2
+  BorderColor<<external>> #6B5664
+  BackgroundColor<<carbon-aware>> #E6F1EA
+  BorderColor<<carbon-aware>> #2E6B45
+  StereotypeFontColor<<carbon-aware>> #2E6B45
+}
+
+skinparam database {
+  BackgroundColor #F3E8F0
+  BorderColor #5E2A54
+  FontSize 12
+}
+
+skinparam interface {
+  BackgroundColor #7A1F3D
+  BorderColor #7A1F3D
+  FontColor #4A1F42
+  FontSize 13
+}
+
+skinparam legend {
+  BackgroundColor #F3E8F0
+  BorderColor #E6DAE2
+  FontSize 12
+}
+
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #5E2A54
+  BorderThickness 1.4
+  FontColor #4A1F42
+  FontSize 14
+  StereotypeFontColor #6B5664
+  BackgroundColor<<external>> #F4EEF2
+  BorderColor<<external>> #6B5664
+}
+
+skinparam component {
+  BackgroundColor<<pinned>> #FFF4E0
+  BorderColor<<pinned>> #8A5300
+  StereotypeFontColor<<pinned>> #8A5300
+}
+
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #7A1F3D
+  BorderThickness 1.4
+  FontSize 14
+  DiamondBackgroundColor #F3E8F0
+  DiamondBorderColor #5E2A54
+  DiamondFontColor #4A1F42
+  DiamondFontSize 13
+  StartColor #7A1F3D
+  EndColor #7A1F3D
+  BarColor #5E2A54
+}
+
+skinparam swimlane {
+  BorderColor #E6DAE2
+  BorderThickness 1.5
+  TitleFontColor #7A1F3D
+  TitleFontSize 15
+  Width same
+}
+
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #7A1F3D
+  BorderThickness 1.4
+  FontSize 14
+  StereotypeFontColor #6B5664
+}
+
+skinparam actor {
+  BackgroundColor #F3E8F0
+  BorderColor #5E2A54
+  FontColor #4A1F42
+  FontSize 14
+  StereotypeFontColor #6B5664
+}

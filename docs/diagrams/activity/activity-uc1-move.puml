@@ -1,0 +1,31 @@
+@startuml activity-uc1-move
+title UC1 — Move workloads to the cleanest region
+!include ../rmo-style.iuml
+
+|<color:#7A1F3D><&timer{scale=1.5}></color> Timer|
+start
+:Time for a new check;
+|<color:#7A1F3D><&bolt{scale=1.5}></color> carbon-service|
+if (Grid data source answers?) then (yes)
+  :Take the new carbon and price values;
+else (no)
+  :Keep the last known values;
+endif
+:Rank the regions by carbon and price;
+|<color:#7A1F3D><&transfer{scale=1.5}></color> region-scheduler|
+if (Scores available?) then (no)
+  :Make no move;
+  stop
+else (yes)
+endif
+if (Another region clearly better\nand minimum stay passed?) then (no)
+  :Keep the current placement;
+  stop
+else (yes)
+  :<color:#2E6B45><&check{scale=1.5}></color> Move the carbon-aware services\nto the best region;
+  |<color:#7A1F3D><&layers{scale=1.5}></color> Kubernetes|
+  :Start new pods in the best region;
+  :Stop the old pods once\nthe new ones are ready;
+  stop
+endif
+@enduml

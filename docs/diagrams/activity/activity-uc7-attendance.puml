@@ -1,0 +1,34 @@
+@startuml activity-uc7-attendance
+title UC7 — Take attendance with a QR code
+!include ../rmo-style.iuml
+
+|<color:#7A1F3D><&person{scale=1.5}></color> Teacher|
+start
+:Open a session for the class;
+|<color:#7A1F3D><&task{scale=1.5}></color> attendance-service|
+if (Caller teaches this class?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+else (yes)
+endif
+:Copy the course roster;
+:Show a QR code that keeps changing;
+|<color:#7A1F3D><&person{scale=1.5}></color> Student|
+:Scan the code and log in;
+|<color:#7A1F3D><&task{scale=1.5}></color> attendance-service|
+if (Code still valid?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse: scan again;
+  stop
+elseif (Session open and\nstudent on the roster?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+elseif (Already checked in?) then (yes)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse: already present;
+  stop
+else (no)
+  :<color:#2E6B45><&check{scale=1.5}></color> Store the check-in;
+endif
+|<color:#7A1F3D><&person{scale=1.5}></color> Teacher|
+:See who is present\nand who is missing;
+stop
+@enduml

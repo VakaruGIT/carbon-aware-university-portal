@@ -1,42 +1,66 @@
 @startuml deployment
-title Carbon-aware University Portal — Deployment (local k3d cluster)
-skinparam componentStyle rectangle
-skinparam nodesep 30
-skinparam ranksep 50
-
-actor "Browser" as User
-
-node "Developer PC (Docker Desktop), k3d cluster" {
-  [k3d load balancer\n127.0.0.1:8080 (http)\n127.0.0.1:8443 (https)] as LB
-  [Traefik ingress = gateway\n(pod in kube-system)\nHTTPS, /api routes] as ING
-
-  node "platform node (role=platform) — never moved" as P {
-    [region-scheduler] as RS
-    [carbon-service\n(polls Energy-Charts\nover the internet)] as CS
-    [Prometheus + Grafana] as MON
-    database "PostgreSQL" as PG
-  }
-
-  package "Region nodes" as R {
-    node "west (FR)\nregion=west" as W
-    node C [
-      <b>central (DE)</b>, region=central
-      best region now (example)
-      ----
-      carbon-aware pods: demo, teacher-ui,
-      auth-, people-, schedule-service
-    ]
-    node "south (ES)\nregion=south" as S
-  }
+title Deployment — local k3d cluster
+!include rmo-style.iuml
+skinparam nodesep 35
+skinparam ranksep 45
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #E6DAE2
+  RoundCorner 18
+  FontColor #7A1F3D
+  FontSize 15
 }
 
-User -down-> LB : https teacher.localhost\nhttp demo, grafana.localhost
-LB -down-> ING
-ING -down-> C : demo, teacher-ui,\n/api/auth, /api/people, /api/schedule
-ING -down-> MON : grafana
-RS -left-> CS : read scores
-RS -down-> C : place (nodeAffinity)
-C -[#grey,dashed]up-> PG : SQL
-W -[hidden]right-> C
-C -[hidden]right-> S
+rectangle "Users reach the portal" {
+  node "<color:#7A1F3D><&laptop{scale=1.5}></color> User device" as A_DEV <<device>> {
+    component "<color:#7A1F3D><&monitor{scale=1.5}></color> Browser" as A_BR
+  }
+  node "<color:#7A1F3D><&layers{scale=1.5}></color> k3d cluster" as A_K3D <<execution environment>> {
+    component "<color:#7A1F3D><&transfer{scale=1.5}></color> Load balancer" as A_LB
+    component "<color:#7A1F3D><&shield{scale=1.5}></color> Gateway (Traefik)" as A_GW
+    node "<color:#7A1F3D><&map-marker{scale=1.5}></color> best region node\n(central now)" as A_C {
+      component "<color:#7A1F3D><&people{scale=1.5}></color> Portal services, UIs, demo" as A_PORTAL <<carbon-aware>>
+    }
+    node "<color:#7A1F3D><&cog{scale=1.5}></color> platform node" as A_P {
+      component "<color:#7A1F3D><&dashboard{scale=1.5}></color> Prometheus + Grafana" as A_GRAF
+    }
+  }
+  A_BR -down- A_LB : HTTPS
+  A_LB -down- A_GW
+  A_GW -down- A_PORTAL : HTTP
+  A_GW -down- A_GRAF : HTTP
+}
+
+rectangle "Workloads move, data stays" {
+  node "<color:#7A1F3D><&layers{scale=1.5}></color> k3d cluster" as B_K3D <<execution environment>> {
+    node "<color:#7A1F3D><&map-marker{scale=1.5}></color> west\nregion=west" as B_W
+    node "<color:#7A1F3D><&map-marker{scale=1.5}></color> central\nregion=central" as B_C {
+      component "<color:#7A1F3D><&people{scale=1.5}></color> Portal services, UIs, demo" as B_PORTAL <<carbon-aware>>
+      component "<color:#7A1F3D><&pin{scale=1.5}></color> attendance anchor" as B_ANCHOR <<pinned>>
+    }
+    node "<color:#7A1F3D><&map-marker{scale=1.5}></color> south\nregion=south" as B_S
+    node "<color:#7A1F3D><&cog{scale=1.5}></color> platform node\nrole=platform" as B_P {
+      component "<color:#7A1F3D><&dashboard{scale=1.5}></color> Prometheus + Grafana" as B_MON
+      component "<color:#7A1F3D><&transfer{scale=1.5}></color> region-scheduler" as B_RS
+      database "<color:#7A1F3D><&hard-drive{scale=1.5}></color> PostgreSQL" as B_PG
+      component "<color:#7A1F3D><&bolt{scale=1.5}></color> carbon-service" as B_CS
+    }
+  }
+  node "<color:#7A1F3D><&globe{scale=1.5}></color> Energy-Charts" as B_EC <<external>>
+  B_W -[hidden]right- B_C
+  B_C -[hidden]right- B_S
+  B_PORTAL <.down. B_RS : <<moves>>
+  B_PORTAL -down- B_MON : HTTP (metrics)
+  B_PORTAL -down- B_PG : SQL
+  B_ANCHOR -down- B_PG : SQL
+  B_CS -down- B_EC : HTTPS
+}
+
+legend bottom
+  <b><color:#7A1F3D>Legend</color></b>
+  ——  communication path      - - ->  dependency
+  <color:#2E6B45>■</color>  <<carbon-aware>>: runs on the best region node, moved by region-scheduler
+  <color:#8A5300>■</color>  <<pinned>>: stays in its region (critical service)
+  <color:#6B5664>■</color>  <<external>>: not built by us
+endlegend
 @enduml

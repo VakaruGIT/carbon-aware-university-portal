@@ -1,0 +1,28 @@
+@startuml activity-uc13-enrol
+title UC13 — Enrol a student in a course
+!include ../rmo-style.iuml
+
+|<color:#7A1F3D><&person{scale=1.5}></color> Admin|
+start
+:Log in;
+:Choose a student and a course;
+|<color:#7A1F3D><&book{scale=1.5}></color> curriculum-service|
+if (Logged in as admin?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+elseif (Student enrolled\nin a programme?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+elseif (Course in that programme\nand current semester?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+elseif (Already enrolled?) then (yes)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+else (no)
+  :<color:#2E6B45><&check{scale=1.5}></color> Store the enrolment;
+endif
+|<color:#7A1F3D><&person{scale=1.5}></color> Student|
+:See the course's classes\nin their week;
+stop
+@enduml

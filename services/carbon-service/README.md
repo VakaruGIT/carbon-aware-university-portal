@@ -2,7 +2,7 @@
 
 Roadmap step 3. Decisions: [005 — Energy-Charts](../../docs/decisions/005-energy-charts-data-source.md),
 [006 — score and anti-flapping](../../docs/decisions/006-region-score-anti-flapping.md).
-Use cases: UC1–UC4 in [use-cases.md](../../docs/use-cases.md).
+Use case: UC1 in [use-cases.md](../../docs/use-cases.md).
 
 Tells the platform **which region has the cleanest and cheapest electricity right now**.
 It fetches live grid data for the 3 regions, computes carbon intensity and a score, and

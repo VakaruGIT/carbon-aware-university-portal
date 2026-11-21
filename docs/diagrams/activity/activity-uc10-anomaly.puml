@@ -1,0 +1,21 @@
+@startuml activity-uc10-anomaly
+title UC10 — Get warned about unusual attendance (AI, planned)
+!include ../rmo-style.iuml
+
+|<color:#7A1F3D><&timer{scale=1.5}></color> Timer|
+start
+:Night comes;
+|<color:#7A1F3D><&lightbulb{scale=1.5}></color> anomaly-service|
+repeat
+  :Check the region scores;
+repeat while (Electricity green enough?) is (no) not (yes)
+:Read attendance through\nthe attendance API;
+:Find unusual patterns\nwith the AI model;
+if (Students with unusual attendance?) then (yes)
+  :<color:#2E6B45><&check{scale=1.5}></color> Store a warning per student,\nwith the reason;
+else (no)
+endif
+|<color:#7A1F3D><&person{scale=1.5}></color> Teacher|
+:Open the warnings\nfor own courses;
+stop
+@enduml

@@ -4,8 +4,8 @@ Roadmap step 6 (service) and 7 (chart + RBAC). Decisions:
 [006 — score and anti-flapping](../../docs/decisions/006-region-score-anti-flapping.md),
 [007 — stateless moves](../../docs/decisions/007-stateless-moves-stateful-home.md),
 [011 — plain scheduler loop](../../docs/decisions/011-plain-scheduler-loop.md).
-Use cases: UC1, UC2, UC4 in [use-cases.md](../../docs/use-cases.md). Sequence:
-[seq-region-move.puml](../../docs/diagrams/seq-region-move.puml).
+Use case: UC1 in [use-cases.md](../../docs/use-cases.md). Activity diagram:
+[activity-uc1-move.puml](../../docs/diagrams/activity/activity-uc1-move.puml).
 
 Moves carbon-aware workloads to the region with the best score. It is the "brain" that
 turns carbon-service's recommendation into an actual move. Runs on the platform node and

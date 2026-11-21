@@ -1,0 +1,33 @@
+@startuml activity-uc12-class
+title UC12 — Create a class
+!include ../rmo-style.iuml
+
+|<color:#7A1F3D><&person{scale=1.5}></color> Teacher|
+start
+:Log in;
+:Enter the class: course,\nroom, weekday, time;
+|<color:#7A1F3D><&calendar{scale=1.5}></color> schedule-service|
+if (Logged in as teacher or admin?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+else (yes)
+endif
+|<color:#7A1F3D><&book{scale=1.5}></color> curriculum-service|
+:Look up the course;
+|<color:#7A1F3D><&calendar{scale=1.5}></color> schedule-service|
+if (Course exists?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+else (yes)
+endif
+:Take the teacher from the course;
+if (Room and teacher free\nat that time?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+else (yes)
+  :<color:#2E6B45><&check{scale=1.5}></color> Save the class;
+endif
+|<color:#7A1F3D><&person{scale=1.5}></color> Teacher|
+:See the class in the timetable;
+stop
+@enduml

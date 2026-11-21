@@ -163,7 +163,7 @@ With the stack of step 8, `carbon-service` and `demo` running:
    every panel has data, none says "No data" (the scheduler panel is not part of this step).
 4. Numbers agree: `pod:emissions_gco2_per_hour` of a demo pod = `pod:power_watts` / 1000 ×
    the carbon intensity of its region (checked once by hand in Prometheus).
-5. **Override test (UC4):** `POST /override` on carbon-service with `south` very clean and the
+5. **Override test (F5):** `POST /override` on carbon-service with `south` very clean and the
    others dirty → the carbon and score panels change within one scrape; the best-region
    panel shows `south`; the source panel shows `override`; `DELETE /override` restores it.
 6. **Placement test:** patch the `demo` Deployment to `south` by hand (the command in

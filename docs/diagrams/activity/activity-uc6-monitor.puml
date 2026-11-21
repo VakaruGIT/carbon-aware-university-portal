@@ -1,0 +1,21 @@
+@startuml activity-uc6-monitor
+title UC6 — Monitor carbon, cost and placement
+!include ../rmo-style.iuml
+
+|<color:#7A1F3D><&person{scale=1.5}></color> Operator|
+start
+:Open the dashboard;
+|<color:#7A1F3D><&dashboard{scale=1.5}></color> Grafana|
+:Ask for the latest metrics;
+|<color:#7A1F3D><&pulse{scale=1.5}></color> Prometheus|
+:Return the metrics collected\nfrom all services;
+|<color:#7A1F3D><&dashboard{scale=1.5}></color> Grafana|
+:Show carbon and price per region,\nplacement, moves and emissions;
+if (Grid data up to date?) then (yes)
+else (no)
+  :Mark the data as stale;
+endif
+|<color:#7A1F3D><&person{scale=1.5}></color> Operator|
+:See where each workload runs,\nwhy, and what it emits;
+stop
+@enduml

@@ -1,0 +1,50 @@
+@startuml use-case
+title Use cases — who uses the system, and for what
+!include ../rmo-style.iuml
+left to right direction
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #E6DAE2
+  RoundCorner 18
+  FontColor #7A1F3D
+  FontSize 15
+}
+
+actor "Timer" as Timer <<system>>
+actor "Operator" as Operator
+actor "Teacher" as Teacher
+actor "Student" as Student
+actor "Admin" as Admin
+
+rectangle "<color:#7A1F3D><&layers{scale=1.5}></color> Carbon-aware platform" {
+  usecase "<color:#7A1F3D><&transfer{scale=1.5}></color> UC1 Move workloads\nto the cleanest region" as UC1
+  usecase "<color:#7A1F3D><&dashboard{scale=1.5}></color> UC6 Monitor carbon,\ncost and placement" as UC6
+}
+
+rectangle "<color:#7A1F3D><&people{scale=1.5}></color> University portal" {
+  usecase "<color:#7A1F3D><&calendar{scale=1.5}></color> UC12 Create a class" as UC12
+  usecase "<color:#7A1F3D><&task{scale=1.5}></color> UC7 Take attendance\nwith a QR code" as UC7
+  usecase "<color:#7A1F3D><&lightbulb{scale=1.5}></color> UC10 Get warned about\nunusual attendance\n(AI, planned)" as UC10
+  usecase "<color:#7A1F3D><&book{scale=1.5}></color> UC13 Enrol a student\nin a course" as UC13
+  usecase "<color:#7A1F3D><&key{scale=1.5}></color> Log in" as Login
+}
+
+actor "Grid data API" as Grid <<system>>
+actor "Kubernetes" as K8S <<system>>
+
+Timer -- UC1
+Operator -- UC6
+UC1 -- Grid
+UC1 -- K8S
+
+Teacher -- UC12
+Teacher -- UC7
+Teacher -- UC10
+Student -- UC7
+Admin -- UC13
+
+UC12 ..> Login : <<include>>
+UC7 ..> Login : <<include>>
+UC10 ..> Login : <<include>>
+UC13 ..> Login : <<include>>
+@enduml
