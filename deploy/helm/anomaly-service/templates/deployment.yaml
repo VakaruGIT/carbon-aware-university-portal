@@ -1,0 +1,119 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ .Values.image.tag | quote }}
+    carbon-aware: "true" # the region-scheduler moves Deployments with this label
+spec:
+  replicas: {{ .Values.replicas }}
+  strategy:
+    type: RollingUpdate # region move: new pod Ready before the old one stops
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      # No nodeSelector / affinity: set only by the region-scheduler (rule 6).
+      automountServiceAccountToken: false # this service never talks to the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001 # the mounted admin password is readable by the app user
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: admin-password
+          secret:
+            secretName: {{ .Values.auth.adminSecret }}
+            items:
+              - key: password
+                path: password
+        - name: tmp
+          emptyDir: {}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          env:
+            - name: PORT
+              value: {{ .Values.port | quote }}
+            - name: AUTH_SERVICE_URL
+              value: {{ .Values.auth.url | quote }}
+            - name: AUTH_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.adminSecret }}
+                  key: email
+            - name: AUTH_ADMIN_PASSWORD_FILE
+              value: /var/run/secrets/auth-admin/password
+            - name: ATTENDANCE_SERVICE_URL
+              value: {{ .Values.attendance.url | quote }}
+            - name: CARBON_SERVICE_URL
+              value: {{ .Values.carbon.url | quote }}
+            - name: NIGHT_START
+              value: {{ .Values.night.start | quote }}
+            - name: NIGHT_END
+              value: {{ .Values.night.end | quote }}
+            - name: DEADLINE
+              value: {{ .Values.night.deadline | quote }}
+            - name: GREEN_THRESHOLD
+              value: {{ .Values.greenThreshold | quote }}
+            - name: HISTORY_WEEKS
+              value: {{ .Values.historyWeeks | quote }}
+            - name: CONTAMINATION
+              value: {{ .Values.contamination | quote }}
+            - name: GROQ_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.groq.secret }}
+                  key: api-key
+                  optional: true # no Secret: template reasons only
+            - name: GROQ_MODEL
+              value: {{ .Values.groq.model | quote }}
+            - name: GROQ_TIMEOUT
+              value: {{ .Values.groq.timeoutSeconds | quote }}
+            {{- include "anomaly-service.databaseEnv" . | nindent 12 }}
+          volumeMounts:
+            - name: admin-password
+              mountPath: /var/run/secrets/auth-admin
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          # Keep serving 5 s after "stop" while Service routing drops this pod.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # Ready only while the database answers; liveness ignores the database.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

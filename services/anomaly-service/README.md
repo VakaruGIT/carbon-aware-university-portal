@@ -12,7 +12,7 @@ attendance-service, finds students whose attendance looks unusual (Isolation For
 warning with a short reason for the teacher. An LLM (Groq) writes the reason from numbers only; if
 it is not available, a template reason is used.
 
-Status: service built and tested (step 39); chart and teacher page follow (steps 40, 41).
+Status: service (step 39) and chart (step 40) built and tested; teacher page follows (step 41).
 
 ## API
 
@@ -127,6 +127,30 @@ Database `anomaly` in the shared PostgreSQL (decision 013), migrations with Alem
 | `anomaly_last_scan_timestamp_seconds` | —                           | when the last scan finished                   |
 | `anomaly_requests_total`              | `method`, `route`, `status` | requests served                               |
 | `anomaly_up`                          | —                           | 1 when the last database check worked         |
+
+## Kubernetes (chart `deploy/helm/anomaly-service/`, step 40)
+
+One carbon-aware Deployment (1 replica, no `affinity`: the region-scheduler places it), the
+migration hook Job on the platform node, a Service and a ServiceMonitor. Secrets:
+
+- `postgres-anomaly`: its database (`make postgres-up`).
+- `auth-admin`: the e-mail as an environment variable, the password as a mounted file
+  (`AUTH_ADMIN_PASSWORD_FILE`), so a new one from `make seed SEED_PASSWORD=...` is used at the
+  next login without a restart.
+- `groq-api` (optional): `make anomaly-secrets` (part of `make up`) creates it from `GROQ_API_KEY`
+  in `.env`, through a private temporary file that is removed again. No key: no Secret, template
+  reasons.
+
+Gateway: `/api/anomaly/warnings` and `/api/anomaly/runs` only (decision 025).
+
+```sh
+make postgres-up        # once on an existing cluster: database anomaly and its Secret
+make up                 # or: make anomaly-secrets && make deploy SERVICE=anomaly-service
+make seed               # 6 past weeks of attendance with planted patterns (step 38)
+```
+
+Demo without waiting for the night: `POST /api/anomaly/runs` as admin (Swagger: port-forward
+`svc/anomaly-service 8042:8000`, then `http://localhost:8042/docs`), then `GET /warnings`.
 
 ## Why
 

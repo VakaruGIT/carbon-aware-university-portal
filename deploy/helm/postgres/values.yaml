@@ -15,6 +15,7 @@ databases:
   - schedule
   - curriculum
   - attendance
+  - anomaly
 
 storage:
   size: 2Gi

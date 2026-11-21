@@ -2,6 +2,9 @@
 # Template: .env.example. A value on the command line still wins: make seed SEED_PASSWORD=...
 -include .env
 export SEED_PASSWORD
+# Groq key of anomaly-service (decision 042); empty = template reasons only. Never echoed.
+GROQ_API_KEY ?=
+export GROQ_API_KEY
 
 CLUSTER_NAME := carbon-portal
 CLUSTER_CONFIG := deploy/k3d/cluster.yaml
@@ -11,9 +14,9 @@ PORT ?= 8000
 NAMESPACE := carbon-portal
 MONITORING_NAMESPACE := monitoring
 # Our services, in deploy order (each has services/<name>/ and deploy/helm/<name>/).
-SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service curriculum-service attendance-service teacher-ui student-ui
+SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service curriculum-service attendance-service anomaly-service teacher-ui student-ui
 # Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
-POSTGRES_DBS := auth people schedule curriculum attendance
+POSTGRES_DBS := auth people schedule curriculum attendance anomaly
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
@@ -42,7 +45,7 @@ installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2
 
 .PHONY: help up down status deploy dev seed passwords \
 	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up \
-	attendance-secrets phone phone-off
+	attendance-secrets anomaly-secrets phone phone-off
 
 # ---------------------------------------------------------------------------------------
 # Commands you use. `make help` lists only these (the lines with "## ").
@@ -66,6 +69,7 @@ up: ## Start everything that is not running yet (cluster, Postgres, monitoring, 
 		$(M) gateway-up; else echo "gateway: installed, skipped (after a change: make gateway-up)"; fi
 	@$(M) auth-secrets
 	@$(M) attendance-secrets
+	@$(M) anomaly-secrets
 	@for s in $(SERVICES); do \
 		args=""; \
 		if [ "$$s" = region-scheduler ] && [ -n "$(DEMO)" ]; then \
@@ -235,6 +239,20 @@ attendance-secrets:
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret attendance-qr-key >/dev/null 2>&1 || \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic attendance-qr-key \
 			--from-literal=key=$$(openssl rand -hex 32)
+
+# anomaly-service Secret: the Groq API key from GROQ_API_KEY in .env (decision 042). Replaced on
+# every run, so a new key in .env is picked up by `make up`; without a key nothing is created.
+# The key goes through a private temporary file (as auth-secrets does), never on a command line
+# or into the output.
+anomaly-secrets:
+	@if [ -n "$$GROQ_API_KEY" ]; then \
+		umask 077; printf '%s' "$$GROQ_API_KEY" > groq-api-key.txt; \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic groq-api \
+			--from-file=api-key=groq-api-key.txt --dry-run=client -o yaml | \
+			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) apply -f - >/dev/null; \
+		status=$$?; rm -f groq-api-key.txt; [ $$status -eq 0 ] && \
+			echo "groq-api: Secret set from GROQ_API_KEY"; \
+	else echo "groq-api: no GROQ_API_KEY in .env, anomaly-service uses template reasons"; fi
 
 # auth-service alone (Secrets + deploy), as decision 019 describes it.
 auth-up: auth-secrets

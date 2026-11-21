@@ -21,6 +21,8 @@ Docker Desktop must be running. All commands from the repo root; `make help` lis
 
 Local settings go in `.env` (git ignores it): `cp .env.example .env`, then set
 `SEED_PASSWORD` (10+ characters, e.g. `adminadmin`). `make` reads it on every run.
+Optional: `GROQ_API_KEY` (free key from the Groq console) lets anomaly-service write its
+warnings with an LLM; without it the service uses template texts (decision 042).
 
 | Command                   | What it does                                                                                               |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------- |

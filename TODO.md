@@ -78,7 +78,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] docs (step 37): decision 042, service README, spec L4, UC10, roadmap
   - [x] attendance history (step 38): `GET /records`, `POST /history` (off by default), `make seed` adds 6 past weeks with planted patterns
   - [x] service (step 39): night loop, features, Isolation Forest, Groq reason with template fallback, API, vital tests
-  - [ ] chart (step 40): carbon-aware, database `anomaly`, Secret `groq-api`, gateway routes, diagrams
+  - [x] chart (step 40): carbon-aware, database `anomaly`, Secret `groq-api`, gateway routes, diagrams
   - [ ] teacher-ui Warnings tab (step 41)
 
 ---

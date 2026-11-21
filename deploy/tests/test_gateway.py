@@ -28,6 +28,8 @@ PUBLIC_ROUTES = {
     ("/api/curriculum/students", "Prefix", "curriculum-service"),  # overview, decision 035
     ("/api/attendance/sessions", "Prefix", "attendance-service"),  # decision 038
     ("/api/attendance/check-ins", "Prefix", "attendance-service"),
+    ("/api/anomaly/warnings", "Exact", "anomaly-service"),  # decision 042
+    ("/api/anomaly/runs", "Exact", "anomaly-service"),
 }
 # Routes every service has that must never be reachable from outside.
 INTERNAL_PATHS = [
@@ -96,7 +98,9 @@ def test_only_the_listed_routes_are_public_on_every_ui_host(objects):
     assert set(found) == expected
 
 
-@pytest.mark.parametrize("name", ["auth", "people", "schedule", "curriculum", "attendance"])
+@pytest.mark.parametrize(
+    "name", ["auth", "people", "schedule", "curriculum", "attendance", "anomaly"]
+)
 @pytest.mark.parametrize("internal", INTERNAL_PATHS)
 def test_internal_routes_of_the_services_are_not_reachable(objects, name, internal):
     """/metrics, /docs, the JWKS ... stay inside the cluster (decision 025, allow-list)."""
@@ -109,6 +113,9 @@ def test_prefix_routes_do_not_match_longer_names(objects):
     assert routed(objects, "/api/people/students/0b4c")
     assert not routed(objects, "/api/people/studentsX")
     assert not routed(objects, "/api/auth/login/x")  # Exact means exact
+    # Decision 042: the history routes of attendance-service stay inside the cluster.
+    assert not routed(objects, "/api/attendance/records")
+    assert not routed(objects, "/api/attendance/history")
 
 
 def test_services_see_their_own_paths_without_the_api_prefix(objects):

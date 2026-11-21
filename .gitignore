@@ -21,6 +21,7 @@ build/
 !.env.example
 *.pem
 *.key
+groq-api-key.txt
 kubeconfig*
 *.kubeconfig
 
