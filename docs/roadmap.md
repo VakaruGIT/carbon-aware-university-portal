@@ -57,14 +57,14 @@ for approval) → `approved` → `in progress` → `done`.
 
 ## Stage 3 — critical portal services
 
-| #   | Step                          | Notes                                                                                                              | Status      |
-| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------- |
-| 31  | attendance-service            | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038                   | done        |
-| 32  | attendance-service chart      | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037                   | in progress |
-| 33  | Teacher UI: attendance        | open a session, show the rotating QR, live check-in count (Andrei), decision 039                                   | in progress |
-| 34  | Student UI: check-in          | QR link, `/check-in` page (login then check-in), login kept across tabs (Andrei), decision 040                     | in progress |
-| 35  | Phone test mode               | `make phone`: sslip.io hosts, port-forward on the Wi-Fi while it runs (Andrei), decision 040                       | in progress |
-| 36  | Check-in names, teacher scope | present / missing names on the teacher screen; teachers read only their sessions' check-ins (Andrei), decision 041 | in progress |
+| #   | Step                          | Notes                                                                                                              | Status |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------ |
+| 31  | attendance-service            | sessions, roster copy, rotating HMAC QR code, check-in rules, tests (Andrei), decisions 037, 038                   | done   |
+| 32  | attendance-service chart      | anchor + carbon-aware Deployment, PDB, Secrets, gateway `/api/attendance` (Andrei), decision 037                   | done   |
+| 33  | Teacher UI: attendance        | open a session, show the rotating QR, live check-in count (Andrei), decision 039                                   | done   |
+| 34  | Student UI: check-in          | QR link, `/check-in` page (login then check-in), login kept across tabs (Andrei), decision 040                     | done   |
+| 35  | Phone test mode               | `make phone`: sslip.io hosts, port-forward on the Wi-Fi while it runs (Andrei), decision 040                       | done   |
+| 36  | Check-in names, teacher scope | present / missing names on the teacher screen; teachers read only their sessions' check-ins (Andrei), decision 041 | done   |
 
 Later (not planned yet): richer UIs,
 RabbitMQ, alarm-service, scheduling-service, anomaly-service, notification-service,

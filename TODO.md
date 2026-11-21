@@ -62,16 +62,17 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] curriculum-service: same helpers, programme enrolments, course enrolments, overview, vital tests
   - [ ] live test through the gateway: own data `200`, another student `403`, lists narrowed, student pages still work
 - [ ] Demo showcase page takes the design system colors and font (decision 034)
-- [~] **attendance-service** — rotating signed QR check-in (**critical**) ([decision 037](docs/decisions/037-critical-anchor-deployment.md), [decision 038](docs/decisions/038-attendance-service.md))
+- [x] **attendance-service** — rotating signed QR check-in (**critical**) ([decision 037](docs/decisions/037-critical-anchor-deployment.md), [decision 038](docs/decisions/038-attendance-service.md))
   - [x] docs approved: decisions 037, 038, spec L1 / N4, UC7, service README, `seq-check-in.puml`
   - [x] service (step 31): data model + migration, sessions + roster copy, rotating code, check-in rules, `auth.py` with the 036 helpers, metrics, vital tests
   - [x] chart (step 32): anchor + carbon-aware Deployment, PDB, Secrets, database `attendance`, gateway route, chart tests
-  - [ ] live test (step 32): through the gateway, check-in of a seed student, region move moves only the mobile pods, 0 failed check-ins
-  - [x] teacher-ui attendance page (step 33, [decision 039](docs/decisions/039-teacher-attendance-page.md)): Attendance tab, check-in screen with the QR, `postJson` in both UIs, Vitest (55 teacher-ui, 59 student-ui); browser check open (with the step 32 live test)
-  - [x] student-ui check-in page (step 34, [decision 040](docs/decisions/040-student-check-in-page.md)): QR holds a link, `/check-in` page, login kept across tabs (`keepLogin` in `portal.ts`); Vitest: student-ui 72, teacher-ui 61; live test open
-  - [x] phone test mode (step 35, decision 040): `make phone` / `make phone-off`, `extraHosts` in the gateway and UI charts, chart tests; tried on a phone: open
-  - [x] names and teacher scope (step 36, [decision 041](docs/decisions/041-check-in-names-and-teacher-scope.md)): people-service `?id=` for students, attendance `GET /sessions/{id}/roster`, `GET /check-ins` narrowed for teachers, Present / Missing lists in teacher-ui; tests: people 54, attendance 76, teacher-ui 64; live test open
-  - [ ] live test following [docs/testing-check-in.md](docs/testing-check-in.md): laptop, phone, API, region move
+  - [x] live test (step 32): through the gateway, check-in of a seed student (2026-11-07)
+  - [ ] region move during check-ins: only the mobile pods move, 0 failed check-ins (section 6, not tried live yet)
+  - [x] teacher-ui attendance page (step 33, [decision 039](docs/decisions/039-teacher-attendance-page.md)): Attendance tab, check-in screen with the QR, `postJson` in both UIs, Vitest (55 teacher-ui, 59 student-ui); browser check passed (2026-11-07)
+  - [x] student-ui check-in page (step 34, [decision 040](docs/decisions/040-student-check-in-page.md)): QR holds a link, `/check-in` page, login kept across tabs (`keepLogin` in `portal.ts`); Vitest: student-ui 72, teacher-ui 61; live test passed (2026-11-07)
+  - [x] phone test mode (step 35, decision 040): `make phone` / `make phone-off`, `extraHosts` in the gateway and UI charts, chart tests; tried on a real phone: passed (Linux, 2026-11-07)
+  - [x] names and teacher scope (step 36, [decision 041](docs/decisions/041-check-in-names-and-teacher-scope.md)): people-service `?id=` for students, attendance `GET /sessions/{id}/roster`, `GET /check-ins` narrowed for teachers, Present / Missing lists in teacher-ui; tests: people 54, attendance 76, teacher-ui 64; live test passed (2026-11-07)
+  - [x] live test following [docs/testing-check-in.md](docs/testing-check-in.md): laptop, phone, API (Linux, 2026-11-07)
 - [ ] scheduling-service — timetable solver, runs in green windows + Neural Network (smart)
 
 ---
