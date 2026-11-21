@@ -47,20 +47,20 @@ Status: **done**, **partly** (built, not finished), **planned**.
 
 ### Portal
 
-| ID  | Feature                                                                               | Status  |
-| --- | ------------------------------------------------------------------------------------- | ------- |
-| P1  | Log in with a role (student, teacher, admin); each role sees and changes only its own | partly  |
-| P2  | Manage students and teachers                                                          | done    |
-| P3  | Manage rooms and the weekly timetable of classes                                      | done    |
-| P4  | Web UIs for students and teachers (admin UI planned)                                  | partly  |
-| P5  | Each service keeps its own data                                                       | done    |
-| P6  | Study programmes with their curricula, semesters and courses                          | done    |
-| P7  | Enrol students in their programme and in its courses                                  | done    |
-| L1  | QR-code attendance: the teacher shows a code, students check in from their phone      | partly  |
-| L2  | Alarms from room sensors (smoke, temperature, motion)                                 | planned |
-| L3  | Generate the timetable automatically, when electricity is green                       | planned |
-| L4  | **AI:** detect unusual attendance patterns, run when electricity is green             | planned |
-| L5  | Notifications: urgent ones at once, the rest as digests                               | planned |
+| ID  | Feature                                                                                 | Status  |
+| --- | --------------------------------------------------------------------------------------- | ------- |
+| P1  | Log in with a role (student, teacher, admin); each role sees and changes only its own   | partly  |
+| P2  | Manage students and teachers                                                            | done    |
+| P3  | Manage rooms and the weekly timetable of classes                                        | done    |
+| P4  | Web UIs for students and teachers (admin UI planned)                                    | partly  |
+| P5  | Each service keeps its own data                                                         | done    |
+| P6  | Study programmes with their curricula, semesters and courses                            | done    |
+| P7  | Enrol students in their programme and in its courses                                    | done    |
+| L1  | QR-code attendance: the teacher shows a code, students check in from their phone        | partly  |
+| L2  | Alarms from room sensors (smoke, temperature, motion)                                   | planned |
+| L3  | Generate the timetable automatically, when electricity is green                         | planned |
+| L4  | **AI:** detect unusual attendance patterns, explain them, run when power is green (042) | done    |
+| L5  | Notifications: urgent ones at once, the rest as digests                                 | planned |
 
 ## 4. Quality requirements
 

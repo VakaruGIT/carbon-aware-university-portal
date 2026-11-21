@@ -12,12 +12,14 @@ component "<color:#7A1F3D><&people{scale=1.5}></color> people-service" as PS <<c
 component "<color:#7A1F3D><&book{scale=1.5}></color> curriculum-service" as CU <<carbon-aware>>
 component "<color:#7A1F3D><&calendar{scale=1.5}></color> schedule-service" as SC <<carbon-aware>>
 component "<color:#7A1F3D><&task{scale=1.5}></color> attendance-service" as AT <<carbon-aware>>
+component "<color:#7A1F3D><&lightbulb{scale=1.5}></color> anomaly-service" as AN <<carbon-aware>>
 
 () "Auth API" as IAuth
 () "People API" as IPeople
 () "Curriculum API" as ICurr
 () "Schedule API" as ISched
 () "Attendance API" as IAtt
+() "Warnings API" as IWarn
 
 TU -down-( IPortal
 SU -down-( IPortal
@@ -28,12 +30,14 @@ GW -down-( IPeople
 GW -down-( ICurr
 GW -down-( ISched
 GW -down-( IAtt
+GW -down-( IWarn
 
 IAuth -down- AU
 IPeople -down- PS
 ICurr -down- CU
 ISched -down- SC
 IAtt -down- AT
+IWarn -down- AN
 
 () "Token keys" as IKeys
 AU -down- IKeys
@@ -41,6 +45,7 @@ PS -down-( IKeys
 CU -down-( IKeys
 SC -down-( IKeys
 AT -down-( IKeys
+AN -down-( IKeys
 
 legend right
   <b><color:#7A1F3D>Legend</color></b>
@@ -76,6 +81,22 @@ rectangle "Taking attendance · Planning classes" {
   AT1C -down- AT1CU
 }
 
+rectangle "Warning about attendance (AI)" {
+  component "<color:#7A1F3D><&lightbulb{scale=1.5}></color> anomaly-service" as AN3 <<carbon-aware>>
+  () "Attendance records" as AN3A
+  () "Region scores" as AN3C
+  () "LLM API" as AN3L
+  component "<color:#7A1F3D><&task{scale=1.5}></color> attendance-service" as AN3AT <<carbon-aware>>
+  component "<color:#7A1F3D><&bolt{scale=1.5}></color> carbon-service" as AN3CS
+  component "<color:#7A1F3D><&globe{scale=1.5}></color> Groq" as AN3G <<external>>
+  AN3 -down-( AN3A
+  AN3 -down-( AN3C
+  AN3 -down-( AN3L
+  AN3A -down- AN3AT
+  AN3C -down- AN3CS
+  AN3L -down- AN3G
+}
+
 rectangle "Managing curricula" {
   component "<color:#7A1F3D><&book{scale=1.5}></color> curriculum-service" as CU2 <<carbon-aware>>
   () "People API" as CU2P
@@ -92,6 +113,8 @@ legend bottom
   <b><color:#7A1F3D>Legend</color></b>
   <color:#7A1F3D>●</color>—  provided interface      —(  required interface
   <color:#2E6B45>■</color>  <<carbon-aware>>: moved between regions
+  <color:#6B5664>■</color>  <<external>>: not built by us
   Each service keeps its own data and checks logins itself (diagram 1a).
+  The LLM gets numbers only, never who they belong to (decision 042).
 endlegend
 @enduml

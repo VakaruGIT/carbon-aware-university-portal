@@ -1,0 +1,6 @@
+apiVersion: v2
+name: anomaly-service
+description: AI component, unusual attendance found at night when power is green (decision 042)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

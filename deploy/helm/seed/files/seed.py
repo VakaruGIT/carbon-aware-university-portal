@@ -3,8 +3,9 @@ ConfigMap on the plain python image.
 
 Creates students and teachers (people-service), rooms and classes (schedule-service), programmes,
 subjects, a semester, courses and enrolments (curriculum-service, decision 031) and one login per
-person plus a few admins (auth-service), as the first admin. Only what is missing is added,
-so it can run again. Settings come from the environment (see deploy/helm/seed/values.yaml).
+person plus a few admins (auth-service), as the first admin. Last, past weeks of attendance with
+a few planted patterns (attendance-service, decision 042). Only what is missing is added, so it
+can run again. Settings come from the environment (see deploy/helm/seed/values.yaml).
 """
 
 import json
@@ -16,6 +17,7 @@ import urllib.request
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 
 
@@ -25,6 +27,7 @@ class SeedError(Exception):
 
 DOMAIN = "example.com"  # reserved for examples (RFC 2606): never a real mailbox
 PAGE = 200  # the largest page every service accepts
+SESSION_MINUTES = 15  # default; the chart passes attendance-service's sessionMinutes
 
 # ASCII only, so e-mail addresses need no transliteration.
 FIRST_NAMES = [
@@ -201,6 +204,7 @@ class Kind(StrEnum):
     PROGRAMME_ENROLMENT = "programme enrolments"
     COURSE_ENROLMENT = "course enrolments"
     LOGIN = "logins"
+    HISTORY = "past sessions"
 
 
 class Outcome(StrEnum):
@@ -445,6 +449,10 @@ class Settings:
     admin_password: str
     seed_password: str
     curriculum_url: str = "http://curriculum-service:8000"
+    attendance_url: str = "http://attendance-service:8000"
+    history_weeks: int = 6  # decision 042; 0 = no attendance history
+    session_minutes: int = SESSION_MINUTES  # check-ins must fall inside the open time
+    today: date | None = None  # tests fix it; else the current UTC date
     students: int = 300
     teachers: int = 30
     admins: int = 3
@@ -465,6 +473,11 @@ class Settings:
                 admin_password=env["AUTH_ADMIN_PASSWORD"],
                 seed_password=env["SEED_PASSWORD"],
                 curriculum_url=env["CURRICULUM_SERVICE_URL"].rstrip("/"),
+                attendance_url=env.get(
+                    "ATTENDANCE_SERVICE_URL", "http://attendance-service:8000"
+                ).rstrip("/"),
+                history_weeks=number("SEED_HISTORY_WEEKS", 6),
+                session_minutes=number("SEED_SESSION_MINUTES", SESSION_MINUTES),
                 students=number("SEED_STUDENTS", 300),
                 teachers=number("SEED_TEACHERS", 30),
                 admins=number("SEED_ADMINS", 3),
@@ -552,6 +565,8 @@ def run(settings: Settings, send: Send = urllib_send) -> dict[Kind, Counter]:
             settings.admin_email,
             report[Kind.LOGIN],
         )
+    if settings.history_weeks > 0:
+        seed_history(api, settings, student_list, student_ids, report[Kind.HISTORY])
     return report
 
 
@@ -688,6 +703,171 @@ def seed_classes(
                 "start_time": session.start_time, "end_time": session.end_time}  # fmt: skip
         wanted.append((f"{course_id}/{session.weekday}/{session.start_time}", body))
     ensure(wanted, existing, lambda b: api.call("POST", f"{schedule_url}/classes", b), counts)
+
+
+# --- decision 042: past weeks of attendance for the AI scan -----------------------------------
+
+HISTORY_BATCH = 50  # past sessions per POST /history (the service's limit)
+PLANTED_EVERY = 25  # every 25th student gets a pattern the anomaly scan should find
+
+
+class Pattern(StrEnum):
+    """What a planted student does (decision 042); everyone else attends 80-95%."""
+
+    NORMAL = "normal"
+    FADE_OUT = "fade-out"  # attends well, then almost never in the last 2 weeks
+    WEEKDAY = "weekday"  # always absent on one weekday
+    STREAK = "streak"  # misses every session of one course in the last 2 weeks
+    LATE = "late"  # attends, but always 9-13 minutes late
+
+
+PLANTED = [Pattern.FADE_OUT, Pattern.WEEKDAY, Pattern.STREAK, Pattern.LATE]
+
+
+def pattern_of(index: int) -> Pattern:
+    """Students 7, 32, 57 ... get the planted patterns in turn: 12 of 300."""
+    if index % PLANTED_EVERY != 7:
+        return Pattern.NORMAL
+    return PLANTED[(index // PLANTED_EVERY) % len(PLANTED)]
+
+
+def past_dates(weekday: str, weeks: int, today: date, first_day: date) -> list[date]:
+    """The `weekday` of each of the last `weeks` full weeks before this one, oldest first, from
+    the semester start on."""
+    this_monday = today - timedelta(days=today.weekday())
+    days = [
+        this_monday - timedelta(weeks=back) + timedelta(days=WEEKDAYS.index(weekday))
+        for back in range(weeks, 0, -1)
+    ]
+    return [day for day in days if day >= first_day]
+
+
+def attends(
+    email: str, pattern: Pattern, course_id: str, weekday: str, week: int, weeks: int,
+    first_course: str, skip_day: str, draw: random.Random,
+) -> int | None:  # fmt: skip
+    """Seconds after opening the student checks in, or None when absent. `week` counts from 0
+    (oldest); `draw` is seeded per student, day and start time (never by an id, which differs per
+    cluster), so every run plans the same."""
+    recent = week >= weeks - 2
+    rate = random.Random(email).uniform(0.80, 0.95)  # the student's own habit
+    late = (0, 4)
+    if pattern == Pattern.FADE_OUT:
+        rate = 0.1 if recent else 0.95
+    elif pattern == Pattern.WEEKDAY:
+        rate = 0.0 if weekday == skip_day else 0.95
+    elif pattern == Pattern.STREAK:
+        rate = 0.0 if recent and course_id == first_course else 0.95
+    elif pattern == Pattern.LATE:
+        rate, late = 0.95, (9, 13)
+    if draw.random() >= rate:
+        return None
+    return draw.randint(*late) * 60 + draw.randint(0, 59)
+
+
+def plan_history(
+    classes: list[dict],
+    rosters: dict[str, list[str]],
+    email_of: dict[str, str],
+    pattern_by_id: dict[str, Pattern],
+    weeks: int,
+    today: date,
+    session_minutes: int = SESSION_MINUTES,
+) -> list[dict]:
+    """The past sessions to send: one per class and past week, with roster and check-ins."""
+    first_day = date.fromisoformat(SEMESTER["start_date"])
+    classes = sorted(classes, key=lambda c: (WEEKDAYS.index(c["weekday"]), c["start_time"]))
+    first_course: dict[str, str] = {}  # student -> the course of their first class in the week
+    first_day_of: dict[str, str] = {}  # student -> the weekday of that class
+    for klass in classes:
+        for student in rosters.get(klass["course_id"], []):
+            first_course.setdefault(student, klass["course_id"])
+            first_day_of.setdefault(student, klass["weekday"])
+    result = []
+    for klass in classes:
+        roster = sorted(rosters.get(klass["course_id"], []))
+        if not roster:
+            continue
+        days = past_dates(klass["weekday"], weeks, today, first_day)
+        offset = weeks - len(days)  # weeks before the semester start are left out
+        for week, day in enumerate(days, start=offset):
+            opened = datetime.combine(day, time.fromisoformat(klass["start_time"]), UTC)
+            check_ins = []
+            for student in roster:
+                email = email_of.get(student, student)
+                draw = random.Random(f"{email}/{day.isoformat()}/{klass['start_time']}")
+                seconds = attends(
+                    email, pattern_by_id.get(student, Pattern.NORMAL), klass["course_id"],
+                    klass["weekday"], week, weeks, first_course[student], first_day_of[student],
+                    draw,
+                )  # fmt: skip
+                if seconds is not None:
+                    at = opened + timedelta(seconds=min(seconds, session_minutes * 60 - 1))
+                    check_ins.append({"student_id": student, "checked_at": at.isoformat()})
+            result.append(
+                {"class_id": klass["id"], "course_id": klass["course_id"],
+                 "teacher_id": klass["teacher_id"], "opened_at": opened.isoformat(),
+                 "roster": roster, "check_ins": check_ins}
+            )  # fmt: skip
+    return result
+
+
+def seed_history(
+    api: Api,
+    settings: Settings,
+    student_list: list[Person],
+    student_ids: dict[str, str],
+    counts: Counter,
+) -> None:
+    """Send the planned past sessions that attendance-service does not have yet. `make seed`
+    opens POST /history only while it runs (ALLOW_HISTORY_IMPORT, decision 042)."""
+    print("past attendance (decision 042) ...", flush=True)
+    url = settings.attendance_url
+    try:
+        stored = {
+            (s["class_id"], datetime.fromisoformat(s["opened_at"]))
+            for s in api.all_items(f"{url}/sessions")
+        }
+        classes = api.all_items(f"{settings.schedule_url}/classes")
+        enrolments = api.all_items(f"{settings.curriculum_url}/course-enrolments")
+    except SeedError as error:  # attendance-service missing: the rest of the seed still counts
+        counts[Outcome.FAILED] += 1
+        print(f"  no attendance history: {error}", flush=True)
+        return
+    rosters: dict[str, list[str]] = {}
+    for enrolment in enrolments:
+        rosters.setdefault(enrolment["course_id"], []).append(enrolment["student_id"])
+    email_of = {student_ids[p.email]: p.email for p in student_list if p.email in student_ids}
+    pattern_by_id = {
+        student_ids[p.email]: pattern_of(i)
+        for i, p in enumerate(student_list)
+        if p.email in student_ids
+    }
+    today = settings.today or datetime.now(UTC).date()
+    planned = plan_history(
+        classes, rosters, email_of, pattern_by_id, settings.history_weeks, today,
+        settings.session_minutes,
+    )  # fmt: skip
+    missing = []
+    for past in planned:
+        if (past["class_id"], datetime.fromisoformat(past["opened_at"])) in stored:
+            counts[Outcome.EXISTS] += 1
+        else:
+            missing.append(past)
+    for start in range(0, len(missing), HISTORY_BATCH):
+        batch = missing[start : start + HISTORY_BATCH]
+        status, answer = api.call("POST", f"{url}/history", {"sessions": batch})
+        if status == 201 and isinstance(answer, dict):
+            counts[Outcome.ADDED] += answer["added"]
+            counts[Outcome.EXISTS] += answer["existing"]
+            continue
+        counts[Outcome.FAILED] += len(batch)
+        kind = answer.get("type") if isinstance(answer, dict) else None
+        print(f"  failed ({status} {kind or ''}): {len(batch)} past sessions", flush=True)
+        if kind == "history_import_off":
+            print("  the import is off: run it with make seed, which turns it on", flush=True)
+            counts[Outcome.FAILED] += len(missing) - start - len(batch)
+            return
 
 
 def reset_passwords(

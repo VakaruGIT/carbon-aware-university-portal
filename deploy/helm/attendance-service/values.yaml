@@ -31,6 +31,10 @@ qrKey:
 rotateSeconds: 10
 sessionMinutes: 15
 
+# POST /history: past sessions for the AI scan (decision 042). Off; `make seed` turns it on only
+# while it runs, so real check-ins always go through the QR code.
+historyImport: false
+
 # Read only when a session opens: the class and the course roster (decision 038).
 schedule:
   url: http://schedule-service:8000

@@ -46,6 +46,11 @@ def service_timeout() -> float:
     return float(os.getenv("SERVICE_TIMEOUT", "2"))
 
 
+def history_import() -> bool:
+    """`POST /history` is open only while `make seed` adds the past weeks (decision 042)."""
+    return os.getenv("ALLOW_HISTORY_IMPORT", "false").lower() == "true"
+
+
 def auth_service_url() -> str:
     return os.getenv("AUTH_SERVICE_URL", "http://auth-service:8000").rstrip("/")
 

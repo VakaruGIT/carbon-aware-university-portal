@@ -72,6 +72,8 @@ spec:
               value: {{ $.Values.rotateSeconds | quote }}
             - name: SESSION_MINUTES
               value: {{ $.Values.sessionMinutes | quote }}
+            - name: ALLOW_HISTORY_IMPORT
+              value: {{ ternary "true" "false" $.Values.historyImport | quote }}
             - name: AUTH_SERVICE_URL
               value: {{ $.Values.auth.url | quote }}
             - name: SCHEDULE_SERVICE_URL

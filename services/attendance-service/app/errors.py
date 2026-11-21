@@ -28,6 +28,8 @@ class ErrorType(StrEnum):
     INVALID_CODE = "invalid_code"
     NOT_ON_ROSTER = "not_on_roster"
     ALREADY_CHECKED_IN = "already_checked_in"
+    HISTORY_IMPORT_OFF = "history_import_off"
+    HISTORY_CONFLICT = "history_conflict"
     SERVICE_UNAVAILABLE = "service_unavailable"
     INTERNAL_ERROR = "internal_error"
     HTTP_ERROR = "http_error"
@@ -46,6 +48,8 @@ TITLES = {
     ErrorType.INVALID_CODE: "Invalid code",
     ErrorType.NOT_ON_ROSTER: "Not on the roster",
     ErrorType.ALREADY_CHECKED_IN: "Already checked in",
+    ErrorType.HISTORY_IMPORT_OFF: "History import off",
+    ErrorType.HISTORY_CONFLICT: "History conflict",
     ErrorType.SERVICE_UNAVAILABLE: "Service unavailable",
     ErrorType.INTERNAL_ERROR: "Internal error",
     ErrorType.HTTP_ERROR: "Request failed",

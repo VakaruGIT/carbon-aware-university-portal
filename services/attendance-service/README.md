@@ -1,6 +1,7 @@
 # attendance-service
 
-Roadmap step 31 (service, done) and 32 (chart, done; live test open). Decisions: [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
+Roadmap step 31 (service, done), 32 (chart, done; region-move test open) and 38 (history for the
+AI scan). Decisions: [042 — anomaly-service](../../docs/decisions/042-anomaly-service.md), [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
 [037 — critical services: anchor Deployment](../../docs/decisions/037-critical-anchor-deployment.md),
 [036 — students read own data](../../docs/decisions/036-students-read-own-data.md),
 [024 — shared JWT check](../../docs/decisions/024-shared-jwt-check.md),
@@ -31,6 +32,8 @@ Decision 017: JSON, `snake_case`, UUID ids, UTC timestamps, `problem+json` error
 | `GET`  | `/sessions/{id}/roster`         | teacher of the session, admin (decision 041)                    | the student ids copied at open                                 |
 | `POST` | `/check-ins`                    | student                                                         | check in `{code}`                                              |
 | `GET`  | `/check-ins`                    | student (own rows), teacher (own sessions, decision 041), admin | list; `?session_id=`, `?student_id=`                           |
+| `GET`  | `/records`                      | admin (decision 042)                                            | one row per roster entry; `?from=` (required), `?to=` (now)    |
+| `POST` | `/history`                      | admin, only with `ALLOW_HISTORY_IMPORT=true` (decision 042)     | store past sessions `{sessions: [...]}`, at most 50            |
 | `GET`  | `/health`, `/ready`, `/metrics` | —                                                               | liveness, database check, Prometheus                           |
 
 Session:
@@ -69,6 +72,34 @@ into a QR image; the student UI reads it with the camera and sends it unchanged.
 
 Check-in checks run in this order; the code is checked before the database is read.
 
+### History for the AI scan (decision 042)
+
+`GET /records` is the one read of anomaly-service: the finished sessions opened in `[from, to)`,
+oldest first, one row per roster entry, `limit` default 200. A session still open is left out: its
+students who have not checked in yet are not absent.
+
+```json
+{
+  "session_id": "…",
+  "course_id": "…",
+  "teacher_id": "…",
+  "opened_at": "2026-11-09T08:00:00Z",
+  "student_id": "…",
+  "present": true,
+  "minutes_late": 3.5
+}
+```
+
+`POST /history` takes past sessions with `class_id`, `course_id`, `teacher_id`, `opened_at` (with
+a time zone), `roster` and `check_ins` (`student_id`, `checked_at`). The rules of a real session
+hold: over before now, check-ins only of roster students, once each, while it was open; otherwise
+`422` and nothing is stored. A session with the same class and start time is skipped (`existing`).
+A unique constraint on (class, start time) stops two imports at once from storing a session twice
+(`409 history_conflict`: send again). It answers `403 history_import_off` unless
+`ALLOW_HISTORY_IMPORT=true`; only `make seed` sets it, while it runs (`make history-off` closes it
+by hand, e.g. after Ctrl+C). Real check-ins always use the QR code. Neither route is on the gateway's allow-list (decision 025): they
+are reachable only inside the cluster.
+
 ## Data
 
 Database `attendance` in the shared PostgreSQL (decision 013), migrations with Alembic (hook Job).
@@ -91,6 +122,7 @@ Database `attendance` in the shared PostgreSQL (decision 013), migrations with A
 | `SCHEDULE_SERVICE_URL`   | `http://schedule-service:8000`   | the class, on open                                   |
 | `CURRICULUM_SERVICE_URL` | `http://curriculum-service:8000` | the roster, on open                                  |
 | `SERVICE_TIMEOUT`        | `2`                              | seconds per call to another service                  |
+| `ALLOW_HISTORY_IMPORT`   | `false`                          | opens `POST /history` (chart `historyImport`)        |
 
 ## Metrics
 
@@ -128,6 +160,9 @@ moved by the region-scheduler) and `attendance-service-anchor` (1 replica, pinne
   cannot block a critical one.
 - **Why HMAC and clock windows?** Short codes (easy QR), no database write per rotation, and every
   replica (also the anchor in another region) computes the same code. Details in decision 038.
+- **Why an import route and not a script that writes into the database?** Rule 2: only this
+  service writes its tables, and the import checks the same rules as a real session. It is off by
+  default, so it cannot be used to fake attendance.
 - **Why a 15-minute session and not the class times?** The teacher starts it when the class really
   starts; it also works for make-up sessions and for the demo on any day.
 
@@ -149,17 +184,18 @@ migrations/     Alembic, 0001: sessions, roster, check_ins
 ## Tests
 
 `uv run pytest` in this folder (needs Docker: a throwaway PostgreSQL, as in the other services).
-72 tests, checked on Linux (macOS and Windows not run yet).
+88 tests, checked on Linux (macOS and Windows not run yet).
 
-| Test       | Checks                                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| code       | valid now and one window back; older, tampered, other session, other key → `invalid_code`                                             |
-| check-in   | each rule in order; nothing stored on a refusal; two at once → one `201`, one `409`                                                   |
-| open       | teacher of the class only; unknown class `422`; schedule- / curriculum-service down → `503`, nothing stored; roster over pages; `409` |
-| close      | close and expiry → `session_closed` on check-in and on `/code`                                                                        |
-| own data   | a student's `GET /check-ins` holds only their rows (decision 036)                                                                     |
-| login      | no / bad token `401`; the token-check cases of decision 024                                                                           |
-| migrations | upgrade creates the three tables, downgrade removes them; the roster foreign key refuses an unknown student                           |
+| Test       | Checks                                                                                                                                                                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| code       | valid now and one window back; older, tampered, other session, other key → `invalid_code`                                                                                                                                                                         |
+| check-in   | each rule in order; nothing stored on a refusal; two at once → one `201`, one `409`                                                                                                                                                                               |
+| open       | teacher of the class only; unknown class `422`; schedule- / curriculum-service down → `503`, nothing stored; roster over pages; `409`                                                                                                                             |
+| close      | close and expiry → `session_closed` on check-in and on `/code`                                                                                                                                                                                                    |
+| own data   | a student's `GET /check-ins` holds only their rows (decision 036)                                                                                                                                                                                                 |
+| login      | no / bad token `401`; the token-check cases of decision 024                                                                                                                                                                                                       |
+| history    | import off `403`; admin only; records: present / absent, lateness, `[from, to)`, paging, open sessions left out; concurrent duplicate `409`; same session twice skipped; a bad one (not on roster, twice, after close, not over yet, no time zone) stores nothing |
+| migrations | upgrade creates the three tables, downgrade removes them; the roster foreign key refuses an unknown student                                                                                                                                                       |
 
 ## Done when (tested locally before merge)
 

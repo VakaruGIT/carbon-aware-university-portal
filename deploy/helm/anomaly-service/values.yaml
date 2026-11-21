@@ -1,0 +1,58 @@
+# Settings for the anomaly-service chart. Docs: services/anomaly-service/README.md
+
+image:
+  repository: anomaly-service # CD: ghcr.io/dumitrulunic/anomaly-service
+  tag: dev # CD: commit SHA
+  pullPolicy: IfNotPresent # use the image imported into k3d
+
+port: 8000
+
+# One pod is enough: not critical, nobody waits for it at night. During a region move the
+# rolling update starts the new pod first; a PostgreSQL lock keeps one scan at a time.
+replicas: 1
+
+# The database lives on the platform node (deploy/helm/postgres). The password is read from the
+# Secret postgres-anomaly, which `make postgres-up` creates; it is never in this file.
+database:
+  host: postgres
+  port: 5432
+  name: anomaly
+  user: anomaly
+  secret: postgres-anomaly
+
+# The scan logs in as the first admin (decision 042). The password is a mounted file, so a new
+# one from `make seed SEED_PASSWORD=...` is used without a restart.
+auth:
+  url: http://auth-service:8000
+  adminSecret: auth-admin
+
+attendance:
+  url: http://attendance-service:8000
+carbon:
+  url: http://carbon-service:8000
+
+# Night window, all UTC (decision 042).
+night:
+  start: "22:00"
+  end: "06:00"
+  deadline: "05:00"
+greenThreshold: 200 # gCO2/kWh of the best region
+historyWeeks: 6
+contamination: 0.02
+
+# LLM for the reason text (decision 042). The key is the Secret groq-api (`make anomaly-secrets`
+# from GROQ_API_KEY in .env); without it the service uses template reasons.
+groq:
+  secret: groq-api
+  model: llama-3.1-8b-instant # check the model list in the Groq console
+  timeoutSeconds: 10
+
+# No nodeSelector / affinity here on purpose: the region-scheduler owns placement
+# (CLAUDE.md rule 6).
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 192Mi
+  limits:
+    memory: 512Mi # scikit-learn and the feature rows of one scan

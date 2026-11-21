@@ -13,12 +13,17 @@ counts:
   teachers: 30
   admins: 3
   rooms: 20
+  # Past weeks of attendance with planted patterns for the AI scan (decision 042); 0 = none.
+  historyWeeks: 6
+  # Must equal sessionMinutes of the attendance-service chart: check-ins stay inside it.
+  sessionMinutes: 15
 
 services:
   auth: http://auth-service:8000
   people: http://people-service:8000
   schedule: http://schedule-service:8000
   curriculum: http://curriculum-service:8000
+  attendance: http://attendance-service:8000
 
 # Secrets, created by the Makefile, never by this chart (rule 8).
 secrets:

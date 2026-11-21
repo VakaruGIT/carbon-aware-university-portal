@@ -34,17 +34,18 @@ file has the context, the alternatives and the trade-offs.
 
 ## Portal services and UIs
 
-| #   | Decision                                                                                                                                                            | Status                      |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| 021 | [class-service holds rooms and weekly classes](021-class-service.md) and checks the teacher through the people API.                                                 | Accepted, renamed by 029    |
-| 031 | [curriculum-service owns programmes, courses and enrolments](031-curriculum-service.md), so the enrolment rule is one local check.                                  | Accepted                    |
-| 032 | [Every class belongs to a course](032-schedule-on-courses.md); schedule-service copies the course's teacher and refuses room or teacher overlaps.                   | Accepted                    |
-| 038 | [attendance-service checks in with rotating signed QR codes](038-attendance-service.md) and copies the roster at session start, so check-in needs no other service. | Accepted, amended by 041    |
-| 022 | [The Teacher UI is a static React app behind nginx](022-teacher-ui.md), the template for the other UIs.                                                             | Accepted, proxy part by 025 |
-| 026 | [The Student UI is a copy of the Teacher UI](026-student-ui.md) with the role settings in one file.                                                                 | Accepted, changed by 035    |
-| 035 | [Student pages read from the owning service](035-student-pages.md): one combined read per service, no extra backend.                                                | Accepted                    |
-| 040 | [The QR code holds a link to the student portal](040-student-check-in-page.md), so a phone camera opens the check-in directly.                                      | Accepted                    |
-| 041 | [The teacher sees who is present and missing](041-check-in-names-and-teacher-scope.md), and reads only their own sessions' check-ins.                               | Accepted                    |
+| #   | Decision                                                                                                                                                                  | Status                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 021 | [class-service holds rooms and weekly classes](021-class-service.md) and checks the teacher through the people API.                                                       | Accepted, renamed by 029    |
+| 031 | [curriculum-service owns programmes, courses and enrolments](031-curriculum-service.md), so the enrolment rule is one local check.                                        | Accepted                    |
+| 032 | [Every class belongs to a course](032-schedule-on-courses.md); schedule-service copies the course's teacher and refuses room or teacher overlaps.                         | Accepted                    |
+| 038 | [attendance-service checks in with rotating signed QR codes](038-attendance-service.md) and copies the roster at session start, so check-in needs no other service.       | Accepted, amended by 041    |
+| 022 | [The Teacher UI is a static React app behind nginx](022-teacher-ui.md), the template for the other UIs.                                                                   | Accepted, proxy part by 025 |
+| 026 | [The Student UI is a copy of the Teacher UI](026-student-ui.md) with the role settings in one file.                                                                       | Accepted, changed by 035    |
+| 035 | [Student pages read from the owning service](035-student-pages.md): one combined read per service, no extra backend.                                                      | Accepted                    |
+| 040 | [The QR code holds a link to the student portal](040-student-check-in-page.md), so a phone camera opens the check-in directly.                                            | Accepted                    |
+| 041 | [The teacher sees who is present and missing](041-check-in-names-and-teacher-scope.md), and reads only their own sessions' check-ins.                                     | Accepted                    |
+| 042 | [anomaly-service flags unusual attendance with an Isolation Forest](042-anomaly-service.md) once a night when power is green; an LLM writes the reason from numbers only. | Accepted                    |
 
 ## Security
 

@@ -1,0 +1,20 @@
+"""Prometheus metrics. Docs: services/anomaly-service/README.md -> Metrics."""
+
+from prometheus_client import Counter, Gauge
+
+REQUESTS = Counter(
+    "anomaly_requests_total", "Requests served", ["method", "route", "status"]
+)  # route is the pattern, never a real id
+UP = Gauge("anomaly_up", "1 when the last database check worked")
+SCANS = Counter("anomaly_scans_total", "Scans finished", ["trigger"])
+SCAN_FAILURES = Counter("anomaly_scan_failures_total", "Scans that stopped on an error")
+ROWS_SCORED = Gauge("anomaly_rows_scored", "Student-course rows scored by the last scan")
+WARNINGS = Gauge("anomaly_warnings", "Warnings of the last scan")
+REASON_FALLBACKS = Counter(
+    "anomaly_reason_fallbacks_total", "Warnings that kept the template reason (LLM off or failed)"
+)
+SCAN_SECONDS = Gauge("anomaly_scan_seconds", "How long the last scan took")
+SCAN_CARBON = Gauge(
+    "anomaly_scan_carbon_gco2_kwh", "Best region's carbon intensity at the last scan"
+)
+LAST_SCAN = Gauge("anomaly_last_scan_timestamp_seconds", "When the last scan finished")

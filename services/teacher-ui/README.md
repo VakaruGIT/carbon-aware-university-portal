@@ -5,7 +5,8 @@ Roadmap step 18. Decisions: [022 — Teacher UI](../../docs/decisions/022-teache
 [012 — HTTP/REST between services](../../docs/decisions/012-http-rest-between-services.md),
 [007 — only stateless services move](../../docs/decisions/007-stateless-moves-stateful-home.md),
 [025 — gateway](../../docs/decisions/025-gateway.md),
-[039 — attendance page](../../docs/decisions/039-teacher-attendance-page.md) (step 33).
+[039 — attendance page](../../docs/decisions/039-teacher-attendance-page.md) (step 33),
+[042 — anomaly-service](../../docs/decisions/042-anomaly-service.md) (Warnings tab, step 41).
 Spec: P4 in [spec.md](../../docs/spec.md). Talks to [auth-service](../auth-service/README.md).
 
 The **web UI for teachers**: log in, see "Logged in as …", log out. Nothing else yet; the
@@ -66,6 +67,15 @@ Details and reasons: decision 022.
 The QR holds `https://student.<same host and port>/check-in?code=…` (the page's host with
 `teacher.` replaced by `student.`), so a phone camera opens the student portal; the same link is
 shown under the QR. How to test it: [docs/testing-check-in.md](../../docs/testing-check-in.md).
+
+**Warnings (step 41, [decision 042](../../docs/decisions/042-anomaly-service.md)).** The
+students whose attendance looks unusual in the teacher's courses, from the nightly AI scan:
+student, course, attendance (with the class average) and the reason, marked "AI text" (written by
+the LLM) or "Standard text" (the template). It reads `GET /api/anomaly/warnings?limit=200`
+(anomaly-service narrows it to the teacher's own courses by the token),
+`GET /api/curriculum/courses?teacher_id=<me>` and `…/subjects/{id}` for course names, and
+`GET /api/people/students?id=…` for names; if people-service is down the list still shows, with
+"Name not available". The page says the warning is a hint, not a verdict.
 
 ## How it reaches the APIs
 
@@ -139,6 +149,7 @@ services/teacher-ui/
     auth/session.ts              # tokens: access in memory, refresh in sessionStorage
     pages/Login.tsx  pages/Me.tsx  pages/attendance.ts (data, TIMING)
     pages/Attendance.tsx         # 039: my classes, check-in screen with the QR
+    pages/warnings.ts  pages/Warnings.tsx  # 042: the AI scan's warnings of my courses
   public/logo.svg  favicon.svg   # copies of docs/design/
   tests/                         # Vitest, fetch mocked; contrast.test.ts checks the tokens
 ```
@@ -179,6 +190,7 @@ network and no cluster.
 | blocked storage       | when the browser blocks `sessionStorage`, the session falls back to memory instead of crashing                                                                                                                 |
 | StrictMode            | React's double effect in development restores the session with one `/refresh` call                                                                                                                             |
 | attendance            | list with Start / Show QR; start → `POST` and QR; new code after `expires_in`; counts refresh; End → `close`; `session_closed` → final count; `session_already_open` → open one; `503` alert; `?session=` kept |
+| warnings              | rows with name, course, attendance, reason and AI / standard badge; tab in the menu; empty → "No warnings" without a names call; `503` alert and Try again; people-service down → list without names           |
 | postJson              | JSON body, one refresh on `401`, problem+json `type` on errors                                                                                                                                                 |
 
 CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this folder, so

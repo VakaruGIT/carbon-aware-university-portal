@@ -8,14 +8,14 @@ Overview: [use-case diagram](diagrams/png/use-case/use-case.png).
 
 The IDs are the ones used in earlier versions, so links in older documents stay valid.
 
-| Use case                                      | Actor            | Status  | Spec      | Decisions     |
-| --------------------------------------------- | ---------------- | ------- | --------- | ------------- |
-| UC1 Move workloads to the cleanest region     | Timer            | done    | F1–F4, F6 | 003, 006, 011 |
-| UC6 Monitor carbon, cost and placement        | Operator         | done    | F7, F8    | 008, 014      |
-| UC12 Create a class                           | Teacher          | done    | P1–P3     | 019, 024      |
-| UC13 Enrol a student in a course              | Admin            | done    | P6, P7    | 031, 032      |
-| UC7 Take attendance with a QR code            | Teacher, Student | partly  | L1        | 037, 038      |
-| UC10 Get warned about unusual attendance (AI) | Teacher          | planned | L4        | to be written |
+| Use case                                      | Actor            | Status | Spec      | Decisions     |
+| --------------------------------------------- | ---------------- | ------ | --------- | ------------- |
+| UC1 Move workloads to the cleanest region     | Timer            | done   | F1–F4, F6 | 003, 006, 011 |
+| UC6 Monitor carbon, cost and placement        | Operator         | done   | F7, F8    | 008, 014      |
+| UC12 Create a class                           | Teacher          | done   | P1–P3     | 019, 024      |
+| UC13 Enrol a student in a course              | Admin            | done   | P6, P7    | 031, 032      |
+| UC7 Take attendance with a QR code            | Teacher, Student | partly | L1        | 037, 038      |
+| UC10 Get warned about unusual attendance (AI) | Teacher          | done   | L4        | 042           |
 
 ## UC1 — Move workloads to the cleanest region
 
@@ -65,15 +65,15 @@ The IDs are the ones used in earlier versions, so links in older documents stay 
   whole class checks in within the same minute.
 - **Quality:** N4, N15. **Activity:** [UC7](diagrams/png/activity/activity-uc7-attendance.png).
 
-## UC10 — Get warned about unusual attendance (AI, planned)
+## UC10 — Get warned about unusual attendance (AI)
 
 - **Goal:** a teacher learns early which students are drifting away (sudden absences, unusual
   patterns), without checking lists by hand.
 - **Actor:** Teacher.
 - **Result:** a list of flagged students with the reason, for the teacher's own courses.
-- **Shapes the architecture:** the AI component. It is deferrable work that runs when electricity
-  is green, and it reads attendance only through the attendance API. Its decision file comes
-  before the code.
+- **Shapes the architecture:** the AI component (decision 042). It is deferrable work that waits
+  for green electricity, it reads attendance only through the attendance API, and an outside LLM
+  sees numbers only, never who they belong to.
 - **Quality:** N1, N15. **Activity:** [UC10](diagrams/png/activity/activity-uc10-anomaly.png).
 
 ## Not listed

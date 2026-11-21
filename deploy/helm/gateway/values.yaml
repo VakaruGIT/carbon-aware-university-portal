@@ -37,7 +37,10 @@ apis:
       [programmes, subjects, semesters, courses, programme-enrolments, course-enrolments, students]
   attendance:
     service: attendance-service
-    prefix: [sessions, check-ins] # decision 038
+    prefix: [sessions, check-ins] # decision 038; /records and /history stay inside (042)
+  anomaly:
+    service: anomaly-service
+    exact: [warnings, runs] # decision 042
 
 # POST /api/auth/login: its own Ingress, the only route with a rate limit (decision 019).
 # One token bucket per host (all clients together): up to `burst` at once, then `average` per

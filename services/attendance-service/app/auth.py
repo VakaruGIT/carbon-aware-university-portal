@@ -215,3 +215,5 @@ def own_student_filter(user: Principal) -> list[uuid.UUID] | None:
 
 # Decision 038: who may open sessions.
 TEACHERS = require_role(Role.TEACHER, Role.ADMIN)
+# Decision 042: the bulk read and the seed's history import.
+ADMINS = require_role(Role.ADMIN)

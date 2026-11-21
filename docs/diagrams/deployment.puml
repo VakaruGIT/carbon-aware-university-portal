@@ -47,6 +47,7 @@ rectangle "Workloads move, data stays" {
     }
   }
   node "<color:#7A1F3D><&globe{scale=1.5}></color> Energy-Charts" as B_EC <<external>>
+  node "<color:#7A1F3D><&globe{scale=1.5}></color> Groq (LLM)" as B_GQ <<external>>
   B_W -[hidden]right- B_C
   B_C -[hidden]right- B_S
   B_PORTAL <.down. B_RS : <<moves>>
@@ -54,6 +55,7 @@ rectangle "Workloads move, data stays" {
   B_PORTAL -down- B_PG : SQL
   B_ANCHOR -down- B_PG : SQL
   B_CS -down- B_EC : HTTPS
+  B_PORTAL -down- B_GQ : HTTPS (anomaly reasons)
 }
 
 legend bottom

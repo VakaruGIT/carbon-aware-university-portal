@@ -2,6 +2,9 @@
 # Template: .env.example. A value on the command line still wins: make seed SEED_PASSWORD=...
 -include .env
 export SEED_PASSWORD
+# Groq key of anomaly-service (decision 042); empty = template reasons only. Never echoed.
+GROQ_API_KEY ?=
+export GROQ_API_KEY
 
 CLUSTER_NAME := carbon-portal
 CLUSTER_CONFIG := deploy/k3d/cluster.yaml
@@ -11,9 +14,9 @@ PORT ?= 8000
 NAMESPACE := carbon-portal
 MONITORING_NAMESPACE := monitoring
 # Our services, in deploy order (each has services/<name>/ and deploy/helm/<name>/).
-SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service curriculum-service attendance-service teacher-ui student-ui
+SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service curriculum-service attendance-service anomaly-service teacher-ui student-ui
 # Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
-POSTGRES_DBS := auth people schedule curriculum attendance
+POSTGRES_DBS := auth people schedule curriculum attendance anomaly
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
@@ -34,7 +37,7 @@ M := "$(MAKE)" --no-print-directory
 PHONE_PORT := 9443
 PHONE_IP ?=
 comma := ,
-# Upgrade release $(1) with its last values plus --set $(2) (used by make phone / phone-off).
+# Upgrade release $(1) with its last values plus --set $(2) (used by make phone / phone-off / seed).
 helm_hosts = helm upgrade $(1) deploy/helm/$(1) --kube-context $(KUBE_CONTEXT) -n $(NAMESPACE) \
 	--reuse-values --set "$(2)" --wait --timeout 2m >/dev/null
 # Shell test: is Helm release $(1) installed in namespace $(2)? Used by `make up` to skip it.
@@ -42,7 +45,7 @@ installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2
 
 .PHONY: help up down status deploy dev seed passwords \
 	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up \
-	attendance-secrets phone phone-off
+	attendance-secrets anomaly-secrets history-off phone phone-off
 
 # ---------------------------------------------------------------------------------------
 # Commands you use. `make help` lists only these (the lines with "## ").
@@ -66,6 +69,7 @@ up: ## Start everything that is not running yet (cluster, Postgres, monitoring, 
 		$(M) gateway-up; else echo "gateway: installed, skipped (after a change: make gateway-up)"; fi
 	@$(M) auth-secrets
 	@$(M) attendance-secrets
+	@$(M) anomaly-secrets
 	@for s in $(SERVICES); do \
 		args=""; \
 		if [ "$$s" = region-scheduler ] && [ -n "$(DEMO)" ]; then \
@@ -110,13 +114,18 @@ seed: ## Add many test users of every role with logins (about a minute). SEED_PA
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic seed-users \
 			--from-literal=password=$$(openssl rand -hex 12) >/dev/null; \
 	fi
+	@# Decision 042: attendance-service takes past sessions only while the seed runs.
+	@$(call helm_hosts,attendance-service,historyImport=true) || \
+		echo "attendance-service not installed: the seed adds no attendance history"
 	@echo "Seeding through the service APIs, one login after the other (about a minute) ..."
 	@# --reset-values: without it Helm would keep resetPasswords=true from the last run.
 	@helm upgrade --install seed deploy/helm/seed \
 		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 20m \
 		--reset-values --set resetPasswords=$(if $(SEED_PASSWORD),true,false) >/dev/null; \
 		status=$$?; \
-		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=14; \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=15; \
+		$(call helm_hosts,attendance-service,historyImport=false) || \
+			echo "WARNING: POST /history of attendance-service is still open: run make history-off"; \
 		if [ -n "$(SEED_PASSWORD)" ]; then \
 			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) patch secret auth-admin \
 				-p "{\"stringData\":{\"password\":\"$$SEED_PASSWORD\"}}" >/dev/null && \
@@ -231,6 +240,28 @@ attendance-secrets:
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret attendance-qr-key >/dev/null 2>&1 || \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic attendance-qr-key \
 			--from-literal=key=$$(openssl rand -hex 32)
+
+# Decision 042: close POST /history by hand, e.g. after Ctrl+C during make seed.
+history-off:
+	@$(call helm_hosts,attendance-service,historyImport=false) && echo "POST /history closed."
+
+# anomaly-service Secret: the Groq API key from GROQ_API_KEY in .env (decision 042). Applied on
+# every run; when it changed, a running anomaly-service is restarted to read it. Without a key
+# nothing is created (an old Secret stays: delete it with kubectl to turn the LLM off).
+# The key goes through a private temporary file (as auth-secrets does), never on a command line
+# or into the output.
+anomaly-secrets:
+	@if [ -n "$$GROQ_API_KEY" ]; then \
+		umask 077; printf '%s' "$$GROQ_API_KEY" > groq-api-key.txt; \
+		out=$$(kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic groq-api \
+			--from-file=api-key=groq-api-key.txt --dry-run=client -o yaml | \
+			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) apply -f -); \
+		status=$$?; rm -f groq-api-key.txt; [ $$status -eq 0 ] || exit 1; \
+		case "$$out" in *unchanged*) echo "groq-api: Secret unchanged";; *) \
+			echo "groq-api: Secret set from GROQ_API_KEY"; \
+			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) rollout restart deployment/anomaly-service \
+				>/dev/null 2>&1 && echo "anomaly-service restarted to read the new key" || true;; esac; \
+	else echo "groq-api: no GROQ_API_KEY in .env, anomaly-service uses template reasons"; fi
 
 # auth-service alone (Secrets + deploy), as decision 019 describes it.
 auth-up: auth-secrets

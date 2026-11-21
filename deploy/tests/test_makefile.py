@@ -41,6 +41,15 @@ def test_make_seed_always_sets_the_reset_flag():
     assert "--set resetPasswords=$(if $(SEED_PASSWORD),true,false)" in recipe
 
 
+def test_make_seed_opens_the_history_import_only_while_it_runs():
+    """Decision 042: on before the seed Job, off again after it, also when the Job failed."""
+    recipe = recipes().split("\nseed:", 1)[1].split("\n\n", 1)[0]
+    on = recipe.index("historyImport=true")
+    job = recipe.index("helm upgrade --install seed")
+    off = recipe.index("historyImport=false")
+    assert on < job < off < recipe.index("[ $$status -eq 0 ]")
+
+
 def test_local_settings_come_from_an_ignored_env_file():
     """Rule 8: .env holds the local password and is never committed; the template has none."""
     text = recipes()
@@ -51,3 +60,15 @@ def test_local_settings_come_from_an_ignored_env_file():
         line.split("=", 1) for line in template.splitlines() if line and not line.startswith("#")
     )
     assert values["SEED_PASSWORD"] == ""  # a placeholder, never a password
+    assert values["GROQ_API_KEY"] == ""  # decision 042: the key lives only in .env and a Secret
+
+
+def test_groq_key_never_reaches_a_command_line_or_the_output():
+    """Decision 042, rule 8: the key goes through a private file that is removed again, and
+    no Unix-only path such as /dev/stdin (CLAUDE.md: Windows with Git Bash)."""
+    recipe = recipes().split("\nanomaly-secrets:", 1)[1].split("\n\n", 1)[0]
+    assert "umask 077" in recipe and "rm -f groq-api-key.txt" in recipe
+    assert "--from-literal" not in recipe and "/dev/stdin" not in recipe
+    assert 'echo "$$GROQ_API_KEY' not in recipe
+    gitignore = (MAKEFILE.parent / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "groq-api-key.txt" in gitignore

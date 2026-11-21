@@ -68,7 +68,15 @@ The phone must reach the laptop: same Wi-Fi, and a network that lets devices tal
 
 Not working? `curl -k https://student.<ip>.sslip.io:9443/health` from the laptop must answer;
 the phone must be able to open `https://<ip>:9443` (a 404 page from Traefik is fine). If the
-phone cannot, the Wi-Fi blocks device-to-device traffic.
+phone cannot:
+
+- **Laptop firewall** (Linux with ufw): it blocks port 9443. Run `sudo ufw allow 9443/tcp` for the
+  test and `sudo ufw delete allow 9443/tcp` afterwards.
+- **The Wi-Fi isolates devices** (eduroam does): use the phone's hotspot, connect the laptop to it
+  and run `make phone` again, because the laptop's IP address changes.
+
+Last run: Linux laptop and a real phone, 2026-11-07, sections 3–5 passed. Not tried live yet:
+logout across tabs and section 6.
 
 ## 5. The API alone (no browser)
 
