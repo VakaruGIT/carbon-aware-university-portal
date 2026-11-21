@@ -74,6 +74,12 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] names and teacher scope (step 36, [decision 041](docs/decisions/041-check-in-names-and-teacher-scope.md)): people-service `?id=` for students, attendance `GET /sessions/{id}/roster`, `GET /check-ins` narrowed for teachers, Present / Missing lists in teacher-ui; tests: people 54, attendance 76, teacher-ui 64; live test passed (2026-11-07)
   - [x] live test following [docs/testing-check-in.md](docs/testing-check-in.md): laptop, phone, API (Linux, 2026-11-07)
 - [ ] scheduling-service — timetable solver, runs in green windows + Neural Network (smart)
+- [ ] **anomaly-service** — the AI component, UC10 / L4 ([decision 042](docs/decisions/042-anomaly-service.md)); taken over from Dima
+  - [x] docs (step 37): decision 042, service README, spec L4, UC10, roadmap
+  - [ ] attendance history (step 38): `GET /records`, `POST /history` (off by default), `make seed` adds 6 past weeks with planted patterns
+  - [ ] service (step 39): night loop, features, Isolation Forest, Groq reason with template fallback, API, vital tests
+  - [ ] chart (step 40): carbon-aware, database `anomaly`, Secret `groq-api`, gateway routes, diagrams
+  - [ ] teacher-ui Warnings tab (step 41)
 
 ---
 
@@ -171,7 +177,6 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] timetable with dates: week view, Previous / This week / Next, month calendar, URL keeps the view (Chrome check 2026-11-05)
   - [x] tests (Vitest: pages, empty state, 503 alert, navigation); live test in Chrome (Windows 11, 2026-11-05: all four tabs for a seed student, 4 data calls all `200`, phone layout; found and fixed: the gateway did not route `/api/curriculum/students`)
 - [ ] Logs + traces — Loki, Tempo / OpenTelemetry
-- [ ] anomaly-service — attendance anomaly detection, nightly / green window (after Andrei scheduling and)
 
 ---
 
