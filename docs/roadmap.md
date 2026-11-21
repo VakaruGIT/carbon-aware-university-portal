@@ -67,9 +67,9 @@ for approval) → `approved` → `in progress` → `done`.
 | 36  | Check-in names, teacher scope | present / missing names on the teacher screen; teachers read only their sessions' check-ins (Andrei), decision 041      | done   |
 | 37  | AI: anomaly-service docs      | decision 042, service README, spec L4, UC10 (Andrei)                                                                    | done   |
 | 38  | Attendance history            | attendance-service `GET /records`, `POST /history`; `make seed` adds 6 past weeks (Andrei), decision 042                | done   |
-| 39  | anomaly-service               | night loop, features, Isolation Forest, Groq reason with template fallback, API, vital tests (Andrei), decision 042     | todo   |
-| 40  | anomaly-service chart         | carbon-aware Deployment, database `anomaly`, Secret `groq-api`, gateway `/api/anomaly`, diagrams (Andrei), decision 042 | todo   |
-| 41  | Teacher UI: warnings          | Warnings tab: flagged students of own courses with the reason (Andrei), decision 042                                    | todo   |
+| 39  | anomaly-service               | night loop, features, Isolation Forest, Groq reason with template fallback, API, vital tests (Andrei), decision 042     | done   |
+| 40  | anomaly-service chart         | carbon-aware Deployment, database `anomaly`, Secret `groq-api`, gateway `/api/anomaly`, diagrams (Andrei), decision 042 | done   |
+| 41  | Teacher UI: warnings          | Warnings tab: flagged students of own courses with the reason (Andrei), decision 042                                    | done   |
 
 Later (not planned yet): richer UIs,
 RabbitMQ, alarm-service, scheduling-service, notification-service,

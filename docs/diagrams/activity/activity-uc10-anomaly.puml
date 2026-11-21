@@ -1,5 +1,5 @@
 @startuml activity-uc10-anomaly
-title UC10 — Get warned about unusual attendance (AI, planned)
+title UC10 — Get warned about unusual attendance (AI)
 !include ../rmo-style.iuml
 
 |<color:#7A1F3D><&timer{scale=1.5}></color> Timer|

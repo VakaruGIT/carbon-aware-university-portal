@@ -79,7 +79,8 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] attendance history (step 38): `GET /records`, `POST /history` (off by default), `make seed` adds 6 past weeks with planted patterns
   - [x] service (step 39): night loop, features, Isolation Forest, Groq reason with template fallback, API, vital tests
   - [x] chart (step 40): carbon-aware, database `anomaly`, Secret `groq-api`, gateway routes, diagrams
-  - [ ] teacher-ui Warnings tab (step 41)
+  - [x] teacher-ui Warnings tab (step 41)
+  - [ ] live test: `make up`, `make seed`, `POST /api/anomaly/runs`, the 12 planted students in the Warnings tab, a night scan in the green hour
 
 ---
 

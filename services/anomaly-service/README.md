@@ -12,7 +12,8 @@ attendance-service, finds students whose attendance looks unusual (Isolation For
 warning with a short reason for the teacher. An LLM (Groq) writes the reason from numbers only; if
 it is not available, a template reason is used.
 
-Status: service (step 39) and chart (step 40) built and tested; teacher page follows (step 41).
+Status: built and tested: service (step 39), chart (step 40), teacher-ui Warnings tab (step 41).
+Not yet tried on a live cluster.
 
 ## API
 
