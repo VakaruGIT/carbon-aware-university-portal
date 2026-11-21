@@ -45,7 +45,9 @@ If carbon-service does not answer, the loop waits for the deadline. So the work 
 
 attendance-service gets one admin-only read: `GET /records?from=&to=` (paged as in decision 017).
 It returns one row per roster entry: `session_id`, `course_id`, `teacher_id`, `opened_at`,
-`student_id`, `present`, `minutes_late`. The scan reads the last 6 weeks (configurable). One read
+`student_id`, `present`, `minutes_late`, for finished sessions only (an open one would make
+students who have not checked in yet look absent). The scan reads the 6 full weeks before this
+week's Monday plus this week so far (configurable), the same weeks the seed writes. One read
 replaces hundreds of per-session reads.
 
 ### 4. Login: the `auth-admin` account
@@ -74,9 +76,10 @@ one feature points the bad way: `rate_vs_class ≤ -0.15`, `drop ≤ -0.25`, `st
 `weekday_gap ≥ 0.4` or `late ≥ 7` minutes. Rows with fewer than 4 sessions are not scored, and a
 scan with fewer than 20 rows flags nothing (no "normal" to compare with).
 
-The 2% come from the seed data (step 38): with 1 800 rows it flags all 12 planted students and 3
-other students whose attendance really is low; 5% would add about 40 students with ordinary
-noise.
+The 2% come from the seed data (step 38): with 1 800 rows it flags all 12 planted students and
+6–7 other students whose attendance really is low (42–75%); 5% would add about 40 students with
+ordinary noise. The rows go into the forest ordered by their figures, never by an id, so the same
+attendance gives the same flags on every cluster.
 
 ### 6. The reason: a template, rewritten by an LLM
 
@@ -155,6 +158,10 @@ seed only. Real check-ins use the QR path, never this route.
 
 - anomaly-service holds the admin password while it runs, and admin may also write. Revisit with
   a read-only `service` role when a second background job needs a login.
+- The 2% are tuned on the same planted data the demo shows, with no held-out data, and the
+  features match the planted patterns closely (the seed's "last 2 weeks" is the `drop` window).
+  Normal seed students attend at a steady 80–95%, cleaner than real ones. The demo shows that the
+  pipeline works end to end, not how accurate it would be on real students.
 - Feature numbers leave the cluster (to Groq, outside the EU). They carry no identifier, but they
   are still derived from personal data. Leaving `GROQ_API_KEY` empty turns the LLM off; the
   feature then still works with template reasons.

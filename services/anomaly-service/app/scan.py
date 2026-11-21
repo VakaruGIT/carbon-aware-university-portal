@@ -6,8 +6,9 @@ import logging
 import threading
 import time
 from datetime import datetime, timedelta
+from datetime import time as clock_time
 
-from sqlalchemy import func, select, text
+from sqlalchemy import Connection, func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import clients, clock, config, db, features, model, reasons, window
@@ -49,6 +50,24 @@ def scanned_since(db_session: Session, begin: datetime) -> bool:
     return bool(count)
 
 
+def history_start(now: datetime) -> datetime:
+    """HISTORY_WEEKS full weeks before this week's Monday 00:00 UTC, plus this week so far: the
+    same weeks the seed writes, whatever day the scan runs."""
+    monday = datetime.combine(now.date() - timedelta(days=now.weekday()), clock_time(0), now.tzinfo)
+    return monday - timedelta(weeks=config.history_weeks())
+
+
+def release(lock: Connection) -> None:
+    """Give the scan lock back. If that fails (database gone), close the connection instead of
+    returning it to the pool: PostgreSQL then drops its locks, and the next scan is not stuck
+    as "busy" until the pod restarts."""
+    try:
+        lock.execute(text("select pg_advisory_unlock(:key)"), {"key": LOCK_KEY})
+    except Exception:
+        log.warning("scan lock not released, dropping the connection")
+        lock.invalidate()
+
+
 def run_scan(
     trigger: window.Trigger,
     region: clients.Region | None,
@@ -60,15 +79,16 @@ def run_scan(
     another replica did it a moment ago (checked under the lock)."""
     started = clock.now()
     began = time.monotonic()
-    with db.get_engine().connect() as lock:
+    # AUTOCOMMIT: the lock is held by the connection, not by a transaction left open for the
+    # whole scan.
+    with db.get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as lock:
         if not lock.scalar(text("select pg_try_advisory_lock(:key)"), {"key": LOCK_KEY}):
             raise ScanBusy
         try:
             with session() as db_session:
                 if night_begin is not None and scanned_since(db_session, night_begin):
                     raise ScanBusy
-            weeks = timedelta(weeks=config.history_weeks())
-            records = clients.fetch_records(started - weeks, started)
+            records = clients.fetch_records(history_start(started), started)
             rows = features.build_rows(records)
             flags = model.find(rows, config.contamination())
             texts = reasons.explain([flag.row for flag in flags])
@@ -99,7 +119,7 @@ def run_scan(
                 )
                 db_session.commit()
         finally:
-            lock.execute(text("select pg_advisory_unlock(:key)"), {"key": LOCK_KEY})
+            release(lock)
     SCANS.labels(trigger=trigger).inc()
     ROWS_SCORED.set(len(rows))
     WARNINGS.set(len(flags))

@@ -8,7 +8,7 @@ start
 |<color:#7A1F3D><&lightbulb{scale=1.5}></color> anomaly-service|
 repeat
   :Check the region scores;
-repeat while (Electricity green enough?) is (no) not (yes)
+repeat while (Green enough, before the deadline?) is (no, wait) not (green, or deadline reached)
 :Read attendance through\nthe attendance API;
 :Find unusual patterns\nwith the AI model;
 if (Students with unusual attendance?) then (yes)

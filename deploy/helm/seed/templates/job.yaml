@@ -59,6 +59,8 @@ spec:
               value: {{ .Values.counts.rooms | quote }}
             - name: SEED_HISTORY_WEEKS
               value: {{ .Values.counts.historyWeeks | quote }}
+            - name: SEED_SESSION_MINUTES
+              value: {{ .Values.counts.sessionMinutes | quote }}
             - name: SEED_RESET_PASSWORDS
               value: {{ ternary "1" "0" .Values.resetPasswords | quote }}
             - name: AUTH_ADMIN_EMAIL

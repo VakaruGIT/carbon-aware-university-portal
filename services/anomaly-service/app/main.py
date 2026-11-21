@@ -5,6 +5,7 @@ import logging
 import os
 import threading
 import uuid
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -29,7 +30,7 @@ Admin = Annotated[Principal, Depends(ADMINS)]
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Start the night loop; LOOP=off (tests) leaves it out."""
     stop = threading.Event()
     if os.getenv("LOOP", "on") != "off":
@@ -59,7 +60,7 @@ async def count_requests(request: Request, call_next: RequestResponseEndpoint) -
     return response
 
 
-def latest_run_id(session: SessionDep):
+def latest_run_id(session: SessionDep) -> uuid.UUID | None:
     return session.scalar(select(Run.id).order_by(Run.started_at.desc(), Run.id).limit(1))
 
 
@@ -70,7 +71,7 @@ def list_warnings(
     course_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
-):
+) -> Page[WarningOut]:
     """The warnings of the latest scan, strangest first. A teacher sees only their own courses
     (the teacher copied from attendance), an admin all."""
     run_id = latest_run_id(session)
@@ -94,7 +95,7 @@ def list_runs(
     user: Admin,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
-):
+) -> Page[RunOut]:
     """Past scans, newest first: when, where the grid was greenest, why, how much was found."""
     total = session.scalar(select(func.count()).select_from(Run))
     rows = session.scalars(
@@ -104,7 +105,7 @@ def list_runs(
 
 
 @app.post("/runs", response_model=RunOut, status_code=201)
-def start_run(user: Admin):
+def start_run(user: Admin) -> Run:
     """Scan now, whatever the clock and the grid (demo). Does not count as the night's scan."""
     region, carbon = clients.best_region()
     try:

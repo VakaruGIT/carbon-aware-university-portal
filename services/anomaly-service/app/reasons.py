@@ -109,7 +109,8 @@ def ask_groq(items: list[dict]) -> dict[int, str]:
         answer["n"]: answer["text"].strip()
         for answer in answers
         if isinstance(answer, dict)
-        and answer.get("n") in wanted
+        and type(answer.get("n")) is int  # not 1.0, not True: they would match `in wanted`
+        and answer["n"] in wanted
         and isinstance(answer.get("text"), str)
         and 0 < len(answer["text"].strip()) <= MAX_TEXT
     }
@@ -133,5 +134,6 @@ def explain(rows: list[Row], rewrite: Rewriter | None = None) -> list[Reason]:
             log.warning("LLM rewrite failed, template reasons kept: %s", error.__class__.__name__)
             continue
         for n, text in texts.items():
-            reasons[start + n - 1] = Reason(text, ReasonSource.LLM)
+            if type(n) is int and 1 <= n <= len(items):  # a rewriter is never trusted blindly
+                reasons[start + n - 1] = Reason(text, ReasonSource.LLM)
     return reasons

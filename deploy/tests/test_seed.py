@@ -1,6 +1,7 @@
 """`make seed` (decision 027): generated data, idempotent runs, error handling, the chart."""
 
 import importlib.util
+import re
 import uuid
 from collections import Counter
 from datetime import date, datetime
@@ -470,8 +471,12 @@ def test_planted_patterns_stand_out_and_the_rest_attend_well():
             first = min(mine, key=lambda r: (seed.WEEKDAYS.index(r[2]), r[0].time()))[2]
             assert rate([r for r in mine if r[2] == first]) == 0
         elif pattern == seed.Pattern.STREAK:
-            assert any(rate([r for r in mine if r[1] == c and r[0] >= recent]) == 0
-                       for c in {r[1] for r in mine})  # fmt: skip
+            # The course of the student's first class in the week: all recent sessions missed;
+            # the other courses go on as usual.
+            first = min(mine, key=lambda r: (seed.WEEKDAYS.index(r[2]), r[0].time()))[1]
+            assert rate([r for r in mine if r[1] == first and r[0] >= recent]) == 0
+            others = {r[1] for r in mine} - {first}
+            assert all(rate([r for r in mine if r[1] == c and r[0] >= recent]) > 0 for c in others)
         else:
             late = [r[3] for r in mine if r[3] is not None]
             assert sum(late) / len(late) >= 9 * 60
@@ -517,3 +522,18 @@ def test_chart_passes_the_attendance_settings():
     env = {e["name"]: e.get("value") for e in pod_spec(job)["containers"][0]["env"]}
     assert env["ATTENDANCE_SERVICE_URL"] == "http://attendance-service:8000"
     assert env["SEED_HISTORY_WEEKS"] == "6"
+    # The seed's session length is attendance-service's, or POST /history refuses late check-ins.
+    attendance = (CHARTS_DIR / "attendance-service" / "values.yaml").read_text(encoding="utf-8")
+    minutes = re.search(r"^sessionMinutes:\s*(\d+)", attendance, re.M).group(1)
+    assert env["SEED_SESSION_MINUTES"] == minutes
+
+
+def test_check_ins_stay_inside_a_shorter_session():
+    services = FakeServices()
+    seed.run(settings(session_minutes=10), services)
+    for past in services.tables["sessions"]:
+        opened = datetime.fromisoformat(past["opened_at"])
+        assert all(
+            (datetime.fromisoformat(c["checked_at"]) - opened).total_seconds() < 600
+            for c in past["check_ins"]
+        )

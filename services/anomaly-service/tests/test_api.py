@@ -140,3 +140,45 @@ def test_an_expired_admin_token_logs_in_again(client, clock, data, others, monke
     monkeypatch.setattr(clients.admin, "token", "expired")
     assert client.post("/runs").status_code == 201
     assert others.logins == 1
+
+
+# --- one scan at a time (advisory lock) ---
+
+
+def test_a_held_lock_makes_the_scan_busy_and_stores_nothing(client, clock, data):
+    from sqlalchemy import text
+
+    from app import db
+
+    with db.get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as other:
+        assert other.scalar(text("select pg_try_advisory_lock(:k)"), {"k": scan.LOCK_KEY})
+        with pytest.raises(scan.ScanBusy):
+            scan.run_scan(Trigger.MANUAL, None, None)
+        assert client.post("/runs").status_code == 409
+        other.execute(text("select pg_advisory_unlock(:k)"), {"k": scan.LOCK_KEY})
+    assert client.get("/runs").json()["total"] == 0
+    assert client.post("/runs").status_code == 201  # the lock is free again
+
+
+def test_a_night_scan_another_replica_just_did_is_skipped(client, clock, data):
+    night = datetime(2026, 11, 21, 22, 0, tzinfo=UTC)
+    clock.set(datetime(2026, 11, 21, 23, 0, tzinfo=UTC))
+    scan.run_scan(Trigger.GREEN, None, 100.0, night_begin=night)
+    with pytest.raises(scan.ScanBusy):  # re-checked under the lock
+        scan.run_scan(Trigger.GREEN, None, 100.0, night_begin=night)
+    assert client.get("/runs").json()["total"] == 1
+
+
+def test_a_failed_unlock_drops_the_connection(monkeypatch):
+    class Broken:
+        invalidated = False
+
+        def execute(self, *args):
+            raise RuntimeError("database gone")
+
+        def invalidate(self):
+            self.invalidated = True
+
+    lock = Broken()
+    scan.release(lock)
+    assert lock.invalidated  # PostgreSQL frees a dropped connection's locks

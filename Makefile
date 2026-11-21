@@ -45,7 +45,7 @@ installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2
 
 .PHONY: help up down status deploy dev seed passwords \
 	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up \
-	attendance-secrets anomaly-secrets phone phone-off
+	attendance-secrets anomaly-secrets history-off phone phone-off
 
 # ---------------------------------------------------------------------------------------
 # Commands you use. `make help` lists only these (the lines with "## ").
@@ -124,7 +124,8 @@ seed: ## Add many test users of every role with logins (about a minute). SEED_PA
 		--reset-values --set resetPasswords=$(if $(SEED_PASSWORD),true,false) >/dev/null; \
 		status=$$?; \
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) logs job/seed --tail=15; \
-		$(call helm_hosts,attendance-service,historyImport=false) 2>/dev/null || true; \
+		$(call helm_hosts,attendance-service,historyImport=false) || \
+			echo "WARNING: POST /history of attendance-service is still open: run make history-off"; \
 		if [ -n "$(SEED_PASSWORD)" ]; then \
 			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) patch secret auth-admin \
 				-p "{\"stringData\":{\"password\":\"$$SEED_PASSWORD\"}}" >/dev/null && \
@@ -240,18 +241,26 @@ attendance-secrets:
 		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic attendance-qr-key \
 			--from-literal=key=$$(openssl rand -hex 32)
 
-# anomaly-service Secret: the Groq API key from GROQ_API_KEY in .env (decision 042). Replaced on
-# every run, so a new key in .env is picked up by `make up`; without a key nothing is created.
+# Decision 042: close POST /history by hand, e.g. after Ctrl+C during make seed.
+history-off:
+	@$(call helm_hosts,attendance-service,historyImport=false) && echo "POST /history closed."
+
+# anomaly-service Secret: the Groq API key from GROQ_API_KEY in .env (decision 042). Applied on
+# every run; when it changed, a running anomaly-service is restarted to read it. Without a key
+# nothing is created (an old Secret stays: delete it with kubectl to turn the LLM off).
 # The key goes through a private temporary file (as auth-secrets does), never on a command line
 # or into the output.
 anomaly-secrets:
 	@if [ -n "$$GROQ_API_KEY" ]; then \
 		umask 077; printf '%s' "$$GROQ_API_KEY" > groq-api-key.txt; \
-		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic groq-api \
+		out=$$(kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic groq-api \
 			--from-file=api-key=groq-api-key.txt --dry-run=client -o yaml | \
-			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) apply -f - >/dev/null; \
-		status=$$?; rm -f groq-api-key.txt; [ $$status -eq 0 ] && \
+			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) apply -f -); \
+		status=$$?; rm -f groq-api-key.txt; [ $$status -eq 0 ] || exit 1; \
+		case "$$out" in *unchanged*) echo "groq-api: Secret unchanged";; *) \
 			echo "groq-api: Secret set from GROQ_API_KEY"; \
+			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) rollout restart deployment/anomaly-service \
+				>/dev/null 2>&1 && echo "anomaly-service restarted to read the new key" || true;; esac; \
 	else echo "groq-api: no GROQ_API_KEY in .env, anomaly-service uses template reasons"; fi
 
 # auth-service alone (Secrets + deploy), as decision 019 describes it.

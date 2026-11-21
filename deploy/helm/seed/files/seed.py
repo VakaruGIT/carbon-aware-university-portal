@@ -27,6 +27,7 @@ class SeedError(Exception):
 
 DOMAIN = "example.com"  # reserved for examples (RFC 2606): never a real mailbox
 PAGE = 200  # the largest page every service accepts
+SESSION_MINUTES = 15  # default; the chart passes attendance-service's sessionMinutes
 
 # ASCII only, so e-mail addresses need no transliteration.
 FIRST_NAMES = [
@@ -450,6 +451,7 @@ class Settings:
     curriculum_url: str = "http://curriculum-service:8000"
     attendance_url: str = "http://attendance-service:8000"
     history_weeks: int = 6  # decision 042; 0 = no attendance history
+    session_minutes: int = SESSION_MINUTES  # check-ins must fall inside the open time
     today: date | None = None  # tests fix it; else the current UTC date
     students: int = 300
     teachers: int = 30
@@ -475,6 +477,7 @@ class Settings:
                     "ATTENDANCE_SERVICE_URL", "http://attendance-service:8000"
                 ).rstrip("/"),
                 history_weeks=number("SEED_HISTORY_WEEKS", 6),
+                session_minutes=number("SEED_SESSION_MINUTES", SESSION_MINUTES),
                 students=number("SEED_STUDENTS", 300),
                 teachers=number("SEED_TEACHERS", 30),
                 admins=number("SEED_ADMINS", 3),
@@ -705,7 +708,6 @@ def seed_classes(
 # --- decision 042: past weeks of attendance for the AI scan -----------------------------------
 
 HISTORY_BATCH = 50  # past sessions per POST /history (the service's limit)
-SESSION_MINUTES = 15  # attendance-service's default open time; check-ins stay inside it
 PLANTED_EVERY = 25  # every 25th student gets a pattern the anomaly scan should find
 
 
@@ -770,6 +772,7 @@ def plan_history(
     pattern_by_id: dict[str, Pattern],
     weeks: int,
     today: date,
+    session_minutes: int = SESSION_MINUTES,
 ) -> list[dict]:
     """The past sessions to send: one per class and past week, with roster and check-ins."""
     first_day = date.fromisoformat(SEMESTER["start_date"])
@@ -799,7 +802,7 @@ def plan_history(
                     draw,
                 )  # fmt: skip
                 if seconds is not None:
-                    at = opened + timedelta(seconds=min(seconds, SESSION_MINUTES * 60 - 1))
+                    at = opened + timedelta(seconds=min(seconds, session_minutes * 60 - 1))
                     check_ins.append({"student_id": student, "checked_at": at.isoformat()})
             result.append(
                 {"class_id": klass["id"], "course_id": klass["course_id"],
@@ -841,7 +844,10 @@ def seed_history(
         if p.email in student_ids
     }
     today = settings.today or datetime.now(UTC).date()
-    planned = plan_history(classes, rosters, email_of, pattern_by_id, settings.history_weeks, today)
+    planned = plan_history(
+        classes, rosters, email_of, pattern_by_id, settings.history_weeks, today,
+        settings.session_minutes,
+    )  # fmt: skip
     missing = []
     for past in planned:
         if (past["class_id"], datetime.fromisoformat(past["opened_at"])) in stored:

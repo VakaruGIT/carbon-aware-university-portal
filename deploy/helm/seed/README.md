@@ -38,7 +38,8 @@ turn: **fade-out** (95%, then 10% in the last 2 weeks), **weekday** (never on th
 first class), **streak** (misses every session of their first course in the last 2 weeks),
 **late** (9–13 minutes late): 3 of each, 12 of 300. Draws are seeded by e-mail, date and start
 time, so every run plans the same. `make seed` turns on `historyImport` of the attendance-service
-chart before the Job and off after it (one rollout each); a second run sends nothing.
+chart before the Job and off after it (one rollout each; if that fails it says so, and
+`make history-off` closes it); a second run sends nothing.
 
 Everything goes **through the service APIs**, logged in as the first admin (rule 2: no script
 writes into another service's database). A one-shot Job runs `files/seed.py` (Python standard
@@ -82,15 +83,16 @@ Exit codes of the script: `0` all done, `1` some items failed (listed in the log
 
 ## Settings (`values.yaml`)
 
-| Value                 | Default                 | Meaning                                                                                                       |
-| --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `counts.*`            | 300 / 30 / 3 / 20       | students, teachers, admins, rooms (classes: 2 per course)                                                     |
-| `counts.historyWeeks` | `6`                     | past weeks of attendance (decision 042); `0` = none                                                           |
-| `services.*`          | `http://<service>:8000` | cluster addresses of auth, people, schedule, curriculum, attendance (not the gateway: `/users` is not public) |
-| `secrets.admin`       | `auth-admin`            | first admin login (`make auth-secrets`)                                                                       |
-| `secrets.seed`        | `seed-users`            | the one seed password (`make seed` creates it)                                                                |
-| `resetPasswords`      | `false`                 | set by `SEED_PASSWORD=`: existing seed logins get the new password                                            |
-| `deadlineSeconds`     | `900`                   | the Job never runs longer                                                                                     |
+| Value                   | Default                 | Meaning                                                                                                       |
+| ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `counts.*`              | 300 / 30 / 3 / 20       | students, teachers, admins, rooms (classes: 2 per course)                                                     |
+| `counts.historyWeeks`   | `6`                     | past weeks of attendance (decision 042); `0` = none                                                           |
+| `counts.sessionMinutes` | `15`                    | must equal `sessionMinutes` of the attendance-service chart (a test checks it)                                |
+| `services.*`            | `http://<service>:8000` | cluster addresses of auth, people, schedule, curriculum, attendance (not the gateway: `/users` is not public) |
+| `secrets.admin`         | `auth-admin`            | first admin login (`make auth-secrets`)                                                                       |
+| `secrets.seed`          | `seed-users`            | the one seed password (`make seed` creates it)                                                                |
+| `resetPasswords`        | `false`                 | set by `SEED_PASSWORD=`: existing seed logins get the new password                                            |
+| `deadlineSeconds`       | `900`                   | the Job never runs longer                                                                                     |
 
 More users: `helm upgrade seed deploy/helm/seed -n carbon-portal --set counts.students=1000 ...`.
 With fewer than 10 rooms the sessions do not fit (10 programmes at the same time): the seed stops before any write.

@@ -6,6 +6,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import and_, func, select, tuple_
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app import clock, config
 from app.auth import ADMINS, Principal
@@ -13,6 +15,7 @@ from app.db import SessionDep
 from app.errors import ApiError, ErrorType
 from app.models import CheckIn, ClassSession, RosterEntry
 from app.schemas import HistoryIn, HistoryOut, Page, PastSession, RecordOut
+from app.sessions import open_condition
 
 router = APIRouter(tags=["history"])
 Admin = Annotated[Principal, Depends(ADMINS)]
@@ -32,8 +35,8 @@ def list_records(
     limit: Annotated[int, Query(ge=1, le=200)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    """One row per roster entry of the sessions opened in [from, to), oldest first. `to`
-    defaults to now. Present = the student has a check-in for that session."""
+    """One row per roster entry of the finished sessions opened in [from, to), oldest first.
+    `to` defaults to now. Present = the student has a check-in for that session."""
     start, end = utc(from_), utc(to) if to else clock.now()
     joined = (
         select(RosterEntry.student_id, ClassSession, CheckIn.checked_at)
@@ -46,6 +49,9 @@ def list_records(
             ),
         )
         .where(ClassSession.opened_at >= start, ClassSession.opened_at < end)
+        # Finished sessions only: during an open one, students who have not checked in yet
+        # would look absent.
+        .where(~open_condition())
     )
     total = session.scalar(select(func.count()).select_from(joined.subquery()))
     order = (ClassSession.opened_at, RosterEntry.session_id, RosterEntry.student_id)
@@ -87,6 +93,37 @@ def check_past(past: PastSession, minutes: int, now: datetime) -> None:
         seen.add(entry.student_id)
 
 
+def store(session: Session, sessions: list[PastSession], stored: set, minutes: int) -> int:
+    """Add the sessions not in `stored`, with roster and check-ins; returns how many."""
+    added = 0
+    for past in sessions:
+        key = (past.class_id, past.opened_at)
+        if key in stored:
+            continue
+        stored.add(key)  # the same session twice in one body counts once
+        closes_at = past.opened_at + timedelta(minutes=minutes)
+        row = ClassSession(
+            class_id=past.class_id,
+            course_id=past.course_id,
+            teacher_id=past.teacher_id,
+            opened_at=past.opened_at,
+            closes_at=closes_at,
+            closed_at=closes_at,
+        )
+        session.add(row)
+        session.flush()  # gives row.id; a duplicate fails here
+        session.add_all(
+            RosterEntry(session_id=row.id, student_id=s) for s in dict.fromkeys(past.roster)
+        )
+        session.flush()  # the check-ins point to the roster
+        session.add_all(
+            CheckIn(session_id=row.id, student_id=c.student_id, checked_at=c.checked_at)
+            for c in past.check_ins
+        )
+        added += 1
+    return added
+
+
 @router.post("/history", response_model=HistoryOut, status_code=201)
 def import_history(body: HistoryIn, session: SessionDep, user: Admin):
     """Store past sessions with their roster and check-ins, in one transaction. A session with
@@ -107,31 +144,11 @@ def import_history(body: HistoryIn, session: SessionDep, user: Admin):
             )
         ).all()
     )
-    added = 0
-    for past in body.sessions:
-        key = (past.class_id, past.opened_at)
-        if key in stored:
-            continue
-        stored.add(key)  # the same session twice in one body counts once
-        closes_at = past.opened_at + timedelta(minutes=minutes)
-        row = ClassSession(
-            class_id=past.class_id,
-            course_id=past.course_id,
-            teacher_id=past.teacher_id,
-            opened_at=past.opened_at,
-            closes_at=closes_at,
-            closed_at=closes_at,
-        )
-        session.add(row)
-        session.flush()  # gives row.id
-        session.add_all(
-            RosterEntry(session_id=row.id, student_id=s) for s in dict.fromkeys(past.roster)
-        )
-        session.flush()  # the check-ins point to the roster
-        session.add_all(
-            CheckIn(session_id=row.id, student_id=c.student_id, checked_at=c.checked_at)
-            for c in past.check_ins
-        )
-        added += 1
-    session.commit()
+    try:
+        added = store(session, body.sessions, stored, minutes)
+        session.commit()
+    except IntegrityError as error:  # another import stored the same session meanwhile
+        session.rollback()
+        detail = "Another import stored some of these sessions at the same time. Send them again."
+        raise ApiError(ErrorType.HISTORY_CONFLICT, 409, detail) from error
     return HistoryOut(added=added, existing=len(body.sessions) - added)

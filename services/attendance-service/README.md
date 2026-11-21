@@ -74,8 +74,9 @@ Check-in checks run in this order; the code is checked before the database is re
 
 ### History for the AI scan (decision 042)
 
-`GET /records` is the one read of anomaly-service: the sessions opened in `[from, to)`, oldest
-first, one row per roster entry, `limit` default 200:
+`GET /records` is the one read of anomaly-service: the finished sessions opened in `[from, to)`,
+oldest first, one row per roster entry, `limit` default 200. A session still open is left out: its
+students who have not checked in yet are not absent.
 
 ```json
 {
@@ -93,8 +94,10 @@ first, one row per roster entry, `limit` default 200:
 a time zone), `roster` and `check_ins` (`student_id`, `checked_at`). The rules of a real session
 hold: over before now, check-ins only of roster students, once each, while it was open; otherwise
 `422` and nothing is stored. A session with the same class and start time is skipped (`existing`).
-It answers `403 history_import_off` unless `ALLOW_HISTORY_IMPORT=true`; only `make seed` sets it,
-while it runs. Real check-ins always use the QR code. Neither route is on the gateway's allow-list (decision 025): they
+A unique constraint on (class, start time) stops two imports at once from storing a session twice
+(`409 history_conflict`: send again). It answers `403 history_import_off` unless
+`ALLOW_HISTORY_IMPORT=true`; only `make seed` sets it, while it runs (`make history-off` closes it
+by hand, e.g. after Ctrl+C). Real check-ins always use the QR code. Neither route is on the gateway's allow-list (decision 025): they
 are reachable only inside the cluster.
 
 ## Data
@@ -181,18 +184,18 @@ migrations/     Alembic, 0001: sessions, roster, check_ins
 ## Tests
 
 `uv run pytest` in this folder (needs Docker: a throwaway PostgreSQL, as in the other services).
-86 tests, checked on Linux (macOS and Windows not run yet).
+88 tests, checked on Linux (macOS and Windows not run yet).
 
-| Test       | Checks                                                                                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| code       | valid now and one window back; older, tampered, other session, other key → `invalid_code`                                                                                                                     |
-| check-in   | each rule in order; nothing stored on a refusal; two at once → one `201`, one `409`                                                                                                                           |
-| open       | teacher of the class only; unknown class `422`; schedule- / curriculum-service down → `503`, nothing stored; roster over pages; `409`                                                                         |
-| close      | close and expiry → `session_closed` on check-in and on `/code`                                                                                                                                                |
-| own data   | a student's `GET /check-ins` holds only their rows (decision 036)                                                                                                                                             |
-| login      | no / bad token `401`; the token-check cases of decision 024                                                                                                                                                   |
-| history    | import off `403`; admin only; records: present / absent, lateness, `[from, to)`, paging; same session twice skipped; a bad one (not on roster, twice, after close, not over yet, no time zone) stores nothing |
-| migrations | upgrade creates the three tables, downgrade removes them; the roster foreign key refuses an unknown student                                                                                                   |
+| Test       | Checks                                                                                                                                                                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| code       | valid now and one window back; older, tampered, other session, other key → `invalid_code`                                                                                                                                                                         |
+| check-in   | each rule in order; nothing stored on a refusal; two at once → one `201`, one `409`                                                                                                                                                                               |
+| open       | teacher of the class only; unknown class `422`; schedule- / curriculum-service down → `503`, nothing stored; roster over pages; `409`                                                                                                                             |
+| close      | close and expiry → `session_closed` on check-in and on `/code`                                                                                                                                                                                                    |
+| own data   | a student's `GET /check-ins` holds only their rows (decision 036)                                                                                                                                                                                                 |
+| login      | no / bad token `401`; the token-check cases of decision 024                                                                                                                                                                                                       |
+| history    | import off `403`; admin only; records: present / absent, lateness, `[from, to)`, paging, open sessions left out; concurrent duplicate `409`; same session twice skipped; a bad one (not on roster, twice, after close, not over yet, no time zone) stores nothing |
+| migrations | upgrade creates the three tables, downgrade removes them; the roster foreign key refuses an unknown student                                                                                                                                                       |
 
 ## Done when (tested locally before merge)
 

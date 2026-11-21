@@ -41,6 +41,9 @@ def find(rows: list[Row], contamination: float) -> list[Flag]:
     """The outliers that point the bad way, strangest first."""
     if len(rows) < MIN_ROWS:
         return []
+    # The forest's random sample depends on the row order. Order by the figures only, never by an
+    # id: the same attendance then gives the same flags on every cluster (ids differ per cluster).
+    rows = sorted(rows, key=lambda row: (row.vector(), row.sessions))
     matrix = np.array([row.vector() for row in rows])
     forest = IsolationForest(
         n_estimators=TREES, contamination=contamination, random_state=RANDOM_STATE

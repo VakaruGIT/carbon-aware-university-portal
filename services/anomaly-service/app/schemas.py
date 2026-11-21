@@ -5,6 +5,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from app.clients import Region
+from app.reasons import ReasonSource
+from app.window import Trigger
+
 
 class WarningOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -17,7 +21,7 @@ class WarningOut(BaseModel):
     score: float  # below 0; lower = stranger
     features: dict
     reason: str
-    reason_source: str  # llm | template
+    reason_source: ReasonSource
     created_at: datetime
 
 
@@ -27,8 +31,8 @@ class RunOut(BaseModel):
     id: uuid.UUID
     started_at: datetime
     finished_at: datetime
-    trigger: str  # green | deadline | manual
-    region: str | None
+    trigger: Trigger
+    region: Region | None
     carbon: float | None
     rows_scored: int
     flagged: int

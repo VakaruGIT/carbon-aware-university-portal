@@ -127,3 +127,36 @@ def test_a_time_without_zone_is_refused(client, clock, import_on):
     session = past(NOW - timedelta(days=7), [a], {})
     session["opened_at"] = "2027-01-08T08:00:00"
     assert client.post("/history", json={"sessions": [session]}).status_code == 422
+
+
+def test_open_sessions_are_not_records_yet(client, clock, others, import_on):
+    """A student who has not checked in yet is not absent: only finished sessions count."""
+    a = str(uuid.uuid4())
+    client.post("/history", json={"sessions": [past(NOW - timedelta(days=7), [a], {a: 1})]})
+    lesson = others.add_class(str(uuid.uuid4()), [a])
+    assert client.post("/sessions", json={"class_id": lesson["id"]}).status_code == 201
+    assert records(client, NOW - timedelta(days=30), NOW + timedelta(hours=1))["total"] == 1
+    clock.advance(16 * 60)  # the 15 minutes are over: now it is a record
+    assert records(client, NOW - timedelta(days=30), NOW + timedelta(hours=1))["total"] == 2
+
+
+def test_a_concurrent_duplicate_is_409_and_stores_nothing(client, clock, import_on, monkeypatch):
+    """Two imports at once: both pass the "already stored?" read, the database stops the second."""
+    from app import history
+
+    a = str(uuid.uuid4())
+    session = past(NOW - timedelta(days=7), [a], {})
+    assert client.post("/history", json={"sessions": [session]}).status_code == 201
+    real = history.select
+
+    def blind_select(*columns):  # the second import does not see the first one's row
+        query = real(*columns)
+        return (
+            query.where(False) if columns and columns[0] is history.ClassSession.class_id else query
+        )
+
+    monkeypatch.setattr(history, "select", blind_select)
+    response = client.post("/history", json={"sessions": [session]})
+    assert response.status_code == 409 and response.json()["type"] == "history_conflict"
+    monkeypatch.setattr(history, "select", real)
+    assert records(client, NOW - timedelta(days=30))["total"] == 1

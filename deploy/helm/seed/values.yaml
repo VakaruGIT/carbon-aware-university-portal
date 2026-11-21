@@ -15,6 +15,8 @@ counts:
   rooms: 20
   # Past weeks of attendance with planted patterns for the AI scan (decision 042); 0 = none.
   historyWeeks: 6
+  # Must equal sessionMinutes of the attendance-service chart: check-ins stay inside it.
+  sessionMinutes: 15
 
 services:
   auth: http://auth-service:8000

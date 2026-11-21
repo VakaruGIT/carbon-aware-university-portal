@@ -64,7 +64,8 @@ A warning:
    (`deadline`). carbon-service down = wait for the deadline. A PostgreSQL advisory lock keeps
    one scan at a time, also with several replicas.
 2. **Read** (`app/clients.py`). Log in with the `auth-admin` account, `GET /records` from
-   attendance-service for the last 6 weeks, page by page. A `401` logs in again once.
+   attendance-service for the 6 full weeks before this week's Monday plus this week so far (the
+   weeks the seed writes), page by page; finished sessions only. A `401` logs in again once.
 3. **Features** (`app/features.py`) per (student, course): `rate`, `rate_vs_class`, `drop`,
    `streak`, `weekday_gap`, `late`. "Recent" for `drop` is the 2 weeks up to the newest session in
    the data, so a week without classes is not a drop. Fewer than 4 sessions: not scored.
@@ -109,6 +110,8 @@ Database `anomaly` in the shared PostgreSQL (decision 013), migrations with Alem
 | `CONTAMINATION`                          | `0.02`                           | expected share of outliers                 |
 | `LOOP_SECONDS`                           | `600`                            | how often the loop looks                   |
 | `SERVICE_TIMEOUT`                        | `10`                             | seconds per call to another service        |
+| `AUTH_TIMEOUT`                           | `2`                              | seconds for the public key of auth-service |
+| `LOOP`                                   | `on`                             | `off`: no night loop (tests)               |
 | `GROQ_BASE_URL`                          | `https://api.groq.com/openai/v1` | OpenAI-compatible API                      |
 | `GROQ_API_KEY`                           | empty (LLM off)                  | from Secret `groq-api`                     |
 | `GROQ_MODEL`                             | `llama-3.1-8b-instant`           | Groq model id (check the Groq console)     |
@@ -139,8 +142,9 @@ migration hook Job on the platform node, a Service and a ServiceMonitor. Secrets
   (`AUTH_ADMIN_PASSWORD_FILE`), so a new one from `make seed SEED_PASSWORD=...` is used at the
   next login without a restart.
 - `groq-api` (optional): `make anomaly-secrets` (part of `make up`) creates it from `GROQ_API_KEY`
-  in `.env`, through a private temporary file that is removed again. No key: no Secret, template
-  reasons.
+  in `.env`, through a private temporary file that is removed again. When the key changed, a running
+  anomaly-service is restarted to read it. No key in `.env`: no Secret is created, template
+  reasons; an old Secret stays until `kubectl delete secret groq-api`.
 
 Gateway: `/api/anomaly/warnings` and `/api/anomaly/runs` only (decision 025).
 
@@ -162,8 +166,13 @@ Demo without waiting for the night: `POST /api/anomaly/runs` as admin (Swagger: 
 - **Why wait for green and not run at a fixed time?** Nobody waits for the result at night, so the
   scan can run in the cleanest hour. The deadline makes sure it still runs every night.
 
-- **Why contamination 2%?** Tuned on the seed (1 800 rows): all 12 planted students and 3 others
-  with really low attendance. 5% added about 40 students with ordinary noise.
+- **Why contamination 2%?** Tuned on the seed (1 800 rows): all 12 planted students and 6–7 others
+  with really low attendance (42–75%). 5% added about 40 students with ordinary noise.
+  `tests/test_seed_data.py` checks it on the seed's own plan. It is tuned on the demo data
+  itself, so it shows the pipeline works, not real accuracy (decision 042, trade-offs).
+- **Why are rows ordered by their figures before the forest?** The forest's random sample
+  depends on the row order. Ordered by ids, another cluster (other UUIDs) would flag other
+  students.
 - **Why "recent" from the newest session and not from now?** The seed's last week is a past week;
   a scan a few days later would otherwise see "no sessions lately" for everyone.
 - **Why a password file and not an environment variable?** `make seed SEED_PASSWORD=...` changes
@@ -175,17 +184,20 @@ Full reasons and alternatives: decision 042.
 ## Tests
 
 `uv run pytest` in this folder (needs Docker: a throwaway PostgreSQL, as in the other services).
-46 tests, checked on Linux (macOS and Windows not run yet).
+83 tests, checked on Linux (macOS and Windows not run yet).
 
 | Area         | Test                                                                                                                                                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | features     | rate, class rate, drop, streak, weekday gap, late from known records; fewer than 4 sessions skipped; no id in figures                                                   |
 | model        | planted fade-out, weekday, streak, late are flagged; perfect attendance never, at any contamination; same rows → same flags; too few rows → none                        |
 | when to scan | window across midnight; green → scan; dirty → deadline; carbon-service down → deadline; once a night; never by day                                                      |
-| reason       | templates; no key → no call; LLM text used; down, `429`, not JSON, wrong shape, too long → template; partial answer; batches of 25                                      |
+| reason       | templates; no key → no call; LLM text used; down, `429`, not JSON, wrong shape, too long, `n` not an int or out of range → template; partial answer; batches of 25      |
 | privacy      | the Groq request holds no UUID, no e-mail                                                                                                                               |
 | API          | manual scan stores warnings; teacher sees own courses only; roles `403`; no token `401`; latest run only; attendance down → `503`, nothing stored; scan running → `409` |
 | loop         | green once per night, next night again; dirty night → deadline; manual scan is not the night's; retry after a failed read; expired admin token → one new login          |
+| seed data    | on the seed's 720 planted sessions at the default 2%: all 12 planted students, at most 8 others; same flags with other ids; window from Monday                          |
+| lock         | a held lock → busy, `409`, nothing stored; a night scan another replica just did is skipped; a failed unlock drops the connection                                       |
+| login        | the token checks of decision 024 (copied `auth.py`): bad, expired, wrong audience / issuer / role / kid, HS256 and `none` refused, auth-service away                    |
 | migrations   | upgrade / downgrade; models match the migration                                                                                                                         |
 
 No test needs internet or a cluster: Groq, auth-service, attendance-service and carbon-service are

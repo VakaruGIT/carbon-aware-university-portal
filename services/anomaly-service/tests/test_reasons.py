@@ -46,7 +46,10 @@ def test_llm_rewrites_and_sees_no_id_name_or_email(others, flagged_rows, monkeyp
     assert body["model"] and body["response_format"] == {"type": "json_object"}
 
 
-@pytest.mark.parametrize("failure", ["down", "429", "not_json", "wrong_shape", "too_long"])
+@pytest.mark.parametrize(
+    "failure",
+    ["down", "429", "not_json", "wrong_shape", "too_long", "float_n", "bool_n", "n_out_of_range"],
+)
 def test_any_llm_failure_keeps_the_template(others, flagged_rows, monkeypatch, failure):
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
     if failure == "down":
@@ -57,8 +60,14 @@ def test_any_llm_failure_keeps_the_template(others, flagged_rows, monkeypatch, f
         others.groq_answer = "Sure! Here are the reasons:"
     elif failure == "wrong_shape":
         others.groq_answer = {"notes": []}
-    else:
+    elif failure == "too_long":
         others.groq_answer = {"reasons": [{"n": 1, "text": "x" * (reasons.MAX_TEXT + 1)}]}
+    elif failure == "float_n":  # 1.0 == 1 in Python: must not pass as item 1
+        others.groq_answer = {"reasons": [{"n": 1.0, "text": "Float."}]}
+    elif failure == "bool_n":
+        others.groq_answer = {"reasons": [{"n": True, "text": "Bool."}]}
+    else:
+        others.groq_answer = {"reasons": [{"n": 999, "text": "Nobody."}]}
     result = reasons.explain(flagged_rows)
     assert [r.text for r in result] == [reasons.template(row) for row in flagged_rows]
     assert {r.source for r in result} == {reasons.ReasonSource.TEMPLATE}
@@ -69,6 +78,12 @@ def test_a_partial_answer_mixes_llm_and_template(flagged_rows, monkeypatch):
     result = reasons.explain(flagged_rows, rewrite=lambda items: {1: "Short note."})
     assert result[0] == reasons.Reason("Short note.", reasons.ReasonSource.LLM)
     assert all(r.source == reasons.ReasonSource.TEMPLATE for r in result[1:])
+
+
+def test_a_rewriter_with_bad_numbers_cannot_crash_the_scan(flagged_rows, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    result = reasons.explain(flagged_rows, rewrite=lambda items: {0: "x", 99: "y", 1.0: "z"})
+    assert {r.source for r in result} == {reasons.ReasonSource.TEMPLATE}
 
 
 def test_rows_go_in_batches(monkeypatch, flagged_rows):

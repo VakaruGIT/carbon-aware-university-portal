@@ -6,6 +6,10 @@ from datetime import datetime
 from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String, Uuid, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from app.clients import Region
+from app.reasons import ReasonSource
+from app.window import Trigger
+
 
 class Base(DeclarativeBase):
     pass
@@ -22,8 +26,8 @@ class Run(Base):
     )
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    trigger: Mapped[str] = mapped_column(String(20))  # window.Trigger
-    region: Mapped[str | None] = mapped_column(String(20))  # best region at scan time
+    trigger: Mapped[Trigger] = mapped_column(String(20))
+    region: Mapped[Region | None] = mapped_column(String(20))  # best region at scan time
     carbon: Mapped[float | None] = mapped_column(Float)  # its gCO2/kWh
     rows_scored: Mapped[int] = mapped_column(Integer)
     flagged: Mapped[int] = mapped_column(Integer)
@@ -50,5 +54,5 @@ class Flag(Base):
     score: Mapped[float] = mapped_column(Float)
     features: Mapped[dict] = mapped_column(JSON)
     reason: Mapped[str] = mapped_column(String(400))
-    reason_source: Mapped[str] = mapped_column(String(20))  # reasons.ReasonSource
+    reason_source: Mapped[ReasonSource] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
