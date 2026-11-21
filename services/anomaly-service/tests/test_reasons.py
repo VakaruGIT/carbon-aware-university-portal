@@ -1,0 +1,86 @@
+"""The reason text: template, LLM rewrite, fallbacks, and what leaves the cluster (decision 042)."""
+
+import json
+import re
+
+import httpx
+import pytest
+from conftest import course
+
+from app import model, reasons
+from app.features import Record, build_rows
+
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+@pytest.fixture
+def flagged_rows():
+    planted = course(odd={0: "fade", 1: "weekday", 2: "streak", 3: "late"}, seed=7)
+    data = [Record.parse(i) for c in (planted, course(seed=2), course(seed=3)) for i in c]
+    return [flag.row for flag in model.find(build_rows(data), 0.05)]
+
+
+def test_templates_name_the_strongest_signal(flagged_rows):
+    texts = [reasons.template(row) for row in flagged_rows]
+    assert all(t[0].isupper() and t.endswith(".") for t in texts)
+    joined = " ".join(texts)
+    for phrase in ("missed the last", "fell from", "absent on mondays", "minutes late"):
+        assert phrase in joined.lower(), phrase
+
+
+def test_without_a_key_the_llm_is_not_called(others, flagged_rows):
+    result = reasons.explain(flagged_rows)
+    assert {r.source for r in result} == {reasons.ReasonSource.TEMPLATE}
+    assert not others.groq_bodies
+
+
+def test_llm_rewrites_and_sees_no_id_name_or_email(others, flagged_rows, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    result = reasons.explain(flagged_rows)
+    assert {r.source for r in result} == {reasons.ReasonSource.LLM}
+    assert all(r.text.startswith("LLM: ") for r in result)
+    sent = b"".join(others.groq_bodies).decode()
+    assert not UUID.search(sent)  # no student, course, teacher or session id
+    assert "@" not in sent and "example.com" not in sent
+    body = json.loads(others.groq_bodies[0])
+    assert body["model"] and body["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize("failure", ["down", "429", "not_json", "wrong_shape", "too_long"])
+def test_any_llm_failure_keeps_the_template(others, flagged_rows, monkeypatch, failure):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    if failure == "down":
+        others.down.add("api.groq.com")
+    elif failure == "429":
+        others.status["api.groq.com"] = 429
+    elif failure == "not_json":
+        others.groq_answer = "Sure! Here are the reasons:"
+    elif failure == "wrong_shape":
+        others.groq_answer = {"notes": []}
+    else:
+        others.groq_answer = {"reasons": [{"n": 1, "text": "x" * (reasons.MAX_TEXT + 1)}]}
+    result = reasons.explain(flagged_rows)
+    assert [r.text for r in result] == [reasons.template(row) for row in flagged_rows]
+    assert {r.source for r in result} == {reasons.ReasonSource.TEMPLATE}
+
+
+def test_a_partial_answer_mixes_llm_and_template(flagged_rows, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    result = reasons.explain(flagged_rows, rewrite=lambda items: {1: "Short note."})
+    assert result[0] == reasons.Reason("Short note.", reasons.ReasonSource.LLM)
+    assert all(r.source == reasons.ReasonSource.TEMPLATE for r in result[1:])
+
+
+def test_rows_go_in_batches(monkeypatch, flagged_rows):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    sizes = []
+
+    def rewrite(items):
+        sizes.append(len(items))
+        if len(sizes) == 1:
+            raise httpx.ReadTimeout("slow")
+        return {}
+
+    rows = (flagged_rows * reasons.BATCH)[: reasons.BATCH + 3]
+    reasons.explain(rows, rewrite=rewrite)
+    assert sizes == [reasons.BATCH, 3]  # a failed batch does not stop the next one

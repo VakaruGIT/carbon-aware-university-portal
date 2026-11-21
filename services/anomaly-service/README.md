@@ -1,6 +1,7 @@
 # anomaly-service
 
-Roadmap steps 37–41 (37: docs). Decision: [042 — anomaly-service](../../docs/decisions/042-anomaly-service.md).
+Roadmap steps 37 (docs), 38 (history, in attendance-service), 39 (service), 40 (chart), 41
+(teacher UI). Decision: [042 — anomaly-service](../../docs/decisions/042-anomaly-service.md).
 Also [024 — shared JWT check](../../docs/decisions/024-shared-jwt-check.md),
 [017 — API conventions](../../docs/decisions/017-api-conventions.md),
 [011 — plain loop](../../docs/decisions/011-plain-scheduler-loop.md).
@@ -11,7 +12,7 @@ attendance-service, finds students whose attendance looks unusual (Isolation For
 warning with a short reason for the teacher. An LLM (Groq) writes the reason from numbers only; if
 it is not available, a template reason is used.
 
-Status: planned. Nothing below is built yet.
+Status: service built and tested (step 39); chart and teacher page follow (steps 40, 41).
 
 ## API
 
@@ -32,14 +33,21 @@ A warning:
   "id": "…",
   "student_id": "…",
   "course_id": "…",
-  "score": -0.21,
+  "teacher_id": "…",
+  "run_id": "…",
+  "score": -0.031,
   "features": {
-    "rate": 0.5,
-    "rate_vs_class": -0.38,
-    "drop": -0.5,
+    "sessions": 12,
+    "rate": 0.58,
+    "class_rate": 0.87,
+    "rate_vs_class": -0.29,
+    "recent_rate": 0.0,
+    "before_rate": 0.88,
+    "drop": -0.88,
     "streak": 4,
-    "weekday_gap": 0.1,
-    "late": 2.0
+    "worst_weekday": "monday",
+    "weekday_gap": 0.17,
+    "late": 2.2
   },
   "reason": "Missed the last four sessions after attending almost all of them before.",
   "reason_source": "llm",
@@ -49,17 +57,30 @@ A warning:
 
 ## How a scan works
 
-1. **When.** Every 10 min inside the night window: if the best region is green enough, or the
-   deadline is reached, and there was no scan tonight, scan.
-2. **Read.** Log in with the `auth-admin` account, `GET /records` from attendance-service for the
-   last 6 weeks.
-3. **Features** per (student, course): `rate`, `rate_vs_class`, `drop`, `streak`, `weekday_gap`,
-   `late` (meaning in decision 042). Fewer than 4 sessions: not scored.
-4. **Model.** Fresh `IsolationForest` on all rows; a row is a warning only if it is an outlier and
-   a feature points the bad way.
-5. **Reason.** Template from the strongest bad feature; one Groq request rewrites all templates.
-   Only numbers are sent, no ids or names.
-6. **Store** the run and its warnings.
+1. **When** (`app/window.py`). Every 10 min the loop looks at the clock. Inside the night window
+   (22:00–06:00 UTC) and with no green or deadline scan tonight, it asks carbon-service for the
+   best region: at or below 200 gCO2/kWh it scans (`green`); otherwise it waits until 05:00
+   (`deadline`). carbon-service down = wait for the deadline. A PostgreSQL advisory lock keeps
+   one scan at a time, also with several replicas.
+2. **Read** (`app/clients.py`). Log in with the `auth-admin` account, `GET /records` from
+   attendance-service for the last 6 weeks, page by page. A `401` logs in again once.
+3. **Features** (`app/features.py`) per (student, course): `rate`, `rate_vs_class`, `drop`,
+   `streak`, `weekday_gap`, `late`. "Recent" for `drop` is the 2 weeks up to the newest session in
+   the data, so a week without classes is not a drop. Fewer than 4 sessions: not scored.
+4. **Model** (`app/model.py`). A fresh `IsolationForest` (200 trees, `random_state` 42,
+   contamination 2%) on all rows. A row is a warning only if it is an outlier **and** points the
+   bad way: `rate_vs_class ≤ -0.15`, `drop ≤ -0.25`, `streak ≥ 2`, `weekday_gap ≥ 0.4` or
+   `late ≥ 7` min. Fewer than 20 rows: nothing is flagged.
+5. **Reason** (`app/reasons.py`). A template from the one or two strongest signals ("Missed the
+   last 4 sessions; attendance fell from 88% to 0% in the last two weeks."). With `GROQ_API_KEY`
+   set, Groq rewrites them, 25 per request, JSON mode, temperature 0.2. The request holds a number
+   per row, the figures above and the draft: no id, name, e-mail or course. Any failure (no key,
+   timeout, `429`, not JSON, wrong shape, a text over 300 characters) keeps the template.
+6. **Store** the run and its warnings in one transaction. Nothing is stored when the read fails;
+   the next round tries again.
+
+`POST /runs` runs steps 2–6 now (trigger `manual`), whatever the clock; it does not count as the
+night's scan.
 
 ## Data
 
@@ -76,16 +97,36 @@ Database `anomaly` in the shared PostgreSQL (decision 013), migrations with Alem
 | ---------------------------------------- | -------------------------------- | ------------------------------------------ |
 | `DATABASE_URL`                           | —                                | from Secret `postgres-anomaly`             |
 | `AUTH_SERVICE_URL`                       | `http://auth-service:8000`       | login and public key                       |
-| `AUTH_ADMIN_EMAIL` / `…PASSWORD`         | —                                | from Secret `auth-admin`                   |
+| `AUTH_ADMIN_EMAIL`                       | —                                | from Secret `auth-admin`                   |
+| `AUTH_ADMIN_PASSWORD_FILE`               | —                                | the mounted Secret, read at every login    |
+| `AUTH_ADMIN_PASSWORD`                    | —                                | used when there is no file (local runs)    |
 | `ATTENDANCE_SERVICE_URL`                 | `http://attendance-service:8000` | `GET /records`                             |
 | `CARBON_SERVICE_URL`                     | `http://carbon-service:8000`     | `GET /regions`                             |
 | `NIGHT_START` / `NIGHT_END` / `DEADLINE` | `22:00` / `06:00` / `05:00`      | night window and latest scan time (UTC)    |
 | `GREEN_THRESHOLD`                        | `200`                            | gCO2/kWh at or below which the scan starts |
 | `HISTORY_WEEKS`                          | `6`                              | how far back the scan reads                |
-| `CONTAMINATION`                          | `0.05`                           | expected share of outliers                 |
+| `CONTAMINATION`                          | `0.02`                           | expected share of outliers                 |
+| `LOOP_SECONDS`                           | `600`                            | how often the loop looks                   |
+| `SERVICE_TIMEOUT`                        | `10`                             | seconds per call to another service        |
+| `GROQ_BASE_URL`                          | `https://api.groq.com/openai/v1` | OpenAI-compatible API                      |
 | `GROQ_API_KEY`                           | empty (LLM off)                  | from Secret `groq-api`                     |
-| `GROQ_MODEL`                             | set in the chart                 | Groq model id                              |
+| `GROQ_MODEL`                             | `llama-3.1-8b-instant`           | Groq model id (check the Groq console)     |
 | `GROQ_TIMEOUT`                           | `10`                             | seconds                                    |
+
+## Metrics
+
+| Metric                                | Labels                      | Meaning                                       |
+| ------------------------------------- | --------------------------- | --------------------------------------------- |
+| `anomaly_scans_total`                 | `trigger`                   | scans finished: `green`, `deadline`, `manual` |
+| `anomaly_scan_failures_total`         | —                           | scans that stopped on an error                |
+| `anomaly_rows_scored`                 | —                           | student-course rows of the last scan          |
+| `anomaly_warnings`                    | —                           | warnings of the last scan                     |
+| `anomaly_reason_fallbacks_total`      | —                           | warnings that kept the template reason        |
+| `anomaly_scan_seconds`                | —                           | duration of the last scan                     |
+| `anomaly_scan_carbon_gco2_kwh`        | —                           | best region's carbon at the last scan         |
+| `anomaly_last_scan_timestamp_seconds` | —                           | when the last scan finished                   |
+| `anomaly_requests_total`              | `method`, `route`, `status` | requests served                               |
+| `anomaly_up`                          | —                           | 1 when the last database check worked         |
 
 ## Why
 
@@ -96,18 +137,31 @@ Database `anomaly` in the shared PostgreSQL (decision 013), migrations with Alem
 - **Why wait for green and not run at a fixed time?** Nobody waits for the result at night, so the
   scan can run in the cleanest hour. The deadline makes sure it still runs every night.
 
+- **Why contamination 2%?** Tuned on the seed (1 800 rows): all 12 planted students and 3 others
+  with really low attendance. 5% added about 40 students with ordinary noise.
+- **Why "recent" from the newest session and not from now?** The seed's last week is a past week;
+  a scan a few days later would otherwise see "no sessions lately" for everyone.
+- **Why a password file and not an environment variable?** `make seed SEED_PASSWORD=...` changes
+  the admin password and the Secret. A mounted Secret file follows; an environment variable
+  would keep the old password until the pod restarts.
+
 Full reasons and alternatives: decision 042.
 
-## Tests (planned, vital paths only)
+## Tests
 
-| Area         | Test                                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------ |
-| features     | rate, drop, streak, weekday gap, late from known records; fewer than 4 sessions skipped    |
-| model        | a planted fade-out is flagged; perfect attendance is never a warning                       |
-| when to scan | green → scan; dirty → wait; deadline → scan; carbon-service down → deadline; one per night |
-| reason       | no key, timeout, `429`, bad JSON → template reason, `reason_source: template`              |
-| privacy      | the Groq request holds no student id, course id, name or e-mail                            |
-| access       | teacher sees only own courses; student `403`; `POST /runs` admin only                      |
+`uv run pytest` in this folder (needs Docker: a throwaway PostgreSQL, as in the other services).
+46 tests, checked on Linux (macOS and Windows not run yet).
+
+| Area         | Test                                                                                                                                                                    |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| features     | rate, class rate, drop, streak, weekday gap, late from known records; fewer than 4 sessions skipped; no id in figures                                                   |
+| model        | planted fade-out, weekday, streak, late are flagged; perfect attendance never, at any contamination; same rows → same flags; too few rows → none                        |
+| when to scan | window across midnight; green → scan; dirty → deadline; carbon-service down → deadline; once a night; never by day                                                      |
+| reason       | templates; no key → no call; LLM text used; down, `429`, not JSON, wrong shape, too long → template; partial answer; batches of 25                                      |
+| privacy      | the Groq request holds no UUID, no e-mail                                                                                                                               |
+| API          | manual scan stores warnings; teacher sees own courses only; roles `403`; no token `401`; latest run only; attendance down → `503`, nothing stored; scan running → `409` |
+| loop         | green once per night, next night again; dirty night → deadline; manual scan is not the night's; retry after a failed read; expired admin token → one new login          |
+| migrations   | upgrade / downgrade; models match the migration                                                                                                                         |
 
 No test needs internet or a cluster: Groq, auth-service, attendance-service and carbon-service are
 mocked.
@@ -115,4 +169,5 @@ mocked.
 ## Trade-offs
 
 See decision 042: admin login, feature numbers leave the cluster, fresh model each night, noisy
-flags on small data, planted demo data.
+flags on small data, planted demo data. Also: the image is about 680 MB (scikit-learn and SciPy),
+against about 330 MB for attendance-service.

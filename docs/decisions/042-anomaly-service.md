@@ -58,27 +58,33 @@ It keeps the access token in memory and logs in again when the token expires. It
 
 Features per (student, course), from the records:
 
-| Feature         | Meaning                                                          |
-| --------------- | ---------------------------------------------------------------- |
-| `rate`          | share of sessions attended                                       |
-| `rate_vs_class` | `rate` minus the course average                                  |
-| `drop`          | rate in the last 2 weeks minus the rate before                   |
-| `streak`        | sessions missed in a row, up to now                              |
-| `weekday_gap`   | absence rate on the worst weekday minus the student's other days |
-| `late`          | average minutes after the session opened                         |
+| Feature         | Meaning                                                            |
+| --------------- | ------------------------------------------------------------------ |
+| `rate`          | share of sessions attended                                         |
+| `rate_vs_class` | `rate` minus the course average                                    |
+| `drop`          | rate in the 2 weeks up to the newest session minus the rate before |
+| `streak`        | sessions missed in a row, up to now                                |
+| `weekday_gap`   | absence rate on the worst weekday minus the student's other days   |
+| `late`          | average minutes after the session opened                           |
 
 Each scan trains a fresh scikit-learn `IsolationForest` on all rows (fixed `random_state`,
-contamination 5%, configurable) and scores them. Isolation Forest also flags unusually **good**
+contamination 2%, configurable) and scores them. Isolation Forest also flags unusually **good**
 attendance. So a row becomes a warning only when the model calls it an outlier **and** at least
-one feature points the bad way (`rate_vs_class < 0`, `drop < 0`, `streak ≥ 2` or
-`weekday_gap > 0`). Rows with fewer than 4 sessions are not scored.
+one feature points the bad way: `rate_vs_class ≤ -0.15`, `drop ≤ -0.25`, `streak ≥ 2`,
+`weekday_gap ≥ 0.4` or `late ≥ 7` minutes. Rows with fewer than 4 sessions are not scored, and a
+scan with fewer than 20 rows flags nothing (no "normal" to compare with).
+
+The 2% come from the seed data (step 38): with 1 800 rows it flags all 12 planted students and 3
+other students whose attendance really is low; 5% would add about 40 students with ordinary
+noise.
 
 ### 6. The reason: a template, rewritten by an LLM
 
 The strongest bad feature gives a template reason, e.g. "Missed the last 4 sessions; attendance
-fell from 90% to 40% in two weeks". Then one request per scan to **Groq** (free tier,
-OpenAI-compatible `chat/completions`, model in `GROQ_MODEL`) rewrites the templates into one short,
-neutral sentence each. All flagged rows go in one request.
+fell from 90% to 40% in two weeks". Then **Groq** (free tier, OpenAI-compatible
+`chat/completions`, JSON mode, model in `GROQ_MODEL`) rewrites the templates into one short,
+neutral sentence each. Flagged rows go in requests of 25, so a night with 30–40 warnings needs
+two requests.
 
 - **Only numbers go to Groq.** The prompt holds the features and the template, nothing else: no
   name, e-mail, student id, course name or teacher. Each row has a number that is valid only
@@ -136,8 +142,8 @@ seed only. Real check-ins use the QR path, never this route.
   tested, and would need more personal data in the prompt. The forest gives stable, testable
   flags; the LLM turns numbers into a sentence a teacher reads in two seconds.
 - **Groq, not a local model.** A local LLM (for example Ollama) needs several GB of memory on the
-  same laptop that runs the cluster. Groq has a free tier, and one request per night is far below
-  its limits. The API is OpenAI-compatible, so another provider is a change of base URL and model.
+  same laptop that runs the cluster. Groq has a free tier, and two or three requests per night are far
+  below its limits. The API is OpenAI-compatible, so another provider is a change of base URL and model.
 - **A loop, not a Kubernetes CronJob.** A CronJob starts at a fixed time. The loop can wait for the
   green hour and keeps the API up for teachers. It is the same pattern as the region-scheduler.
 - **One bulk read, not RabbitMQ.** One consumer pulls once a night; a queue adds a broker for no

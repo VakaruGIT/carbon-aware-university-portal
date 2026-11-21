@@ -77,7 +77,7 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
 - [ ] **anomaly-service** — the AI component, UC10 / L4 ([decision 042](docs/decisions/042-anomaly-service.md)); taken over from Dima
   - [x] docs (step 37): decision 042, service README, spec L4, UC10, roadmap
   - [x] attendance history (step 38): `GET /records`, `POST /history` (off by default), `make seed` adds 6 past weeks with planted patterns
-  - [ ] service (step 39): night loop, features, Isolation Forest, Groq reason with template fallback, API, vital tests
+  - [x] service (step 39): night loop, features, Isolation Forest, Groq reason with template fallback, API, vital tests
   - [ ] chart (step 40): carbon-aware, database `anomaly`, Secret `groq-api`, gateway routes, diagrams
   - [ ] teacher-ui Warnings tab (step 41)
 
