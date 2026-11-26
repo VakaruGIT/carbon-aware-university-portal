@@ -288,3 +288,55 @@ footer {
   border: 1px solid var(--line);
   box-shadow: none;
 }
+
+/* Demo mode (README -> Demo mode): one part of the page is highlighted, a small box explains it. */
+header {
+  position: relative;
+}
+
+.demo-enter {
+  position: absolute;
+  top: 16px;
+  right: 24px;
+}
+
+.demo-focus {
+  position: relative;
+  z-index: 1000;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 0 0 9999px rgba(0, 0, 0, 0.55);
+}
+
+.demo-box {
+  position: fixed;
+  z-index: 1001;
+  width: 300px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.demo-box h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.demo-box p {
+  margin: 0;
+}
+
+.demo-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.demo-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}

@@ -89,6 +89,28 @@ The `python (people-service)` and `python (schedule-service)` jobs and the `depl
 
 Never skip or delete a failing test to make CI green (CLAUDE.md testing rules).
 
+## CD (`cd.yml`, [decision 044](../../docs/decisions/044-cd-pull-and-import.md))
+
+After CI succeeds on `main`, `cd.yml` runs on a **self-hosted runner** on the PC with the k3d
+cluster. For each service it pulls the image CI just built
+(`ghcr.io/dumitrulunic/<service>:<sha>`), imports it into k3d and rolls it out with Helm
+(`make release SERVICE=<name> SHA=<sha>`, `--atomic`). Then it applies the `gateway` and
+`carbon-dashboard` charts. PostgreSQL, monitoring, the seed and all Secrets stay with `make up`.
+It never runs for a pull request; `workflow_dispatch` deploys again by hand.
+
+### Set up the runner (once, on the PC with the cluster)
+
+1. `make up` works on this PC (Docker, k3d, kubectl, Helm 3.14 or newer, make; Git Bash on
+   Windows).
+2. GitHub → repository **Settings → Actions → Runners → New self-hosted runner**: pick the OS
+   and follow the commands shown there (download, `./config.sh` with the one-time token).
+3. When `config.sh` asks for labels, add `k3d`.
+4. Start it: `./run.sh` (or install it as a service with `./svc.sh install`, Linux and macOS).
+5. Check: the runner shows **Idle** in the settings page; **Actions → CD → Run workflow** deploys
+   the newest `main`.
+
+The token from step 2 is used once and never stored in the repo.
+
 ## Branch protection (GitHub setting, optional)
 
 Settings → Branches → rule for `main`: require a pull request and require the CI checks

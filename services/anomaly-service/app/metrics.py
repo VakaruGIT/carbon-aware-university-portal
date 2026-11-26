@@ -13,6 +13,9 @@ WARNINGS = Gauge("anomaly_warnings", "Warnings of the last scan")
 REASON_FALLBACKS = Counter(
     "anomaly_reason_fallbacks_total", "Warnings that kept the template reason (LLM off or failed)"
 )
+REASONS = Counter(
+    "anomaly_reasons_total", "Reasons stored with a warning, by who wrote them", ["source"]
+)  # source: llm or template; the dashboard's proof that the LLM writes them (decision 042)
 SCAN_SECONDS = Gauge("anomaly_scan_seconds", "How long the last scan took")
 SCAN_CARBON = Gauge(
     "anomaly_scan_carbon_gco2_kwh", "Best region's carbon intensity at the last scan"

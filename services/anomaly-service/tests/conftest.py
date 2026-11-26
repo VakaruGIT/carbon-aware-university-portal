@@ -171,6 +171,8 @@ class OtherServices:
         self.status: dict[str, int] = {}  # host -> forced status code
         self.groq_answer: object = None  # None: echo the drafts as the "rewritten" text
         self.groq_bodies: list[bytes] = []
+        self.groq_429: list[str] = []  # Retry-After of the next Groq answers that are a 429
+        self.waits: list[float] = []  # what the LLM retry slept (reasons.SLEEP)
         self.calls: list[str] = []
         self.logins = 0
 
@@ -197,6 +199,8 @@ class OtherServices:
             return httpx.Response(200, json={"best_region": best, "regions": regions})
         assert host == "api.groq.com", host
         self.groq_bodies.append(request.content)
+        if self.groq_429:
+            return httpx.Response(429, headers={"retry-after": self.groq_429.pop(0)})
         if self.groq_answer is None:
             items = json.loads(json.loads(request.content)["messages"][1]["content"])
             content = {"reasons": [{"n": i["n"], "text": f"LLM: {i['draft']}"} for i in items]}
@@ -214,6 +218,7 @@ def others(monkeypatch) -> OtherServices:
     transport = httpx.MockTransport(services.handle)
     monkeypatch.setattr(clients, "TRANSPORT", transport)
     monkeypatch.setattr(reasons, "TRANSPORT", transport)
+    monkeypatch.setattr(reasons, "SLEEP", services.waits.append)  # no real waiting in tests
     monkeypatch.setattr(clients.admin, "token", None)
     monkeypatch.setenv("AUTH_ADMIN_EMAIL", "admin@example.com")
     monkeypatch.setenv("AUTH_ADMIN_PASSWORD", "admin-password-1")

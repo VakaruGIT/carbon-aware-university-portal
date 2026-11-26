@@ -3,10 +3,11 @@
 className: traefik
 
 # UI hosts that carry the /api routes: the browser calls the page's own origin, so no service
-# needs CORS. Step 20 adds admin.localhost here.
+# needs CORS.
 hosts:
   - teacher.localhost
   - student.localhost
+  - admin.localhost # decision 043
 
 # More host names for the same routes, only while `make phone` runs (decision 040), e.g.
 # teacher.192-168-1-23.sslip.io. Empty by default.
@@ -41,6 +42,15 @@ apis:
   anomaly:
     service: anomaly-service
     exact: [warnings, runs] # decision 042
+
+# Admin-only routes (decisions 043, 046): their own Ingress, on `adminHost` only, so the teacher
+# and student hosts do not carry them. /api/auth/users and /api/auth/users/{id}: list, create,
+# change, delete logins.
+adminHost: admin.localhost
+adminApis:
+  auth:
+    service: auth-service
+    prefix: [users]
 
 # POST /api/auth/login: its own Ingress, the only route with a rate limit (decision 019).
 # One token bucket per host (all clients together): up to `burst` at once, then `average` per

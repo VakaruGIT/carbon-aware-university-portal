@@ -1,0 +1,31 @@
+{{- /*
+Admin UI (decision 043): https://admin.localhost:8443 via the k3s Traefik ingress.
+HTTPS only (decision 025): plain HTTP and the /api routes for this host come from the gateway chart.
+*/}}
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Chart.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    {{- range $host := concat (list .Values.ingress.host) .Values.ingress.extraHosts }}
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Chart.Name }}
+                port:
+                  name: http
+    {{- end }}
+{{- end }}

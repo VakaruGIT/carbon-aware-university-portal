@@ -2,21 +2,25 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 
 import { Button } from "@/components/ui/button";
+import type { DemoStep } from "@/lib/demo";
 import type { NavItem } from "@/lib/pages";
 import { cn } from "@/lib/utils";
 
 import Brand from "./Brand";
+import DemoTour from "./DemoTour";
 
 interface Props {
   email: string;
   nav: NavItem[];
+  /** Steps of Enter demo (src/pages/demo.ts); none: no demo button. */
+  demo?: DemoStep[];
   onLogout: () => void;
   children: ReactNode;
 }
 
 /** The frame of every page after login: top bar with tabs, and a centered column of at most
  * 72 rem (docs/design-system.md -> Layout). */
-export default function AppShell({ email, nav, onLogout, children }: Props) {
+export default function AppShell({ email, nav, demo = [], onLogout, children }: Props) {
   return (
     <div className="min-h-screen">
       <header className="border-b bg-card">
@@ -24,6 +28,7 @@ export default function AppShell({ email, nav, onLogout, children }: Props) {
           <Brand />
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground sm:inline">{email}</span>
+            <DemoTour steps={demo} />
             <Button variant="outline" size="sm" onClick={onLogout}>
               Log out
             </Button>

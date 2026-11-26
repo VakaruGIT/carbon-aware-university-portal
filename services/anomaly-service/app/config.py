@@ -97,7 +97,7 @@ def groq_base_url() -> str:
 
 
 def groq_model() -> str:
-    return os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+    return os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 
 def groq_timeout() -> float:

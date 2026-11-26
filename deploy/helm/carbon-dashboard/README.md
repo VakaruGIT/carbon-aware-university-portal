@@ -81,6 +81,12 @@ Bundesnetzagentur | SMARD.de, CC BY 4.0` (CLAUDE.md rule 9) and the sentence
   in the Grafana UI (decision 014). To edit it visually: change it in Grafana, export the
   JSON, replace the file, commit.
 
+**AI component row** (decision 042): the proof that the AI runs. Scans by trigger (green,
+deadline, manual), the last scan, rows scored and students flagged, who wrote the reasons (LLM or
+template), the carbon of the best region at the last scan with the 200 gCO2/kWh green line, and
+scans per hour. A text panel says how to read it. A test checks that every `anomaly_*` metric of
+the row exists in the anomaly-service code.
+
 ## Why
 
 - **Why a separate chart, not more values in `deploy/monitoring/values.yaml`?** The stack

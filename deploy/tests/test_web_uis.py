@@ -10,10 +10,11 @@ import yaml
 from helm import CHARTS_DIR, DEPLOY, SERVICE_MONITOR_API, of_kind, pod_spec, render
 
 SERVICES_DIR = DEPLOY.parent / "services"
-# Role UI -> its host. The Admin UI (step 20) adds one line here.
+# Role UI -> its host.
 UIS = {
     "teacher-ui": "teacher.localhost",
     "student-ui": "student.localhost",
+    "admin-ui": "admin.localhost",  # decision 043
 }
 REFERENCE = "teacher-ui"  # every other UI is a copy of this one (decision 026)
 ROLE_FILE = "src/portal.ts"  # role settings (decision 026)

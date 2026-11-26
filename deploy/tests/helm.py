@@ -30,6 +30,13 @@ SOURCE_METRICS = {
     "kube_node_labels",
     "container_cpu_usage_seconds_total",
     "container_memory_working_set_bytes",
+    # anomaly-service, the AI row (decision 042); test_dashboard checks they exist in its code
+    "anomaly_scans_total",
+    "anomaly_last_scan_timestamp_seconds",
+    "anomaly_rows_scored",
+    "anomaly_warnings",
+    "anomaly_reasons_total",
+    "anomaly_scan_carbon_gco2_kwh",
 }
 
 

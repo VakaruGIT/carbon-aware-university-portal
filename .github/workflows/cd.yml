@@ -1,0 +1,52 @@
+# CD (decisions 009, 044): after CI succeeds on main, roll out the images CI built for that commit
+# to the local k3d cluster. Runs on the self-hosted runner of the PC with the cluster (labels
+# self-hosted, k3d). Never runs for a pull request. Docs: .github/workflows/README.md
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: # deploy the newest main again, e.g. after the PC was off
+
+# One deploy at a time; a running one is never cancelled (it may be half way through a rollout).
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+# Read the code and pull the images of this repository; nothing else.
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: deploy to k3d
+    # Only a CI run of a push to main that succeeded, or a run started by hand.
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push') }}
+    runs-on: [self-hosted, k3d]
+    timeout-minutes: 30
+    env:
+      # The commit CI built: its images are tagged with this SHA.
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    defaults:
+      run:
+        shell: bash # Git Bash on a Windows runner
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }} # the charts of the same commit as the images
+      - name: Log in to GHCR (the job's own token, logged out again at the end)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Cluster is reachable
+        run: make status
+      - name: Roll out every service, then the gateway and the dashboard
+        run: make release-all SHA="$SHA"

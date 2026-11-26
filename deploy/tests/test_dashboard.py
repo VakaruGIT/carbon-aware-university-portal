@@ -3,6 +3,7 @@ import json
 from helm import (
     DASHBOARD_CHART,
     DASHBOARD_JSON,
+    DEPLOY,
     SOURCE_METRICS,
     of_kind,
     recording_rules,
@@ -50,3 +51,15 @@ def test_config_map_carries_the_dashboard_for_the_grafana_sidecar():
     (config_map,) = of_kind(render(DASHBOARD_CHART), "ConfigMap")
     assert config_map["metadata"]["labels"]["grafana_dashboard"] == "1"
     assert json.loads(config_map["data"]["carbon-portal.json"]) == load()
+
+
+def test_the_ai_row_reads_metrics_the_anomaly_service_really_exports():
+    """A renamed metric in the service would leave the AI proof empty without any error."""
+    code = (DEPLOY.parent / "services" / "anomaly-service" / "app" / "metrics.py").read_text()
+    used = set()
+    for panel in load()["panels"]:
+        for target in panel.get("targets", []):
+            used |= {m for m in metrics_in(target["expr"]) if m.startswith("anomaly_")}
+    assert used, "the dashboard has no AI panels"
+    for metric in used:
+        assert f'"{metric}"' in code, metric

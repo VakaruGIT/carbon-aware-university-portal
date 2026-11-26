@@ -14,9 +14,11 @@ PORT ?= 8000
 NAMESPACE := carbon-portal
 MONITORING_NAMESPACE := monitoring
 # Our services, in deploy order (each has services/<name>/ and deploy/helm/<name>/).
-SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service curriculum-service attendance-service anomaly-service teacher-ui student-ui
+SERVICES := carbon-service region-scheduler demo people-service auth-service schedule-service curriculum-service attendance-service anomaly-service teacher-ui student-ui admin-ui
 # Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
 POSTGRES_DBS := auth people schedule curriculum attendance anomaly
+# Where CI pushes the images (decision 009); CD pulls them from here (decision 044).
+REGISTRY := ghcr.io/dumitrulunic
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
@@ -80,7 +82,7 @@ up: ## Start everything that is not running yet (cluster, Postgres, monitoring, 
 		$(M) deploy SERVICE=$$s HELM_ARGS="$$args" || exit 1; \
 	done
 	@$(M) status
-	@echo "Ready. Showcase: http://demo.localhost:8080  Teacher UI: https://teacher.localhost:8443  Student UI: https://student.localhost:8443  Grafana: http://grafana.localhost:8080  Logins: make passwords"
+	@echo "Ready. Showcase: http://demo.localhost:8080  Teacher UI: https://teacher.localhost:8443  Student UI: https://student.localhost:8443  Admin UI: https://admin.localhost:8443  Grafana: http://grafana.localhost:8080  Logins: make passwords"
 
 down: ## Delete the cluster (all data in it is lost)
 	k3d cluster delete $(CLUSTER_NAME)
@@ -96,6 +98,39 @@ deploy: ## Rebuild one service and roll it out after a code change (SERVICE=auth
 	helm upgrade --install $(SERVICE) deploy/helm/$(SERVICE) \
 		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --create-namespace \
 		--set image.tag=$(TAG) $(HELM_ARGS) --wait --timeout 3m
+
+# CD (decision 044): the image CI built and pushed for commit SHA, never a new build. The caller
+# (cd.yml) is logged in to GHCR. --reset-then-reuse-values keeps choices such as DEMO=1 (needs
+# Helm 3.14+); --atomic puts the old release back when the rollout fails.
+release: ## Roll out the image CI built for one commit (SERVICE=auth-service SHA=<commit sha>); used by CD
+	@if [ -z "$(SHA)" ]; then echo "SHA=<full commit sha> is required"; exit 1; fi
+	docker pull $(REGISTRY)/$(SERVICE):$(SHA)
+	k3d image import $(REGISTRY)/$(SERVICE):$(SHA) --cluster $(CLUSTER_NAME)
+	helm upgrade --install $(SERVICE) deploy/helm/$(SERVICE) \
+		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --create-namespace \
+		--reset-then-reuse-values \
+		--set image.repository=$(REGISTRY)/$(SERVICE) --set image.tag=$(SHA) \
+		--atomic --wait --timeout 5m
+
+# Everything CD rolls out for one commit: every service, then the charts without an image.
+release-all:
+	@if [ -z "$(SHA)" ]; then echo "SHA=<full commit sha> is required"; exit 1; fi
+	@for s in $(SERVICES); do $(M) release SERVICE=$$s SHA=$(SHA) || exit 1; done
+	@$(M) gateway-up
+	@$(M) dashboard-up
+	@$(M) status
+
+# Demo mode (services/demo/README.md): before and after the presentation. The seed password goes
+# to the script in the environment, never on a command line.
+demo: ## Before the talk: moves every 60 s, AI scan, the logins to use, the demo tabs opened
+	@$(call helm_hosts,region-scheduler,env.MIN_STAY_SECONDS=60) && echo "region-scheduler: a move every 60 s"
+	@DEMO_PASSWORD="$$(kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users \
+		-o go-template='{{index .data "password" | base64decode}}' 2>/dev/null)" \
+		uv run --no-project --python 3.12 python deploy/demo/demo.py on
+
+demo-off: ## After the talk: live data again, and the normal 10 min between moves
+	@uv run --no-project --python 3.12 python deploy/demo/demo.py off
+	@$(call helm_hosts,region-scheduler,env.MIN_STAY_SECONDS=600) && echo "region-scheduler: back to 10 min"
 
 dev: ## Run one service in plain Docker, no Kubernetes (SERVICE=carbon-service PORT=8000), Ctrl+C stops
 	docker build -t $(SERVICE):dev services/$(SERVICE)
@@ -248,11 +283,13 @@ history-off:
 # anomaly-service Secret: the Groq API key from GROQ_API_KEY in .env (decision 042). Applied on
 # every run; when it changed, a running anomaly-service is restarted to read it. Without a key
 # nothing is created (an old Secret stays: delete it with kubectl to turn the LLM off).
+# Quotes around the value in .env are removed: make reads .env literally, Groq would refuse them.
 # The key goes through a private temporary file (as auth-secrets does), never on a command line
 # or into the output.
 anomaly-secrets:
-	@if [ -n "$$GROQ_API_KEY" ]; then \
-		umask 077; printf '%s' "$$GROQ_API_KEY" > groq-api-key.txt; \
+	@key="$$GROQ_API_KEY"; key="$${key#\"}"; key="$${key%\"}"; key="$${key#\'}"; key="$${key%\'}"; \
+	if [ -n "$$key" ]; then \
+		umask 077; printf '%s' "$$key" > groq-api-key.txt; \
 		out=$$(kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret generic groq-api \
 			--from-file=api-key=groq-api-key.txt --dry-run=client -o yaml | \
 			kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) apply -f -); \

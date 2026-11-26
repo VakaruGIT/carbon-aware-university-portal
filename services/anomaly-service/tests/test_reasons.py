@@ -99,3 +99,44 @@ def test_rows_go_in_batches(monkeypatch, flagged_rows):
     rows = (flagged_rows * reasons.BATCH)[: reasons.BATCH + 3]
     reasons.explain(rows, rewrite=rewrite)
     assert sizes == [reasons.BATCH, 3]  # a failed batch does not stop the next one
+
+
+def test_a_rate_limit_is_retried_once_after_the_wait_groq_asks_for(
+    others, flagged_rows, monkeypatch
+):
+    """Groq's free tier answers 429 when two batches come close together (decision 042)."""
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    others.groq_429 = ["3"]
+    result = reasons.explain(flagged_rows)
+    assert others.waits == [3.0]
+    assert {r.source for r in result} == {reasons.ReasonSource.LLM}
+
+
+def test_a_long_rate_limit_keeps_the_template_without_waiting(others, flagged_rows, monkeypatch):
+    """A scan never waits minutes for the LLM: the template is good enough."""
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    others.groq_429 = ["600"]
+    result = reasons.explain(flagged_rows)
+    assert others.waits == []
+    assert {r.source for r in result} == {reasons.ReasonSource.TEMPLATE}
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("7", 7.0), ("21.3s", 21.3), ("1m2.5s", 62.5), ("450ms", 0.45), ("", None), ("soon", None)],
+)
+def test_groq_durations_are_read(text, expected):
+    assert (
+        reasons.seconds(text) == pytest.approx(expected)
+        if expected
+        else reasons.seconds(text) is None
+    )
+
+
+def test_the_retry_waits_for_the_token_window_groq_names():
+    response = httpx.Response(429, headers={"x-ratelimit-reset-tokens": "21.3s"})
+    assert reasons.retry_wait(response) == pytest.approx(21.3)
+    assert reasons.retry_wait(httpx.Response(429)) == 2.0  # no hint: a short pause
+    both = {"x-ratelimit-reset-tokens": "21.3s", "x-ratelimit-reset-requests": "4m19s"}
+    assert reasons.retry_wait(httpx.Response(429, headers=both)) == pytest.approx(21.3)
+    assert reasons.retry_wait(httpx.Response(429, headers={"retry-after": "120"})) is None

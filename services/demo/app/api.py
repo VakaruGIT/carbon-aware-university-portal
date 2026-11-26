@@ -14,6 +14,7 @@ from app.showcase import (
     moves_from_prometheus,
     parse_map_points,
     scenario_override,
+    tour_steps,
 )
 from app.topology import PLATFORM_HUB, build_links, build_services
 
@@ -105,6 +106,13 @@ def showcase() -> dict:
         },
         "attribution": (regions or {}).get("attribution"),
     }
+
+
+@router.get("/tour")
+def tour() -> dict:
+    """The steps of Enter demo, for the region demo runs in now (README -> Demo mode)."""
+    current = _demo_status().get("region")
+    return {"steps": tour_steps(Region(current) if current in Region else None)}
 
 
 @router.post("/scenario/{scenario}")

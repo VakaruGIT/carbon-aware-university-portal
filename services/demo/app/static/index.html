@@ -11,6 +11,7 @@
     <header>
       <h1>Carbon-aware portal</h1>
       <p>The demo workload follows clean and cheap electricity across 3 regions.</p>
+      <button id="demo-enter" class="demo-enter">Enter demo</button>
     </header>
 
     <main>
@@ -49,6 +50,16 @@
       <span id="served-by"></span>
       <span id="attribution"></span>
     </footer>
+
+    <div id="demo-box" class="demo-box" role="dialog" aria-live="polite" hidden>
+      <p class="demo-count" id="demo-count"></p>
+      <h3 id="demo-title"></h3>
+      <p id="demo-text"></p>
+      <div class="demo-actions">
+        <button id="demo-exit" class="secondary">Exit demo</button>
+        <button id="demo-next">Next</button>
+      </div>
+    </div>
 
     <script src="/static/vendor/leaflet/leaflet.js"></script>
     <script src="/static/showcase.js"></script>

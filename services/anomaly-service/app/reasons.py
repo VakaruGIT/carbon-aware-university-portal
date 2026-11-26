@@ -4,6 +4,8 @@ keeps the template. The LLM never decides who is flagged."""
 
 import json
 import logging
+import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -25,8 +27,9 @@ TRANSPORT: httpx.BaseTransport | None = None
 SYSTEM_PROMPT = """You help a university teacher read attendance warnings.
 You get a JSON list. Each item has a number "n", attendance figures of one student in one course,
 and a draft reason. Rewrite each draft as one short, neutral sentence (at most 25 words) for the
-teacher. Use only the figures given. Do not guess causes, do not judge the student, do not invent
-names. Answer only with JSON: {"reasons": [{"n": <number>, "text": "<sentence>"}]}."""
+teacher. Use only the figures given; write shares as percentages (0.88 is 88%). Do not guess
+causes, do not judge the student, do not invent names.
+Answer only with JSON: {"reasons": [{"n": <number>, "text": "<sentence>"}]}."""
 
 
 class ReasonSource(StrEnum):
@@ -85,22 +88,55 @@ def prompt(rows: list[Row], drafts: list[str]) -> list[dict]:
     ]
 
 
+# Groq's free tier limits tokens per minute (8 000 for our model): a second batch often gets a
+# 429. It is retried once, after the wait Groq asks for (retry-after, or the reset of the token
+# window). A night scan has time; a wait over a minute keeps the template instead.
+MAX_RETRY_WAIT = 60.0  # seconds
+SLEEP = time.sleep  # tests replace it
+
+
+def seconds(text: str | None) -> float | None:
+    """Groq's durations: "7", "21.3s", "1m2.5s", "450ms"; None when unreadable."""
+    if not text:
+        return None
+    match = re.fullmatch(r"(?:(\d+(?:\.\d+)?)m(?!s))?(?:(\d+(?:\.\d+)?)(ms|s)?)?", text.strip())
+    if not match or not any(match.groups()):
+        return None
+    minutes, value, unit = match.groups()
+    total = float(minutes or 0) * 60
+    if value:
+        total += float(value) / 1000 if unit == "ms" else float(value)
+    return total
+
+
+def retry_wait(response: httpx.Response) -> float | None:
+    """Seconds to wait before the one retry of a 429, or None when it is not worth waiting."""
+    found = [
+        seconds(response.headers.get(name))
+        for name in ("retry-after", "x-ratelimit-reset-tokens")  # not the requests window: minutes
+    ]
+    wait = max((w for w in found if w is not None), default=2.0)
+    return wait if wait <= MAX_RETRY_WAIT else None
+
+
 def ask_groq(items: list[dict]) -> dict[int, str]:
     """One chat completion; {n: text} for the items it answered well. Raises on any failure."""
+    body = {
+        "model": config.groq_model(),
+        "temperature": 0.2,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps(items)},
+        ],
+    }
     with httpx.Client(timeout=config.groq_timeout(), transport=TRANSPORT) as client:
-        response = client.post(
-            f"{config.groq_base_url()}/chat/completions",
-            headers={"Authorization": f"Bearer {config.groq_api_key()}"},
-            json={
-                "model": config.groq_model(),
-                "temperature": 0.2,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": json.dumps(items)},
-                ],
-            },
-        )
+        url = f"{config.groq_base_url()}/chat/completions"
+        headers = {"Authorization": f"Bearer {config.groq_api_key()}"}
+        response = client.post(url, headers=headers, json=body)
+        if response.status_code == 429 and (wait := retry_wait(response)) is not None:
+            SLEEP(wait)
+            response = client.post(url, headers=headers, json=body)
         response.raise_for_status()
     content = response.json()["choices"][0]["message"]["content"]
     answers = json.loads(content)["reasons"]

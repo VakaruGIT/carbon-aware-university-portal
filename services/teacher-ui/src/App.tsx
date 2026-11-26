@@ -8,6 +8,7 @@ import AppShell from "./components/AppShell";
 import Login from "./components/Login";
 import { describe } from "./messages";
 import { NAV } from "./nav";
+import { DEMO } from "./pages/demo";
 
 type View = { kind: "loading" } | { kind: "login"; notice?: string } | { kind: "in"; user: User };
 
@@ -72,6 +73,7 @@ export default function App({ session = defaultSession }: { session?: Session })
       <AppShell
         email={user.email}
         nav={NAV}
+        demo={DEMO}
         onLogout={async () => {
           await session.signOut();
           setView({ kind: "login" });

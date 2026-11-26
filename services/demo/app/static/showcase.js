@@ -222,21 +222,108 @@ async function refresh() {
   }
 }
 
+async function postScenario(name) {
+  const response = await fetch(`/api/scenario/${name}`, { method: "POST" });
+  if (!response.ok) throw new Error((await response.json()).detail || response.status);
+}
+
 async function applyScenario(button) {
   const toast = document.getElementById("toast");
   const buttons = document.querySelectorAll("button[data-scenario]");
   buttons.forEach((b) => (b.disabled = true));
   try {
-    const response = await fetch(`/api/scenario/${button.dataset.scenario}`, { method: "POST" });
-    if (!response.ok) throw new Error((await response.json()).detail || response.status);
+    await postScenario(button.dataset.scenario);
     toast.textContent = `"${button.textContent}" applied — the scheduler decides within a minute.`;
     refresh();
   } catch (err) {
     toast.textContent = "Could not apply scenario: " + err.message;
   } finally {
-    buttons.forEach((b) => (b.disabled = false));
+    buttons.forEach((b) => (b.disabled = demo.active));
   }
 }
+
+// Demo mode (README -> Demo mode): Enter demo, then each Next applies one scenario and
+// highlights one part of the page with a small box. Exit demo or Esc goes back to live data.
+const demo = { active: false, steps: [], index: -1 };
+const demoBox = document.getElementById("demo-box");
+
+function placeDemoBox() {
+  const target = document.querySelector(".demo-focus");
+  if (!target) return;
+  const rect = target.getBoundingClientRect();
+  const box = demoBox.getBoundingClientRect();
+  const gap = 12;
+  let top = rect.bottom + gap; // under the part, or above it when there is no room
+  if (top + box.height > window.innerHeight) top = Math.max(gap, rect.top - box.height - gap);
+  if (top + box.height > window.innerHeight) top = window.innerHeight - box.height - gap; // tall part
+  const left = Math.min(Math.max(gap, rect.left), window.innerWidth - box.width - gap);
+  demoBox.style.top = `${top}px`;
+  demoBox.style.left = `${left}px`;
+}
+
+function showStep(step) {
+  document.querySelectorAll(".demo-focus").forEach((e) => e.classList.remove("demo-focus"));
+  const target = document.getElementById(step.highlight);
+  target.classList.add("demo-focus");
+  target.scrollIntoView({ block: "nearest" });
+  document.getElementById("demo-count").textContent = `${step.number} of ${demo.steps.length}`;
+  document.getElementById("demo-title").textContent = step.title;
+  document.getElementById("demo-text").textContent = step.text;
+  const last = demo.index === demo.steps.length - 1;
+  document.getElementById("demo-next").textContent = last ? "Finish" : "Next";
+  demoBox.hidden = false;
+  placeDemoBox();
+}
+
+async function nextStep() {
+  if (demo.index === demo.steps.length - 1) return exitDemo(false); // the last step is live data
+  demo.index += 1;
+  const step = demo.steps[demo.index];
+  try {
+    await postScenario(step.scenario);
+  } catch (err) {
+    document.getElementById("toast").textContent = "Could not apply scenario: " + err.message;
+  }
+  showStep(step);
+  refresh();
+}
+
+async function enterDemo() {
+  try {
+    const response = await fetch("/api/tour", { cache: "no-store" });
+    demo.steps = (await response.json()).steps;
+  } catch (err) {
+    document.getElementById("toast").textContent = "Demo not available: " + err;
+    return;
+  }
+  demo.active = true;
+  demo.index = -1;
+  document.querySelectorAll("button[data-scenario]").forEach((b) => (b.disabled = true));
+  document.getElementById("demo-enter").hidden = true;
+  nextStep();
+}
+
+async function exitDemo(backToLive = true) {
+  if (!demo.active) return;
+  demo.active = false;
+  demoBox.hidden = true;
+  document.querySelectorAll(".demo-focus").forEach((e) => e.classList.remove("demo-focus"));
+  document.querySelectorAll("button[data-scenario]").forEach((b) => (b.disabled = false));
+  document.getElementById("demo-enter").hidden = false;
+  if (backToLive) await postScenario("live").catch(() => {});
+  refresh();
+}
+
+document.getElementById("demo-enter").addEventListener("click", enterDemo);
+document.getElementById("demo-next").addEventListener("click", nextStep);
+document.getElementById("demo-exit").addEventListener("click", () => exitDemo());
+window.addEventListener("resize", placeDemoBox);
+// Esc exits; a presentation clicker sends PageDown or the right arrow for Next.
+document.addEventListener("keydown", (event) => {
+  if (!demo.active) return;
+  if (event.key === "Escape") exitDemo();
+  if (["PageDown", "ArrowRight"].includes(event.key)) nextStep();
+});
 
 document.querySelectorAll("button[data-scenario]").forEach((b) => {
   b.addEventListener("click", () => applyScenario(b));

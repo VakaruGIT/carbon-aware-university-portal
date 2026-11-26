@@ -54,8 +54,8 @@ jobs:
           version: "0.11.19"
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
+      - run: uv run ruff check . ../demo # ../demo: the make demo script, tested here too
+      - run: uv run ruff format --check . ../demo
       - run: uv run pytest
 
   # Which projects to check (decisions 020, 023): on a PR only those with changed files,

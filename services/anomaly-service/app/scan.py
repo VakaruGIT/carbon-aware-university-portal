@@ -15,6 +15,7 @@ from app import clients, clock, config, db, features, model, reasons, window
 from app.metrics import (
     LAST_SCAN,
     REASON_FALLBACKS,
+    REASONS,
     ROWS_SCORED,
     SCAN_CARBON,
     SCAN_FAILURES,
@@ -124,6 +125,8 @@ def run_scan(
     ROWS_SCORED.set(len(rows))
     WARNINGS.set(len(flags))
     REASON_FALLBACKS.inc(sum(r.source == reasons.ReasonSource.TEMPLATE for r in texts))
+    for source in reasons.ReasonSource:
+        REASONS.labels(source=source).inc(sum(r.source == source for r in texts))
     SCAN_SECONDS.set(time.monotonic() - began)
     if carbon is not None:
         SCAN_CARBON.set(carbon)

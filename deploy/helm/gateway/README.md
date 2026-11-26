@@ -41,6 +41,11 @@ Everything else is **not routed**. `/health`, `/ready`, `/metrics`, `/docs`, `/o
 `/.well-known/jwks.json` of every service stay inside the cluster. An unknown `/api/…` path
 reaches the UI's nginx, which answers `404`.
 
+**Admin only** (decisions [043](../../../docs/decisions/043-admin-ui.md),
+[046](../../../docs/decisions/046-admin-edits-users.md)): `/api/auth/users` and
+`/api/auth/users/{id}` (list, create, change, delete) are routed on `admin.localhost` only, by
+their own Ingress `gateway-admin` (`adminHost`, `adminApis` in `values.yaml`).
+
 ## Use
 
 ```bash
@@ -69,7 +74,7 @@ curl -sk -o /dev/null -w "%{http_code}\n" $R https://$H:8443/api/people/metrics 
 
 - **New public route:** add the path under `apis` in `values.yaml` **and** in `PUBLIC_ROUTES` of
   `deploy/tests/test_gateway.py`. Going public is a decision, so it is two edits on purpose.
-- **New UI host** (Student UI, Admin UI): add it to `hosts` here, give the UI's own Ingress the
+- **New UI host**: add it to `hosts` here, give the UI's own Ingress the
   HTTPS-only annotations (see the teacher-ui chart), and add it to `UI_HOSTS` in `test_gateway.py` and `UIS` in `test_web_uis.py`.
 
 ## Why

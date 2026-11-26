@@ -44,7 +44,7 @@ contamination: 0.02
 # from GROQ_API_KEY in .env); without it the service uses template reasons.
 groq:
   secret: groq-api
-  model: llama-3.1-8b-instant # check the model list in the Groq console
+  model: openai/gpt-oss-120b # check the model list in the Groq console
   timeoutSeconds: 10
 
 # No nodeSelector / affinity here on purpose: the region-scheduler owns placement

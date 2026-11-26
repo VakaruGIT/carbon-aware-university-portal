@@ -52,7 +52,7 @@ Status: **done**, **partly** (built, not finished), **planned**.
 | P1  | Log in with a role (student, teacher, admin); each role sees and changes only its own   | partly  |
 | P2  | Manage students and teachers                                                            | done    |
 | P3  | Manage rooms and the weekly timetable of classes                                        | done    |
-| P4  | Web UIs for students and teachers (admin UI planned)                                    | partly  |
+| P4  | Web UIs for students, teachers and admins (043)                                         | partly  |
 | P5  | Each service keeps its own data                                                         | done    |
 | P6  | Study programmes with their curricula, semesters and courses                            | done    |
 | P7  | Enrol students in their programme and in its courses                                    | done    |

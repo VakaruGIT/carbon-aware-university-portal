@@ -4,6 +4,7 @@ title Components 1a/2 — Portal: how users reach the services
 
 component "<color:#7A1F3D><&monitor{scale=1.5}></color> teacher-ui" as TU <<carbon-aware>>
 component "<color:#7A1F3D><&phone{scale=1.5}></color> student-ui" as SU <<carbon-aware>>
+component "<color:#7A1F3D><&cog{scale=1.5}></color> admin-ui" as ADU <<carbon-aware>>
 component "<color:#7A1F3D><&shield{scale=1.5}></color> Gateway (Traefik)" as GW <<external>>
 () "Portal API" as IPortal
 
@@ -23,6 +24,7 @@ component "<color:#7A1F3D><&lightbulb{scale=1.5}></color> anomaly-service" as AN
 
 TU -down-( IPortal
 SU -down-( IPortal
+ADU -down-( IPortal
 IPortal -down- GW
 
 GW -down-( IAuth

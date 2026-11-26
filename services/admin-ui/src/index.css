@@ -1,0 +1,72 @@
+/* Design system (decision 034, docs/design-system.md): RMO burgundy and plum, light only.
+   Shared file: identical in every UI (decision 026). Pages use the tokens through Tailwind
+   classes (bg-primary, text-muted-foreground ...), never raw colors. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+
+:root {
+  color-scheme: light;
+  --radius: 0.5rem;
+  --background: #fbf8fa;
+  --foreground: #2a1724;
+  --card: #ffffff;
+  --card-foreground: #2a1724;
+  --popover: #ffffff;
+  --popover-foreground: #2a1724;
+  --primary: #7a1f3d;
+  --primary-foreground: #ffffff;
+  --secondary: #f3e8f0;
+  --secondary-foreground: #4a1f42;
+  --accent: #efe2eb;
+  --accent-foreground: #4a1f42;
+  --muted: #f4eef2;
+  --muted-foreground: #6b5664;
+  --destructive: #c2261f;
+  --destructive-foreground: #ffffff;
+  --success: #2e6b45;
+  --warning: #8a5300;
+  --plum: #5e2a54;
+  --border: #e6dae2;
+  --input: #e6dae2;
+  --ring: #7a1f3d;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-plum: var(--plum);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply min-h-screen bg-background font-sans text-foreground antialiased;
+  }
+}

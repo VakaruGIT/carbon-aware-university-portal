@@ -62,3 +62,40 @@ spec:
                 port:
                   name: http
     {{- end }}
+---
+{{- /* Admin-only routes (decision 043): same middlewares as gateway-api, on the admin host only. */}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gateway-admin
+  labels:
+    {{- include "gateway.labels" . | nindent 4 }}
+  annotations:
+    {{- include "gateway.httpsAnnotations" . | nindent 4 }}
+    traefik.ingress.kubernetes.io/router.middlewares: {{ include "gateway.apiMiddlewares" . }}
+spec:
+  ingressClassName: {{ .Values.className }}
+  rules:
+    - host: {{ .Values.adminHost }}
+      http:
+        paths:
+          {{- range $name, $api := .Values.adminApis }}
+          {{- range $path := $api.exact }}
+          - path: /api/{{ $name }}/{{ $path }}
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $api.service }}
+                port:
+                  name: http
+          {{- end }}
+          {{- range $path := $api.prefix }}
+          - path: /api/{{ $name }}/{{ $path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $api.service }}
+                port:
+                  name: http
+          {{- end }}
+          {{- end }}

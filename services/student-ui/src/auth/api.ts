@@ -24,8 +24,8 @@ async function request<T>(path: string, init: RequestInit, base = BASE): Promise
   } catch {
     throw new ApiError(0, "network_error", "The server is not reachable.");
   }
-  if (response.status === 204 && path === "/logout") {
-    return undefined as T; // the only route that answers without a body
+  if (response.status === 204 && (path === "/logout" || init.method === "DELETE")) {
+    return undefined as T; // the routes that answer without a body
   }
   const body = await response.json().catch(() => null);
   if (!response.ok) {
@@ -80,6 +80,20 @@ export function postJson<T>(path: string, body: unknown, accessToken: string): P
     },
     "",
   );
+}
+
+/** PATCH or DELETE through the gateway (`/api/auth/users/{id}`, decision 046) with a token.
+ * A DELETE answers 204 without a body: it resolves to undefined. Same errors as getJson. */
+export function sendJson<T>(
+  method: "PATCH" | "DELETE",
+  path: string,
+  body: unknown,
+  accessToken: string,
+): Promise<T> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const payload = body === undefined ? undefined : JSON.stringify(body);
+  return request(path, { method, headers, body: payload }, "");
 }
 
 export function me(accessToken: string): Promise<Me> {

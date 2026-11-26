@@ -163,6 +163,11 @@ export function createSession(storage: TokenStore = browserStore()) {
       return withToken((token) => api.postJson<T>(path, body, token));
     },
 
+    /** PATCH or DELETE as the logged-in user (decision 046), with the same refresh on a 401. */
+    sendJson<T>(method: "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
+      return withToken((token) => api.sendJson<T>(method, path, body, token));
+    },
+
     /** True when a refresh token is stored, so a reload may restore the session. */
     hasStoredSession(): boolean {
       return storage.getItem(REFRESH_KEY) !== null;

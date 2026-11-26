@@ -359,7 +359,7 @@ function CheckInScreen({ api, id, onBack }: { api: Api; id: string; onBack: () =
       {back}
       <Title title="Check-in open">Students scan the code with the student portal.</Title>
       <div className="grid max-w-md gap-4">
-        <Card>
+        <Card data-demo="qr">
           <CardContent className="grid place-items-center gap-3 pt-6">
             {code ? (
               <QRCodeSVG
@@ -427,7 +427,7 @@ function Lists({ people, checkIns }: { people: People; checkIns: CheckInRow[] })
     .map(name)
     .sort((a, b) => a.localeCompare(b));
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-4 sm:grid-cols-2" data-demo="names">
       <section>
         <h2 className="mb-2 font-semibold">Present ({present.length})</h2>
         <ul className="grid gap-1 text-sm" aria-label="Present">

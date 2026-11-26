@@ -8,7 +8,7 @@ import type { Session } from "../auth/session";
 export interface PageProps {
   user: Me;
   /** Calls APIs as the logged-in user (`getJson("/api/curriculum/...")`, `postJson(...)`). */
-  session: Pick<Session, "getJson" | "postJson">;
+  session: Pick<Session, "getJson" | "postJson" | "sendJson">;
 }
 
 export interface NavItem {

@@ -6,7 +6,8 @@ from helm import of_kind, render
 
 CHART = "gateway"
 NAMESPACE = "carbon-portal"
-UI_HOSTS = ["teacher.localhost", "student.localhost"]
+UI_HOSTS = ["teacher.localhost", "student.localhost", "admin.localhost"]
+ADMIN_HOST = "admin.localhost"  # decision 043
 
 # The whole public API, (outside path, pathType, Service). A new public route is added here
 # on purpose, in the same PR as the gateway change.
@@ -31,6 +32,8 @@ PUBLIC_ROUTES = {
     ("/api/anomaly/warnings", "Exact", "anomaly-service"),  # decision 042
     ("/api/anomaly/runs", "Exact", "anomaly-service"),
 }
+# Admin-only routes (decision 043): on ADMIN_HOST and no other host.
+ADMIN_ROUTES = {("/api/auth/users", "Prefix", "auth-service")}  # list, create, change, delete (046)
 # Routes every service has that must never be reachable from outside.
 INTERNAL_PATHS = [
     "/health",
@@ -93,6 +96,7 @@ def strip(objects, url_path: str) -> str:
 
 def test_only_the_listed_routes_are_public_on_every_ui_host(objects):
     expected = {(host, *route) for host in UI_HOSTS for route in PUBLIC_ROUTES}
+    expected |= {(ADMIN_HOST, *route) for route in ADMIN_ROUTES}
     found = routes(objects)
     assert len(found) == len(set(found))  # no route twice
     assert set(found) == expected
@@ -116,6 +120,17 @@ def test_prefix_routes_do_not_match_longer_names(objects):
     # Decision 042: the history routes of attendance-service stay inside the cluster.
     assert not routed(objects, "/api/attendance/records")
     assert not routed(objects, "/api/attendance/history")
+
+
+def test_user_admin_route_is_on_the_admin_host_only(objects):
+    """Decisions 043, 046: list, create, change and delete users on admin.localhost only."""
+    users = [r for r in routes(objects) if r[1] == "/api/auth/users"]
+    assert users == [(ADMIN_HOST, "/api/auth/users", "Prefix", "auth-service")]
+    assert routed(objects, "/api/auth/users/0b4c")  # change and delete one login
+    assert not routed(objects, "/api/auth/usersX")
+    assert strip(objects, "/api/auth/users") == "/users"
+    admin = ingress(objects, "gateway-admin")
+    assert [rule["host"] for rule in admin["spec"]["rules"]] == [ADMIN_HOST]
 
 
 def test_services_see_their_own_paths_without_the_api_prefix(objects):
@@ -189,6 +204,7 @@ def test_phone_hosts_get_the_same_routes_and_the_redirect():
         CHART, "--namespace", NAMESPACE, "--set", "extraHosts={" + ",".join(extra) + "}"
     )
     expected = {(host, *route) for host in UI_HOSTS + extra for route in PUBLIC_ROUTES}
+    expected |= {(ADMIN_HOST, *route) for route in ADMIN_ROUTES}  # never on a phone host
     assert set(routes(objects)) == expected
     (redirect,) = of_kind(objects, "IngressRoute")
     match = redirect["spec"]["routes"][0]["match"]

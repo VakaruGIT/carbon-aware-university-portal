@@ -338,3 +338,21 @@ test("API writes send JSON with the token, refresh once on a 401 and keep the pr
     .catch((e: unknown) => e);
   expect((error as ApiError).type).toBe("session_already_open");
 });
+
+test("sendJson changes and deletes with the token; a DELETE without a body is fine", async () => {
+  store().setItem(REFRESH_KEY, "refresh-old");
+  const calls = fakeAuthService({
+    "POST /refresh": () => json(200, pair(PORTAL.role)),
+    "PATCH /users/u2": () => json(200, { id: "u2", role: "teacher" }),
+    "DELETE /users/u2": () => new Response(null, { status: 204 }),
+  });
+  const session = createSession();
+  await expect(
+    session.sendJson("PATCH", "/api/auth/users/u2", { role: "teacher" }),
+  ).resolves.toEqual({ id: "u2", role: "teacher" });
+  await expect(session.sendJson("DELETE", "/api/auth/users/u2")).resolves.toBeUndefined();
+  const patch = calls.find((c) => c.method === "PATCH");
+  expect(patch?.body).toEqual({ role: "teacher" });
+  expect(patch?.authorization).toBe("Bearer access-1");
+  expect(calls.find((c) => c.method === "DELETE")?.body).toBeNull();
+});

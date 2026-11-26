@@ -34,18 +34,20 @@ file has the context, the alternatives and the trade-offs.
 
 ## Portal services and UIs
 
-| #   | Decision                                                                                                                                                                  | Status                      |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| 021 | [class-service holds rooms and weekly classes](021-class-service.md) and checks the teacher through the people API.                                                       | Accepted, renamed by 029    |
-| 031 | [curriculum-service owns programmes, courses and enrolments](031-curriculum-service.md), so the enrolment rule is one local check.                                        | Accepted                    |
-| 032 | [Every class belongs to a course](032-schedule-on-courses.md); schedule-service copies the course's teacher and refuses room or teacher overlaps.                         | Accepted                    |
-| 038 | [attendance-service checks in with rotating signed QR codes](038-attendance-service.md) and copies the roster at session start, so check-in needs no other service.       | Accepted, amended by 041    |
-| 022 | [The Teacher UI is a static React app behind nginx](022-teacher-ui.md), the template for the other UIs.                                                                   | Accepted, proxy part by 025 |
-| 026 | [The Student UI is a copy of the Teacher UI](026-student-ui.md) with the role settings in one file.                                                                       | Accepted, changed by 035    |
-| 035 | [Student pages read from the owning service](035-student-pages.md): one combined read per service, no extra backend.                                                      | Accepted                    |
-| 040 | [The QR code holds a link to the student portal](040-student-check-in-page.md), so a phone camera opens the check-in directly.                                            | Accepted                    |
-| 041 | [The teacher sees who is present and missing](041-check-in-names-and-teacher-scope.md), and reads only their own sessions' check-ins.                                     | Accepted                    |
-| 042 | [anomaly-service flags unusual attendance with an Isolation Forest](042-anomaly-service.md) once a night when power is green; an LLM writes the reason from numbers only. | Accepted                    |
+| #   | Decision                                                                                                                                                                  | Status                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| 021 | [class-service holds rooms and weekly classes](021-class-service.md) and checks the teacher through the people API.                                                       | Accepted, renamed by 029           |
+| 031 | [curriculum-service owns programmes, courses and enrolments](031-curriculum-service.md), so the enrolment rule is one local check.                                        | Accepted                           |
+| 032 | [Every class belongs to a course](032-schedule-on-courses.md); schedule-service copies the course's teacher and refuses room or teacher overlaps.                         | Accepted                           |
+| 038 | [attendance-service checks in with rotating signed QR codes](038-attendance-service.md) and copies the roster at session start, so check-in needs no other service.       | Accepted, amended by 041           |
+| 022 | [The Teacher UI is a static React app behind nginx](022-teacher-ui.md), the template for the other UIs.                                                                   | Accepted, proxy part by 025        |
+| 026 | [The Student UI is a copy of the Teacher UI](026-student-ui.md) with the role settings in one file.                                                                       | Accepted, changed by 035           |
+| 035 | [Student pages read from the owning service](035-student-pages.md): one combined read per service, no extra backend.                                                      | Accepted                           |
+| 040 | [The QR code holds a link to the student portal](040-student-check-in-page.md), so a phone camera opens the check-in directly.                                            | Accepted                           |
+| 041 | [The teacher sees who is present and missing](041-check-in-names-and-teacher-scope.md), and reads only their own sessions' check-ins.                                     | Accepted                           |
+| 042 | [anomaly-service flags unusual attendance with an Isolation Forest](042-anomaly-service.md) once a night when power is green; an LLM writes the reason from numbers only. | Accepted                           |
+| 043 | [The Admin UI is the third copy, with a Users page](043-admin-ui.md); `/api/auth/users` (list, create) is published on the admin host only.                               | Accepted, change and delete by 046 |
+| 046 | [The Admin UI also changes and deletes logins](046-admin-edits-users.md); `/api/auth/users/{id}` on the admin host only.                                                  | Accepted                           |
 
 ## Security
 
@@ -58,12 +60,13 @@ file has the context, the alternatives and the trade-offs.
 
 ## Delivery
 
-| #   | Decision                                                                                                                | Status                       |
-| --- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| 004 | [Helm for every deployment](004-helm.md): our own chart per service, official charts for third-party parts.             | Accepted                     |
-| 009 | [CI on GitHub Actions, CD through a self-hosted runner](009-ci-cd-github-actions.md) that deploys to the local cluster. | Accepted, branch flow by 033 |
-| 020 | [CI checks only the services a pull request changes](020-ci-affected-services-only.md).                                 | Superseded by 023            |
-| 023 | [CI checks and builds web UIs next to the Python services](023-ci-node-uis.md), with the same changed-only rule.        | Accepted                     |
+| #   | Decision                                                                                                                                   | Status                       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| 004 | [Helm for every deployment](004-helm.md): our own chart per service, official charts for third-party parts.                                | Accepted                     |
+| 009 | [CI on GitHub Actions, CD through a self-hosted runner](009-ci-cd-github-actions.md) that deploys to the local cluster.                    | Accepted, branch flow by 033 |
+| 020 | [CI checks only the services a pull request changes](020-ci-affected-services-only.md).                                                    | Superseded by 023            |
+| 023 | [CI checks and builds web UIs next to the Python services](023-ci-node-uis.md), with the same changed-only rule.                           | Accepted                     |
+| 044 | [CD pulls CI's images and imports them into k3d](044-cd-pull-and-import.md), with the job's own token: no pull secret, no public packages. | Accepted                     |
 
 ## Project choices
 

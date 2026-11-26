@@ -1,0 +1,6 @@
+apiVersion: v2
+name: admin-ui
+description: Admin web UI (React + nginx), carbon-aware, reaches the APIs through the gateway
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

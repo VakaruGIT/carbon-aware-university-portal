@@ -78,6 +78,9 @@ A warning:
    set, Groq rewrites them, 25 per request, JSON mode, temperature 0.2. The request holds a number
    per row, the figures above and the draft: no id, name, e-mail or course. Any failure (no key,
    timeout, `429`, not JSON, wrong shape, a text over 300 characters) keeps the template.
+   Groq's free tier limits tokens per minute: a `429` is retried once, after the wait Groq
+   names (at most 60 s). Model: `openai/gpt-oss-120b` (smaller models refuse a batch of 25 on the
+   free tier's output limit).
 6. **Store** the run and its warnings in one transaction. Nothing is stored when the read fails;
    the next round tries again.
 
@@ -114,7 +117,7 @@ Database `anomaly` in the shared PostgreSQL (decision 013), migrations with Alem
 | `LOOP`                                   | `on`                             | `off`: no night loop (tests)               |
 | `GROQ_BASE_URL`                          | `https://api.groq.com/openai/v1` | OpenAI-compatible API                      |
 | `GROQ_API_KEY`                           | empty (LLM off)                  | from Secret `groq-api`                     |
-| `GROQ_MODEL`                             | `llama-3.1-8b-instant`           | Groq model id (check the Groq console)     |
+| `GROQ_MODEL`                             | `openai/gpt-oss-120b`            | Groq model id (check the Groq console)     |
 | `GROQ_TIMEOUT`                           | `10`                             | seconds                                    |
 
 ## Metrics
@@ -126,6 +129,7 @@ Database `anomaly` in the shared PostgreSQL (decision 013), migrations with Alem
 | `anomaly_rows_scored`                 | —                           | student-course rows of the last scan          |
 | `anomaly_warnings`                    | —                           | warnings of the last scan                     |
 | `anomaly_reason_fallbacks_total`      | —                           | warnings that kept the template reason        |
+| `anomaly_reasons_total`               | `source`                    | reasons stored, by `llm` or `template`        |
 | `anomaly_scan_seconds`                | —                           | duration of the last scan                     |
 | `anomaly_scan_carbon_gco2_kwh`        | —                           | best region's carbon at the last scan         |
 | `anomaly_last_scan_timestamp_seconds` | —                           | when the last scan finished                   |

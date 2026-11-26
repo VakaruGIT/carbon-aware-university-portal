@@ -56,6 +56,7 @@ minute (scheduler in demo mode, `values-demo.yaml`).
 | `GET`  | `/`                    | the page (static HTML + JS + Leaflet, all inside the image)                                                 |
 | `GET`  | `/api/showcase`        | regions (carbon, price, score, source, map point), current region, last decision, history, serving pod/node |
 | `POST` | `/api/scenario/{name}` | apply a scenario (table below)                                                                              |
+| `GET`  | `/api/tour`            | the steps of the guided tour, for the region demo runs in now (below)                                       |
 
 ### Scenarios (buttons)
 
@@ -67,6 +68,30 @@ minute (scheduler in demo mode, `values-demo.yaml`).
 | Price spike here | demo's current region: live carbon, price 400 €; others live            | shows the 30% price weight; moves if gap ≥ 0.15 |
 | Close call       | current region 100 g / 80 €, one other 90 g / 78 €, third 300 g / 150 € | **no move** (gap 0.04 < 0.15): anti-flapping    |
 | Back to live     | `DELETE /override`                                                      | live Energy-Charts data again                   |
+
+### Demo mode (roadmap steps 42, 43)
+
+**Before the talk:** `make demo`. It puts the scheduler in demo mode (60 s between moves), runs
+the AI scan, prints the logins to use (a teacher with warnings, a student of their class, the
+admin) and opens the showcase, Grafana and the three UIs. Log in once in each tab.
+`make demo-off` goes back to live data and the normal 10 min stay.
+
+**During the talk:** **Enter demo** on the showcase page, and the same button in the Teacher,
+Student and Admin UIs (their READMEs list the steps). Each **Next** applies one scenario and
+highlights one part of the page with a small box. **Exit demo** (or Esc) goes back to live data.
+
+| #   | Highlight     | Box text                                                    |
+| --- | ------------- | ----------------------------------------------------------- |
+| 1   | region scores | Live carbon and price for 3 regions. Lower score is better. |
+| 2   | map           | Region A gets clean power. The services move there.         |
+| 3   | last decision | Another region is only a bit better. No move: no flapping.  |
+| 4   | map           | Now region B is cleanest. The services follow.              |
+| 5   | region scores | Price counts 30 %. A price spike alone may not move them.   |
+| 6   | history       | Every move is recorded. Back to live data.                  |
+
+A and B are chosen when the demo starts, so both moves really happen (`GET /api/tour`). A
+presentation clicker works too: it sends PageDown or the right arrow, which act as Next.
+`make demo` runs `deploy/demo/demo.py` (standard library only), tested in `deploy/tests`.
 
 ### Where the data comes from
 

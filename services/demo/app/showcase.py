@@ -97,3 +97,39 @@ def parse_map_points(raw: str | None) -> dict[Region, dict]:
     """MAP_POINTS env (JSON) -> map point per region; defaults when empty."""
     data = json.loads(raw) if raw else DEFAULT_MAP_POINTS
     return {Region(name): point for name, point in data.items() if name in Region}
+
+
+class Highlight(StrEnum):
+    """The part of the showcase page a demo step points at (ids in static/index.html)."""
+
+    SCORES = "regions"
+    MAP = "map"
+    DECISION = "reason"
+    HISTORY = "history"
+
+
+def tour_steps(current: Region | None) -> list[dict]:
+    """The steps of Enter demo (README -> Demo mode). Region A is one demo does not run in now
+    and B the third one, so both move steps really move."""
+    here = current or Region.WEST
+    a, b = [r for r in Region if r != here]
+    if current is None:  # unknown start: still visit two different regions
+        a, b = Region.SOUTH, Region.WEST
+    steps = [
+        (Highlight.SCORES, Scenario.LIVE, "Live grid data",
+         "Live carbon and price for 3 regions. Lower score is better."),
+        (Highlight.MAP, Scenario(f"{a}-clean"), f"{a.title()} gets clean power",
+         f"{a.title()} is now cleanest. The services move there within a minute."),
+        (Highlight.DECISION, Scenario.CLOSE_CALL, "A close call",
+         "Another region is only a bit better. No move: no flapping."),
+        (Highlight.MAP, Scenario(f"{b}-clean"), f"{b.title()} gets clean power",
+         f"Now {b.title()} is cleanest. The services follow."),
+        (Highlight.SCORES, Scenario.PRICE_SPIKE, "A price spike",
+         "Price counts 30 %. A price spike alone may not move them."),
+        (Highlight.HISTORY, Scenario.LIVE, "Every move is recorded",
+         "The history shows each move. Back to live data."),
+    ]  # fmt: skip
+    return [
+        {"number": n, "highlight": h, "scenario": s, "title": title, "text": text}
+        for n, (h, s, title, text) in enumerate(steps, start=1)
+    ]

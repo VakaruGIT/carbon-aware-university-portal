@@ -355,6 +355,7 @@ test("names are asked for 50 ids per call", async () => {
       return { items: [], total: 0 } as never;
     },
     postJson: async () => ({}) as never,
+    sendJson: async () => ({}) as never,
   };
   await readNames(api, ids);
   expect(urls.map((u) => new URLSearchParams(u.split("?")[1]).getAll("id").length)).toEqual([
@@ -403,6 +404,7 @@ test("the roster is read page by page until total", async () => {
       return { items, total: 250 } as never;
     },
     postJson: async () => ({}) as never,
+    sendJson: async () => ({}) as never,
   };
   const roster = await readRoster(api, "s-1");
   expect(roster).toHaveLength(250);

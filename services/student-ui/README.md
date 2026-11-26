@@ -126,3 +126,10 @@ four auth routes to a port-forwarded auth-service, `vite.config.ts`).
 - Two (later three) copies of the same code; a fix is made in each.
 - The refresh token is readable by any script in the page (`sessionStorage`), as in the
   teacher-ui.
+
+## Demo mode
+
+**Enter demo** in the top bar starts a short guided tour for the presentation: the timetable, the courses, and the QR check-in. Each
+**Next** opens a page and highlights one part with a small box; **Exit demo** or Esc ends it. The
+tour is shared by the three UIs (`src/components/DemoTour.tsx`); the steps of this UI are in
+`src/pages/demo.ts`. See also [demo mode](../demo/README.md).

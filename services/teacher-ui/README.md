@@ -222,3 +222,10 @@ no secrets, non-root. The `/api` routes themselves are tested in `test_gateway.p
   user-supplied HTML.
 - No `/metrics`: Prometheus cannot see the UI; only Kubernetes probes do.
 - The certificate is self-signed (decision 025): the browser warns once per host.
+
+## Demo mode
+
+**Enter demo** in the top bar starts a short guided tour for the presentation: your classes, Start check-in, the changing QR code, who is present, and the AI warnings with the LLM reason. Each
+**Next** opens a page and highlights one part with a small box; **Exit demo** or Esc ends it. The
+tour is shared by the three UIs (`src/components/DemoTour.tsx`); the steps of this UI are in
+`src/pages/demo.ts`. See also [demo mode](../demo/README.md).

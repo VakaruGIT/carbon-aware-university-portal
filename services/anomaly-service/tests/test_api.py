@@ -43,6 +43,20 @@ def test_manual_scan_stores_warnings_and_reads_through_the_admin_login(client, c
     assert scores == sorted(scores)
 
 
+def test_metrics_count_who_wrote_each_reason(client, clock, data, others):
+    """The dashboard proves the LLM writes the reasons: one count per source (decision 042)."""
+    from prometheus_client import REGISTRY
+
+    def count(source: str) -> float:
+        return REGISTRY.get_sample_value("anomaly_reasons_total", {"source": source}) or 0.0
+
+    before = {source: count(source) for source in ("llm", "template")}
+    run = client.post("/runs").json()
+    assert count("template") - before["template"] == run["flagged"]  # no GROQ_API_KEY in tests
+    assert count("llm") == before["llm"]
+    assert "anomaly_reasons_total" in client.get("/metrics").text
+
+
 def test_teacher_sees_only_their_own_courses(client, clock, data):
     client.post("/runs")
     teacher = data[0]["teacher_id"]

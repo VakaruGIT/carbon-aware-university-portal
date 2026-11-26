@@ -73,6 +73,21 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] phone test mode (step 35, decision 040): `make phone` / `make phone-off`, `extraHosts` in the gateway and UI charts, chart tests; tried on a real phone: passed (Linux, 2026-11-07)
   - [x] names and teacher scope (step 36, [decision 041](docs/decisions/041-check-in-names-and-teacher-scope.md)): people-service `?id=` for students, attendance `GET /sessions/{id}/roster`, `GET /check-ins` narrowed for teachers, Present / Missing lists in teacher-ui; tests: people 54, attendance 76, teacher-ui 64; live test passed (2026-11-07)
   - [x] live test following [docs/testing-check-in.md](docs/testing-check-in.md): laptop, phone, API (Linux, 2026-11-07)
+- [ ] **Admin UI** (roadmap 20, [decision 043](docs/decisions/043-admin-ui.md)); taken over from Dima
+  - [x] docs: decision 043, admin-ui README, roadmap
+  - [x] admin-ui: copy of teacher-ui, `portal.ts`, Users page, Vitest
+  - [x] chart `deploy/helm/admin-ui/`, gateway `admin.localhost` + `gateway-admin` Ingress, chart tests, Makefile
+  - [ ] live test: admin login, list, create a login, the new login works; `/api/auth/users` 404 on the other hosts
+- [ ] **Demo mode** (roadmap 42–43, showcase page of [decision 016](docs/decisions/016-showcase-ui.md))
+  - [x] docs: demo README, roadmap
+  - [x] Enter / Exit demo with Next and the highlight box; `GET /api/tour`; tests
+  - [x] `make demo`, `make demo-off` (`deploy/demo/demo.py`), tests
+  - [ ] test it before the presentation
+- [ ] **CD** (roadmap 11, [decision 044](docs/decisions/044-cd-pull-and-import.md)); taken over from Dima
+  - [x] docs: decision 044, runner setup in `.github/workflows/README.md`, roadmap
+  - [x] `make release`, `make release-all`, `.github/workflows/cd.yml`, `deploy/tests/test_cd.py`
+  - [ ] register the runner on the PC with the cluster (Andrei, GitHub settings)
+  - [ ] live test: a merge to `main` is deployed with no manual step, within 15 min (N9)
 - [ ] scheduling-service — timetable solver, runs in green windows + Neural Network (smart)
 - [ ] **anomaly-service** — the AI component, UC10 / L4 ([decision 042](docs/decisions/042-anomaly-service.md)); taken over from Dima
   - [x] docs (step 37): decision 042, service README, spec L4, UC10, roadmap
@@ -98,7 +113,6 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
         requests → `DELETE /override` → back to live data (passed: west → south, 0 of 422
         requests failed)
 - [x] CI — GitHub Actions: lint, tests, build, push to GHCR (roadmap 10)
-- [ ] CD — self-hosted runner + deploy workflow (roadmap 11)
 - [x] Showcase page in demo — map, scenario buttons, history (roadmap 12, decision 016)
 
 ### Stage 2 — portal services
