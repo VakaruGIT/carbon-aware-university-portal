@@ -54,7 +54,18 @@ make gateway-up        # install or update (make up does it before the services)
 ```
 
 Open `https://teacher.localhost:8443`. The browser warns once about the certificate (self-signed,
-see "Why" below); accept it for this host.
+see "Why" below); accept it for this host, or remove the warning with a trusted certificate:
+
+```bash
+make certs             # needs mkcert (docs/setup.md); FORCE=1 replaces the certificate
+```
+
+`make up` creates it too when mkcert and its CA are ready, and otherwise prints a hint and continues
+([decision 054](../../../docs/decisions/054-local-certificates-mkcert.md)). Back to the self-signed
+one: `kubectl -n carbon-portal delete secret portal-tls`, then `make gateway-up`. Never share
+mkcert's `rootCA-key.pem`.
+
+Checked with real mkcert on Windows only (2026-12-01). Still untested: macOS and Linux.
 
 Check by hand (Git Bash, macOS, Linux; `-k` accepts the self-signed certificate, `--resolve`
 because not every OS resolves `*.localhost`):
@@ -89,6 +100,11 @@ curl -sk -o /dev/null -w "%{http_code}\n" $R https://$H:8443/api/people/metrics 
   needs no CORS, so no service has to send CORS headers.
 - **Why a self-signed certificate?** Nothing to install, same on Linux, macOS and Windows, no key
   in the repo. The price is one browser warning per host.
+- **Why is mkcert optional, and why does `make up` not wait for it?** The portal works without it; a
+  prompt would block scripts. `mkcert -install` changes the computer's trust store, so only
+  `make certs` runs it.
+- **Why `lookup` for the `TLSStore`?** It exists only together with its Secret, and every
+  `make gateway-up` (also from CD) keeps it. A Helm value would be lost there.
 - **Why is the redirect an `IngressRoute`?** A standard Ingress always needs a backend Service;
   the Traefik `IngressRoute` can end at the built-in `noop@internal`, because the redirect
   middleware answers before any service is called.

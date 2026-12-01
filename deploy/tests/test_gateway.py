@@ -1,6 +1,10 @@
 """The gateway chart (decision 025): only the listed routes are public, HTTPS only."""
 
+import re
+from pathlib import Path
+
 import pytest
+import yaml
 
 from helm import of_kind, render
 
@@ -210,3 +214,21 @@ def test_phone_hosts_get_the_same_routes_and_the_redirect():
     (redirect,) = of_kind(objects, "IngressRoute")
     match = redirect["spec"]["routes"][0]["match"]
     assert all(f"Host(`{host}`)" in match for host in UI_HOSTS + extra)
+
+
+def test_certificate_names_match_the_ui_hosts():
+    """Decision 054: the mkcert certificate covers every UI host, in the Secret Traefik reads."""
+    root = Path(__file__).parents[2]
+    makefile = (root / "Makefile").read_text(encoding="utf-8")
+    values = yaml.safe_load(
+        (root / "deploy" / "helm" / CHART / "values.yaml").read_text(encoding="utf-8")
+    )
+    hosts = re.search(r"^CERT_HOSTS := (.+)$", makefile, re.MULTILINE)
+    secret = re.search(r"^CERT_SECRET := (.+)$", makefile, re.MULTILINE)
+    assert hosts and hosts[1].split() == values["hosts"] == UI_HOSTS
+    assert secret and secret[1].strip() == values["tlsSecret"]
+
+
+def test_without_a_certificate_traefik_keeps_its_own(objects):
+    """Decision 054: a TLSStore that names a missing Secret must never be installed."""
+    assert of_kind(objects, "TLSStore") == []

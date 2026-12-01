@@ -40,6 +40,10 @@ M := "$(MAKE)" --no-print-directory
 # make phone: the port the phone uses (decision 040).
 PHONE_PORT := 9443
 PHONE_IP ?=
+# make certs (decision 054): the UI hosts of deploy/helm/gateway/values.yaml (a test checks both
+# lists are the same) and the Secret of that chart.
+CERT_HOSTS := teacher.localhost student.localhost admin.localhost
+CERT_SECRET := portal-tls
 comma := ,
 # Upgrade release $(1) with its last values plus --set $(2) (used by make phone / phone-off / seed).
 helm_hosts = helm upgrade $(1) deploy/helm/$(1) --kube-context $(KUBE_CONTEXT) -n $(NAMESPACE) \
@@ -47,8 +51,12 @@ helm_hosts = helm upgrade $(1) deploy/helm/$(1) --kube-context $(KUBE_CONTEXT) -
 # Shell test: is Helm release $(1) installed in namespace $(2)? Used by `make up` to skip it.
 installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2>&1
 
+# Shell test: does the portal certificate exist? (decision 054)
+has_cert = kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret $(CERT_SECRET) >/dev/null 2>&1
+
 .PHONY: help up down status deploy dev seed passwords \
 	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up \
+	certs certs-check certs-hint certs-create \
 	attendance-secrets anomaly-secrets history-off phone phone-off release release-all demo demo-off
 
 # ---------------------------------------------------------------------------------------
@@ -68,6 +76,8 @@ up: ## Start everything that is not running yet (cluster, Postgres, monitoring, 
 		$(M) monitoring-up; else echo "monitoring: installed, skipped"; fi
 	@if [ -n "$(FORCE)" ] || ! $(call installed,carbon-dashboard,$(MONITORING_NAMESPACE)); then \
 		$(M) dashboard-up; else echo "carbon-dashboard: installed, skipped"; fi
+	@# optional trusted certificate: creates it or prints a hint, never stops (decision 054)
+	@$(M) certs-check || echo "certs: failed (see above), continuing; try again with: make certs"
 	@# gateway before the services: the outside routes and HTTPS (decision 025)
 	@if [ -n "$(FORCE)" ] || ! $(call installed,gateway,$(NAMESPACE)); then \
 		$(M) gateway-up; else echo "gateway: installed, skipped (after a change: make gateway-up)"; fi
@@ -182,6 +192,13 @@ passwords: ## Print the logins: Grafana admin, the portal's first admin and the 
 	@printf "Seed     firstname.lastname@example.com, admin.1@example.com  "
 	@kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users -o go-template='{{index .data "password" | base64decode}}{{"\n"}}' 2>/dev/null || echo "(run make seed first)"
 
+certs: ## Trusted HTTPS certificate with mkcert: no browser warning (FORCE=1 replaces it)
+	@command -v mkcert >/dev/null 2>&1 || { $(M) certs-hint; exit 1; }
+	mkcert -install
+	@if [ -n "$(FORCE)" ] || ! $(has_cert); then \
+		$(M) certs-create; else echo "certs: Secret $(CERT_SECRET) exists (replace it: make certs FORCE=1)"; fi
+	@$(M) gateway-up
+
 phone: ## Open the portal to a phone on this Wi-Fi until Ctrl+C (PHONE_IP=<address> if the guess is wrong)
 	@# Decision 040, docs/testing-check-in.md. The address: PHONE_IP, else macOS, Linux, Windows.
 	@ip="$(PHONE_IP)"; \
@@ -266,6 +283,35 @@ dashboard-up:
 gateway-up:
 	helm upgrade --install gateway deploy/helm/gateway \
 		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --create-namespace --wait --timeout 2m
+
+# Certificate step of `make up` (decision 054). No `mkcert -install` here: it changes the computer's
+# trust store and can ask for a password, so only `make certs` runs it.
+certs-check:
+	@if $(has_cert); then \
+		echo "certs: installed, skipped"; \
+	elif ! command -v mkcert >/dev/null 2>&1; then \
+		$(M) certs-hint; \
+	elif [ ! -f "$$(mkcert -CAROOT)/rootCA.pem" ]; then \
+		echo "certs: mkcert has no local CA yet. Optional, to remove the browser warning: make certs"; \
+	else \
+		$(M) certs-create && $(M) gateway-up; \
+	fi
+
+certs-hint:
+	@echo "certs: mkcert not found, using the self-signed certificate (the browser will warn)."
+	@echo "       Optional, to remove the warning: install mkcert, then run: make certs"
+	@echo "         Windows: winget install FiloSottile.mkcert  (then open a new terminal)"
+	@echo "         macOS:   brew install mkcert"
+	@echo "         Linux:   sudo apt install mkcert libnss3-tools"
+
+# The key is on disk only until the Secret exists; the trap removes it on failure and Ctrl+C too.
+certs-create:
+	@umask 077; \
+	trap 'rm -f portal-tls.pem portal-tls-key.pem' EXIT; trap 'exit 1' INT TERM; \
+	mkcert -cert-file portal-tls.pem -key-file portal-tls-key.pem $(CERT_HOSTS) && \
+	kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) create secret tls $(CERT_SECRET) \
+		--cert=portal-tls.pem --key=portal-tls-key.pem --dry-run=client -o yaml | \
+		kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) apply -f -
 
 # auth-service Secrets, created once: RSA signing key and the first admin (decision 019).
 auth-secrets:

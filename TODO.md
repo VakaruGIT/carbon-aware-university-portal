@@ -206,6 +206,10 @@ Minimal MVP: students, teachers, classes, rooms stored in the database. No atten
   - [x] student-ui: React Router, tabs, Timetable, My courses, My programme, Profile; Table, Badge, Skeleton in both UIs; copy test allows the per-UI paths
   - [x] timetable with dates: week view, Previous / This week / Next, month calendar, URL keeps the view (Chrome check 2026-11-05)
   - [x] tests (Vitest: pages, empty state, 503 alert, navigation); live test in Chrome (all four tabs for a seed student, 4 data calls all `200`, phone layout; found and fixed: the gateway did not route `/api/curriculum/students`)
+- [x] **Trusted local certificates** (roadmap 56, [decision 054](docs/decisions/054-local-certificates-mkcert.md))
+  - [x] docs: decision 054, setup, gateway README
+  - [x] `make certs`, certificate step in `make up`, `TLSStore` in the gateway chart, vital tests
+  - [x] live test with mkcert on Windows; macOS and Linux still untested
 
 ---
 

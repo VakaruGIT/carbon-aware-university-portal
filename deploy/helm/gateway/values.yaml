@@ -16,6 +16,9 @@ extraHosts: []
 # k3d maps 127.0.0.1:8443 to Traefik's 443; http:// on 127.0.0.1:8080 is redirected here.
 httpsPort: 8443
 
+# TLS Secret with the trusted local certificate (make certs, decision 054). Used only if it exists.
+tlsSecret: portal-tls
+
 # Public routes (allow-list). Outside path /api/<name>/<path>; the gateway strips /api/<name>,
 # so the service sees /<path> (decision 017: services know no prefix).
 #   exact:  only that path

@@ -84,6 +84,7 @@ for approval) → `approved` → `in progress` → `done`.
 | 53  | Teachers write own classes    | a teacher creates and changes classes of own courses only; people, rooms and class deletes for admins (Andrei), decision 050                            | done   |
 | 54  | Admin UI: people              | People tab: students and teachers listed, searched, added, changed, deleted (Andrei), decision 051                                                      | done   |
 | 55  | Holidays                      | schedule-service holidays (first day + days), admin Holidays tab, student timetable, no check-in on a holiday (Andrei), decision 052                    | done   |
+| 56  | Trusted local certificates    | optional mkcert: `make certs`, hint in `make up` (Dima), decision 054                                                                                   | done   |
 
 Next: [future work](future-work.md).
 

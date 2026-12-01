@@ -14,6 +14,10 @@ How to run the portal locally. Overview of the project: [README](../README.md).
 | [uv](https://docs.astral.sh/uv/)                                  | Python tools, tests                                                 | `winget install astral-sh.uv`          | `brew install uv`            |
 | [Node.js](https://nodejs.org)                                     | `prettier` format check, React UIs                                  | `winget install OpenJS.NodeJS.LTS`     | `brew install node`          |
 | openssl                                                           | random passwords and keys in the `make` targets that create Secrets | included in Git for Windows (Git Bash) | built in                     |
+| [mkcert](https://github.com/FiloSottile/mkcert) (optional)        | no browser warning (decision 054)                                   | `winget install FiloSottile.mkcert`    | `brew install mkcert`        |
+
+mkcert on Linux: `sudo apt install mkcert libnss3-tools`. Firefox on macOS also needs
+`brew install nss`.
 
 ## Run it
 
@@ -33,6 +37,7 @@ warnings with an LLM; without it the service uses template texts (decision 042).
 | `make status`             | nodes with their region and where every pod runs                                                           |
 | `make seed`               | the only test data: 300 students, 30 teachers, rooms, classes, logins (decisions 027, 030; about a minute) |
 | `make passwords`          | logins: Grafana admin, the portal's first admin and the seed users                                         |
+| `make certs`              | optional: trusted HTTPS certificate with mkcert, no browser warning; `FORCE=1` replaces it (decision 054)  |
 | `make phone`              | open the portal to a phone on the same Wi-Fi until Ctrl+C, for the QR check-in (decision 040)              |
 | `make phone-off`          | remove the phone host names that `make phone` added                                                        |
 | `make demo`               | before the talk: moves every 60 s, an AI scan, a demo holiday, the logins, the demo tabs opened            |
@@ -42,7 +47,7 @@ warnings with an LLM; without it the service uses template texts (decision 042).
 
 Then: showcase `http://demo.localhost:8080`, Teacher UI `https://teacher.localhost:8443`, Student UI
 `https://student.localhost:8443` (self-signed certificate:
-accept the browser warning once; decision 025),
+accept the browser warning once, or run `make certs`; decisions 025, 054),
 Grafana `http://grafana.localhost:8080`.
 
 The steps of `make up` (`cluster-up`, `postgres-up`, `monitoring-up`, `dashboard-up`,

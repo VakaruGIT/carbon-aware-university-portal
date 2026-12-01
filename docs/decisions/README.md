@@ -62,9 +62,10 @@ file has the context, the alternatives and the trade-offs.
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | 019 | [auth-service issues signed tokens (RS256)](019-auth-service-jwt.md), stores refresh tokens hashed and passwords with argon2id.               | Accepted, login limit by 025                 |
 | 024 | [Every service checks the token itself](024-shared-jwt-check.md) with a cached public key, so auth-service is not called on each request.     | Accepted, changed by 030, 032, 036, 042, 050 |
-| 025 | [One gateway with an allow-list of routes and HTTPS](025-gateway.md): only published `/api/<service>` paths are reachable from outside.       | Accepted, changed by 029, 040, 043, 046      |
+| 025 | [One gateway with an allow-list of routes and HTTPS](025-gateway.md): only published `/api/<service>` paths are reachable from outside.       | Accepted, changed by 029, 040, 043, 046, 054 |
 | 036 | [Students read only their own data](036-students-read-own-data.md); teachers and admins read what their role needs.                           | Accepted                                     |
 | 050 | [Teachers write only the classes of their own courses](050-teachers-write-own-classes.md); people, rooms and deleting a class are admin work. | Accepted                                     |
+| 054 | [Trusted local certificates with mkcert, optional](054-local-certificates-mkcert.md): `make up` prints a hint and continues without it.       | Accepted                                     |
 
 ## Delivery
 
