@@ -21,17 +21,17 @@ def tables(port: int, database: str) -> set[str]:
     return {row[0] for row in rows}
 
 
-def test_upgrade_from_empty_creates_both_tables_and_downgrade_removes_them(server):
+def test_upgrade_from_empty_creates_the_tables_and_downgrade_removes_them(server):
     """A scratch database, so the shared one used by the other tests stays untouched."""
     with connect(server, autocommit=True) as admin:
         admin.execute("create database scratch")
 
     config = alembic_config(url_for(server, "scratch"))
     command.upgrade(config, "head")
-    assert {"rooms", "classes"} <= tables(server, "scratch")
+    assert {"rooms", "classes", "holidays"} <= tables(server, "scratch")
 
     command.downgrade(config, "base")
-    assert not {"rooms", "classes"} & tables(server, "scratch")
+    assert not {"rooms", "classes", "holidays"} & tables(server, "scratch")
 
 
 def refused(connection: psycopg.Connection, sql: str, constraint: str) -> None:

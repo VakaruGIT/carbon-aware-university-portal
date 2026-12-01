@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.auth import WRITERS, Principal, check_own_student, own_student_filter, require_login
+from app.auth import ADMINS, Principal, check_own_student, own_student_filter, require_login
 from app.crud import commit, get_or_404, page
 from app.db import SessionDep
 from app.models import Student
@@ -34,7 +34,7 @@ def list_students(
     return Page(items=[student_out(row) for row in rows], total=total, limit=limit, offset=offset)
 
 
-@router.post("", response_model=StudentOut, status_code=201, dependencies=[Depends(WRITERS)])
+@router.post("", response_model=StudentOut, status_code=201, dependencies=[Depends(ADMINS)])
 def create_student(body: StudentIn, response: Response, session: SessionDep):
     student = Student(name=body.name, email=body.email, group_name=body.group)
     session.add(student)
@@ -49,7 +49,7 @@ def read_student(student_id: uuid.UUID, session: SessionDep, user: Reader):
     return student_out(get_or_404(session, Student, student_id, "student"))
 
 
-@router.patch("/{student_id}", response_model=StudentOut, dependencies=[Depends(WRITERS)])
+@router.patch("/{student_id}", response_model=StudentOut, dependencies=[Depends(ADMINS)])
 def change_student(student_id: uuid.UUID, body: StudentPatch, session: SessionDep):
     student = get_or_404(session, Student, student_id, "student")
     changes = body.model_dump(exclude_unset=True)
@@ -62,7 +62,7 @@ def change_student(student_id: uuid.UUID, body: StudentPatch, session: SessionDe
     return student_out(student)
 
 
-@router.delete("/{student_id}", status_code=204, dependencies=[Depends(WRITERS)])
+@router.delete("/{student_id}", status_code=204, dependencies=[Depends(ADMINS)])
 def delete_student(student_id: uuid.UUID, session: SessionDep):
     session.delete(get_or_404(session, Student, student_id, "student"))
     session.commit()

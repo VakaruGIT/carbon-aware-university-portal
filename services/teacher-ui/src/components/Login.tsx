@@ -18,8 +18,11 @@ interface Props {
   onSignedIn: (user: Me) => void;
 }
 
+/** `?email=` fills in the e-mail: `make demo` opens each UI with the login to use. */
+const emailFromAddress = () => new URLSearchParams(window.location.search).get("email") ?? "";
+
 export default function Login({ session, notice, onSignedIn }: Props) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(emailFromAddress);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +73,7 @@ export default function Login({ session, notice, onSignedIn }: Props) {
                 name="password"
                 autoComplete="current-password"
                 required
+                autoFocus={email !== ""}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />

@@ -1,6 +1,6 @@
 # 006. Region score and anti-flapping rules
 
-- Status: Accepted
+- Status: Accepted; one gap and one stay for all are changed by [045](045-move-classes-and-staggered-moves.md) (move classes)
 - Date: 2026-10-20
 
 ## Context

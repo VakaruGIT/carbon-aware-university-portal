@@ -1,6 +1,6 @@
 # 007. Only stateless services move; stateful stay home
 
-- Status: Accepted
+- Status: Accepted; the critical-services part is superseded by [037](037-critical-anchor-deployment.md)
 - Date: 2026-10-20
 
 ## Context

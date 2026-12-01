@@ -15,7 +15,12 @@ endif
 |<color:#7A1F3D><&book{scale=1.5}></color> curriculum-service|
 :Look up the course;
 |<color:#7A1F3D><&calendar{scale=1.5}></color> schedule-service|
-if (Course exists?) then (no)
+if (Course and room exist?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
+else (yes)
+endif
+if (Caller is an admin\nor teaches this course?) then (no)
   :<color:#C2261F><&x{scale=1.5}></color> Refuse;
   stop
 else (yes)

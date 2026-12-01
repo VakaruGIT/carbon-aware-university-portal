@@ -199,3 +199,10 @@ def require_role(*roles: Role) -> Callable[..., Principal]:
 
 
 WRITERS = require_role(Role.TEACHER, Role.ADMIN)
+ADMINS = require_role(Role.ADMIN)  # rooms and deletes (decision 050)
+
+
+def check_teaches(user: Principal, teacher_id: uuid.UUID) -> None:
+    """A teacher writes only classes of a course they teach; an admin any (decision 050)."""
+    if user.role == Role.TEACHER and user.person_id != teacher_id:
+        raise ApiError(ErrorType.FORBIDDEN, 403, "You do not teach this course.")

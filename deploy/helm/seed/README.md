@@ -122,7 +122,3 @@ students attend 60–100%, the same history plan on every run, import off is rep
 stays, a full run then a second run that sends nothing, wrong admin password stops before any
 write, an expired token logs in again, the chart runs non-root on the platform node with both
 Secrets and the ConfigMap holds the same script.
-
-## Checked on
-
-Windows 11 (Docker Desktop + Git Bash). Linux and macOS: untested.

@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from app import tracing
 from app.cluster import Cluster
 from app.loop import Scheduler, http_fetcher
 
@@ -16,6 +17,7 @@ CARBON_SERVICE_URL = os.getenv("CARBON_SERVICE_URL", "http://carbon-service:8000
 LOOP_SECONDS = float(os.getenv("LOOP_SECONDS", "60"))
 MIN_SCORE_GAP = float(os.getenv("MIN_SCORE_GAP", "0.15"))
 MIN_STAY_SECONDS = float(os.getenv("MIN_STAY_SECONDS", "600"))
+MAX_MOVES_PER_ROUND = int(os.getenv("MAX_MOVES_PER_ROUND", "2"))  # decision 045
 NAMESPACE = os.getenv("NAMESPACE", "carbon-portal")  # chart sets it from the pod
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -31,6 +33,7 @@ async def lifespan(app: FastAPI):
         http_fetcher(CARBON_SERVICE_URL),
         min_gap=MIN_SCORE_GAP,
         min_stay=MIN_STAY_SECONDS,
+        max_moves=MAX_MOVES_PER_ROUND,
     )
     stop = threading.Event()
     threading.Thread(target=scheduler.run_forever, args=(LOOP_SECONDS, stop), daemon=True).start()
@@ -39,6 +42,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="region-scheduler", lifespan=lifespan)
+tracing.setup(app, "region-scheduler")  # decision 049
 
 
 @app.get("/health")
@@ -64,6 +68,7 @@ def status() -> dict:
             "loop_seconds": LOOP_SECONDS,
             "min_score_gap": MIN_SCORE_GAP,
             "min_stay_seconds": MIN_STAY_SECONDS,
+            "max_moves_per_round": MAX_MOVES_PER_ROUND,
             "namespace": NAMESPACE,
         },
         "decisions": {

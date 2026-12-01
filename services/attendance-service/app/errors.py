@@ -24,6 +24,7 @@ class ErrorType(StrEnum):
     FORBIDDEN = "forbidden"
     UNKNOWN_CLASS = "unknown_class"
     SESSION_ALREADY_OPEN = "session_already_open"
+    HOLIDAY = "holiday"  # decision 052
     SESSION_CLOSED = "session_closed"
     INVALID_CODE = "invalid_code"
     NOT_ON_ROSTER = "not_on_roster"
@@ -44,6 +45,7 @@ TITLES = {
     ErrorType.FORBIDDEN: "Forbidden",
     ErrorType.UNKNOWN_CLASS: "Unknown class",
     ErrorType.SESSION_ALREADY_OPEN: "Session already open",
+    ErrorType.HOLIDAY: "Holiday",
     ErrorType.SESSION_CLOSED: "Session closed",
     ErrorType.INVALID_CODE: "Invalid code",
     ErrorType.NOT_ON_ROSTER: "Not on the roster",

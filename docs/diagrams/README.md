@@ -17,12 +17,15 @@ Re-render and commit the PNGs whenever a `.puml` changes.
 ## Use cases
 
 Who uses the system, and for what: the six [use cases](../use-cases.md) on one page (source in
-[use-case/](use-case/)). Lines join an actor to a use case; `include` marks the shared step "Log in".
+[use-case/](use-case/)). Lines join an actor to a use case; `include` marks a shared step: "Log in"
+in the portal, "Rank regions by live grid data" for UC1 and UC10. The note links the two parts:
+UC1 moves the portal's own services.
 
 ![Use cases](png/use-case/use-case.png)
 
 Then one activity diagram per use case (sources in [activity/](activity/)): each lane is an actor or a
-service, each diamond a decision the architecture must support.
+service, each diamond a decision the architecture must support. Activity diagrams, not sequence
+diagrams: a use case is a flow with choices, and lanes show who does what without API calls.
 
 ![UC1 Move workloads to the cleanest region](png/activity/activity-uc1-move.png)
 
@@ -34,7 +37,7 @@ service, each diamond a decision the architecture must support.
 
 ![UC7 Take attendance with a QR code](png/activity/activity-uc7-attendance.png)
 
-![UC10 Get warned about unusual attendance (AI, planned)](png/activity/activity-uc10-anomaly.png)
+![UC10 Get warned about unusual attendance (AI)](png/activity/activity-uc10-anomaly.png)
 
 ## Components
 
@@ -61,7 +64,7 @@ region (decision 037).
 
 | Diagram    | Question it answers                     | Why it looks like this                                                                                                     |
 | ---------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Use cases  | Who uses the system, and for what?      | One page, two system boundaries; plain lines from actors, only "Log in" as `include`.                                      |
+| Use cases  | Who uses the system, and for what?      | One page, two system boundaries linked by shared steps and a note; plain lines from actors.                                |
 | Activity   | How does each key use case run?         | Lanes show who does what, diamonds show the decisions; no message syntax, paths or timing, so it stays readable.           |
 | Components | Which parts exist and how do they talk? | Interfaces show what each service offers and needs; `<<carbon-aware>>` marks what moves; panels keep lines from crossing.  |
 | Deployment | Where does each part run?               | Two panels: how users reach the portal, and what moves while the data stays. The only diagram with nodes and their labels. |

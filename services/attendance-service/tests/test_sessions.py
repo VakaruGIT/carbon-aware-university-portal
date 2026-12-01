@@ -170,3 +170,39 @@ def test_roster_is_the_list_copied_at_open(client, others, teacher, lesson):
     assert client.get(f"/sessions/{session['id']}/roster", headers=stranger).status_code == 403
     student = bearer("student", expected[0])
     assert client.get(f"/sessions/{session['id']}/roster", headers=student).status_code == 403
+
+
+# --- holidays (decision 052) ---
+
+
+def test_no_session_on_a_holiday(client, clock, others, teacher, lesson):
+    others.holidays["2027-01-15"] = "Winter break"  # the test clock's day
+    response = open_session(client, lesson, bearer("teacher", teacher))
+    assert response.status_code == 409
+    body = response.json()
+    assert body["type"] == "holiday"
+    assert "Winter break" in body["detail"]
+    assert "curriculum-service/course-enrolments" not in others.calls  # stopped before the roster
+    assert client.get("/sessions").json()["total"] == 0
+
+
+def test_the_day_after_a_holiday_opens_as_usual(client, clock, others, teacher, lesson):
+    others.holidays["2027-01-14"] = "Yesterday's holiday"
+    assert open_session(client, lesson, bearer("teacher", teacher)).status_code == 201
+    assert "schedule-service/holidays" in others.calls
+
+
+def test_holidays_unreadable_is_503_and_stores_nothing(
+    client, others, teacher, lesson, monkeypatch
+):
+    real = others.handle
+
+    def holidays_fail(request):
+        if request.url.path == "/holidays":
+            return clients.httpx.Response(500)
+        return real(request)
+
+    monkeypatch.setattr(clients, "TRANSPORT", clients.httpx.MockTransport(holidays_fail))
+    response = open_session(client, lesson, bearer("teacher", teacher))
+    assert response.status_code == 503
+    assert client.get("/sessions").json()["total"] == 0

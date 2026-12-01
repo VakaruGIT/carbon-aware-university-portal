@@ -4,6 +4,7 @@ A check-in never calls another service."""
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import date
 
 import httpx
 
@@ -65,6 +66,21 @@ def get_class(class_id: uuid.UUID, token: str) -> ClassInfo:
         )
     except (ValueError, KeyError, TypeError, AttributeError):
         log.warning("schedule-service sent an unexpected class body")
+        raise unavailable() from None
+
+
+def holiday_on(day: date, token: str) -> str | None:
+    """The name of a holiday that covers `day`, from schedule-service (decision 052), or None.
+    Any odd answer -> 503, like the class lookup: no check-in on a day we cannot check."""
+    response = _get(config.schedule_service_url(), "/holidays", token, {"date": day.isoformat()})
+    if response.status_code != 200:
+        log.warning("schedule-service answered %s for holidays", response.status_code)
+        raise unavailable()
+    try:
+        items = response.json()["items"]
+        return str(items[0]["name"]) if items else None
+    except (ValueError, KeyError, TypeError, IndexError):
+        log.warning("schedule-service sent an unexpected holiday page")
         raise unavailable() from None
 
 

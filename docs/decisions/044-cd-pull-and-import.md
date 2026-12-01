@@ -42,8 +42,8 @@ it out with Helm.**
 - **What is not:** PostgreSQL, the monitoring stack, the seed Job, and every Secret. They stay with
   `make up` / `make postgres-up` and friends. A deploy that needs a missing Secret fails, and
   `--atomic` keeps the old release running.
-- **Check:** after the rollout, `make status`. All of it is `make release-all SHA=<sha>`. The run fails when a rollout fails; GitHub shows it
-  on the commit.
+- **One command:** all of it is `make release-all SHA=<sha>`. The run fails when a rollout fails;
+  GitHub shows it on the commit. `make status` shows the result.
 
 ## Why
 

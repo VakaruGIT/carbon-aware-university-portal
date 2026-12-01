@@ -90,7 +90,7 @@ def prompt(rows: list[Row], drafts: list[str]) -> list[dict]:
 
 # Groq's free tier limits tokens per minute (8 000 for our model): a second batch often gets a
 # 429. It is retried once, after the wait Groq asks for (retry-after, or the reset of the token
-# window). A night scan has time; a wait over a minute keeps the template instead.
+# window). A loop scan has time; a wait over a minute keeps the template instead.
 MAX_RETRY_WAIT = 60.0  # seconds
 SLEEP = time.sleep  # tests replace it
 
@@ -130,6 +130,8 @@ def ask_groq(items: list[dict]) -> dict[int, str]:
             {"role": "user", "content": json.dumps(items)},
         ],
     }
+    if effort := config.groq_reasoning_effort():
+        body["reasoning_effort"] = effort
     with httpx.Client(timeout=config.groq_timeout(), transport=TRANSPORT) as client:
         url = f"{config.groq_base_url()}/chat/completions"
         headers = {"Authorization": f"Bearer {config.groq_api_key()}"}
@@ -167,7 +169,10 @@ def explain(rows: list[Row], rewrite: Rewriter | None = None) -> list[Reason]:
         try:
             texts = rewrite(items)
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:
-            log.warning("LLM rewrite failed, template reasons kept: %s", error.__class__.__name__)
+            status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else ""
+            log.warning(
+                "LLM rewrite failed, template reasons kept: %s %s", error.__class__.__name__, status
+            )
             continue
         for n, text in texts.items():
             if type(n) is int and 1 <= n <= len(items):  # a rewriter is never trusted blindly

@@ -3,8 +3,9 @@
 RMO University Portal: a carbon-aware university portal (RMO University is fictional). Course
 project (AI Cloud Computing). UI look: [docs/design-system.md](docs/design-system.md).
 Kubernetes platform that moves workloads between 3 abstract regions based on live
-grid carbon intensity and electricity price. Business microservices (classes, QR
-attendance, sensor alarms, scheduling, anomaly detection) are added on top later.
+grid carbon intensity and electricity price. Business microservices run on top (people,
+curricula, timetable, QR attendance, AI anomaly detection); sensor alarms and timetable
+generation come later.
 
 **These rules are binding. Follow them strictly. If a request conflicts with a rule,
 say so and ask before breaking it.**
@@ -32,6 +33,7 @@ at a time.
 ## Where things are
 
 - Roadmap (big goal, steps, current step): [docs/roadmap.md](docs/roadmap.md)
+- Future work (not built yet): [docs/future-work.md](docs/future-work.md)
 - Tasks per person (Andrei, Dima): [TODO.md](TODO.md) — tick items when done
 - Spec (features, non-functional requirements): [docs/spec.md](docs/spec.md)
 - Use cases: [docs/use-cases.md](docs/use-cases.md)
@@ -53,11 +55,12 @@ at a time.
    service's tables. Talk through HTTP APIs or RabbitMQ.
 3. **Every service exposes** `GET /health` and `GET /metrics` (Prometheus format).
    Exception: web UIs (static nginx) expose `/health` only ([decision 022](docs/decisions/022-teacher-ui.md)).
-   OpenTelemetry tracing is added when the business services arrive.
+   Every Python service sends OpenTelemetry traces to Tempo through the shared `app/tracing.py`
+   ([decision 049](docs/decisions/049-opentelemetry-tracing-tempo.md)).
 4. **Critical services are never scaled down or moved away completely for carbon.**
    Critical = attendance, alarm (when they exist). They keep ≥1 replica in place.
-5. **Stateful components (databases, RabbitMQ) stay in their home region.** Only
-   stateless services are moved by the region-scheduler.
+5. **Stateful components (databases, RabbitMQ) stay on the platform node** (their home,
+   decisions 007 and 013). Only stateless services are moved by the region-scheduler.
 6. **The region-scheduler owns `nodeAffinity`** of Deployments labeled
    `carbon-aware: "true"`. Helm charts of those services must NOT set `affinity`.
 7. **Regions are abstract**: `west` (FR), `central` (DE), `south` (ES). Never
@@ -72,7 +75,8 @@ at a time.
 - Python 3.12, FastAPI, managed with **uv** (`pyproject.toml` + `uv.lock` per service).
   JS/React allowed for small UIs.
 - Lint/format: **ruff**. Tests: **pytest**.
-- One Dockerfile per service, non-root user, `python:3.12-slim` base.
+- One Dockerfile per service, non-root user, `python:3.12-slim` base (web UIs: Node build,
+  unprivileged nginx runtime, decision 022).
 - Kubernetes locally with **k3d**; everything deployed with **Helm** (own charts
   and third-party ones).
 - Messaging: **RabbitMQ** (not Kafka) when needed.

@@ -6,7 +6,7 @@ Roadmap step 13. Decisions: [013 — one Postgres, one database per service](../
 Spec: P5 in [spec.md](../../../docs/spec.md).
 
 The database for the portal services (auth-service, people-service, schedule-service,
-curriculum-service). It is
+curriculum-service, attendance-service, anomaly-service). It is
 **stateful, so it never moves**: it runs on the platform node and is not `carbon-aware`.
 
 ## What gets deployed (namespace `carbon-portal`)
@@ -33,6 +33,7 @@ namespace, and each service must read its own database password.
 | `schedule`   | `schedule`   | `postgres-schedule`   | schedule-service   |
 | `curriculum` | `curriculum` | `postgres-curriculum` | curriculum-service |
 | `attendance` | `attendance` | `postgres-attendance` | attendance-service |
+| `anomaly`    | `anomaly`    | `postgres-anomaly`    | anomaly-service    |
 
 The init Job runs, for every name in the list (details in the script, tested):
 
@@ -103,7 +104,7 @@ deploy/helm/postgres/
   templates/statefulset.yaml
   templates/service.yaml
   templates/init-job.yaml        hook Job + the SQL, built from the databases list
-Makefile                         postgres-up / postgres-down
+Makefile                         postgres-up
 deploy/tests/test_postgres.py    tests below
 ```
 

@@ -20,7 +20,7 @@ No cluster. Needs the `helm` binary (CI installs it; locally see the
 |                             | storage and size cap               | decision 014: 5Gi volume, `retentionSize` below it                                               |
 |                             | no password in the file            | rule 8: Grafana password only from a Secret                                                      |
 
-Step 9 adds the energy rules and the dashboard ([carbon-dashboard](../helm/carbon-dashboard/README.md)):
+Energy rules and the dashboard ([carbon-dashboard](../helm/carbon-dashboard/README.md)):
 
 | File                | Test                                  | What it protects                                                     |
 | ------------------- | ------------------------------------- | -------------------------------------------------------------------- |
@@ -38,7 +38,7 @@ Step 9 adds the energy rules and the dashboard ([carbon-dashboard](../helm/carbo
 `quay.io/prometheus/prometheus:v3.15.1` (same version as the cluster) through Docker. With
 neither, the test fails; it is never skipped. The first run pulls the image.
 
-Step 13 adds PostgreSQL ([postgres](../helm/postgres/README.md)):
+PostgreSQL ([postgres](../helm/postgres/README.md)):
 
 | File               | Test                                   | What it protects                                                         |
 | ------------------ | -------------------------------------- | ------------------------------------------------------------------------ |
@@ -51,7 +51,7 @@ Step 13 adds PostgreSQL ([postgres](../helm/postgres/README.md)):
 The PostgreSQL tests start a throwaway container from the image tag in the chart, so they
 need Docker (and pull the image once).
 
-Step 15 adds people-service ([README](../../services/people-service/README.md)) and the least-privilege checks:
+people-service ([README](../../services/people-service/README.md)) and the least-privilege checks:
 
 | File                     | Test                                                             | What it protects                                           |
 | ------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -64,6 +64,21 @@ Step 15 adds people-service ([README](../../services/people-service/README.md)) 
 |                          | no privilege escalation, capabilities dropped, non-root          | least privilege for every container of every chart         |
 |                          | no ClusterRole in any chart                                      | permissions stay inside the namespace                      |
 |                          | scheduler Role is exactly get / list / patch on Deployments      | spec N13                                                   |
+
+The other charts and tools:
+
+| File                         | What it protects                                                                    |
+| ---------------------------- | ----------------------------------------------------------------------------------- |
+| `test_auth_service.py`       | each auth-service pod gets only the Secrets it needs (decision 019)                 |
+| `test_schedule_service.py`   | schedule-service: carbon-aware, own database, migrations as a hook                  |
+| `test_curriculum_service.py` | curriculum-service: the same, plus the schedule-service address (decision 031)      |
+| `test_attendance_service.py` | anchor and carbon-aware Deployment, one Service, a PDB, the QR key (037, 038)       |
+| `test_anomaly_service.py`    | carbon-aware, own database, admin login as a mounted file, Groq key optional (042)  |
+| `test_gateway.py`            | only the listed routes are public, HTTPS only, admin routes on the admin host (025) |
+| `test_web_uis.py`            | the UI charts, the nginx config, and the UI copies staying equal (022, 025, 026)    |
+| `test_seed.py`               | `make seed`: generated data, idempotent runs, error handling, the chart (027, 030)  |
+| `test_cd.py`                 | CD and `make release` deploy CI's image, safely (decision 044)                      |
+| `test_demo_script.py`        | `make demo` finds logins that make the demo work                                    |
 
 New chart = it is picked up automatically (the tests walk `deploy/helm/*`).
 

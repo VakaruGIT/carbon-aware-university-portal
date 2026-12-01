@@ -353,3 +353,46 @@ def test_classes_of_several_courses_in_one_call(client, curriculum):
 def test_more_than_50_course_ids_are_refused(client):
     params = [("course_id", str(uuid.uuid4())) for _ in range(51)]
     assert_problem(client.get("/classes", params=params), 422, "validation_error")
+
+
+# --- a teacher writes only the classes of their own courses (decision 050) ---
+
+
+def teacher_headers(person_id: str | None) -> dict:
+    return {"Authorization": f"Bearer {make_token('teacher', person_id=person_id)}"}
+
+
+def test_teacher_creates_a_class_only_for_a_course_they_teach(raw_client, client, curriculum):
+    me = str(uuid.uuid4())
+    mine, other = curriculum.course(teacher=me), curriculum.course()
+    r = room(client)
+    headers = teacher_headers(me)
+    response = raw_client.post("/classes", json=class_body(mine, r["id"]), headers=headers)
+    assert response.status_code == 201, response.text
+    assert response.json()["teacher_id"] == me
+    refused = raw_client.post("/classes", json=class_body(other, r["id"]), headers=headers)
+    assert_problem(refused, 403, "forbidden")
+    assert client.get("/classes").json()["total"] == 1
+
+
+def test_teacher_without_a_person_id_owns_no_course(raw_client, client, curriculum):
+    course = curriculum.course(teacher=str(uuid.uuid4()))
+    body = class_body(course, room(client)["id"])
+    response = raw_client.post("/classes", json=body, headers=teacher_headers(None))
+    assert_problem(response, 403, "forbidden")
+
+
+def test_teacher_changes_only_own_classes_and_deletes_none(raw_client, client, curriculum):
+    me = str(uuid.uuid4())
+    r = room(client)
+    mine = make_class(client, curriculum.course(teacher=me), r["id"])
+    other = make_class(client, curriculum.course(), r["id"], weekday="tuesday")
+    headers = teacher_headers(me)
+    change = {"start_time": "12:00", "end_time": "14:00"}
+    response = raw_client.patch(f"/classes/{mine['id']}", json=change, headers=headers)
+    assert response.status_code == 200, response.text
+    refused = raw_client.patch(f"/classes/{other['id']}", json=change, headers=headers)
+    assert_problem(refused, 403, "forbidden")
+    assert client.get(f"/classes/{other['id']}").json()["start_time"] == "08:00"
+    assert_problem(raw_client.delete(f"/classes/{mine['id']}", headers=headers), 403, "forbidden")
+    assert client.delete(f"/classes/{mine['id']}").status_code == 204

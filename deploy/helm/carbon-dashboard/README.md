@@ -63,7 +63,7 @@ One dashboard `Carbon-aware portal`, fixed UID `carbon-portal`, data source Prom
 | Row         | Panels                                                                                                                                               | Answers                                   |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | Grid        | carbon (gCO2/kWh) per region · price (EUR/MWh) per region · score per region · best region now · data age and source (`live` / `cache` / `override`) | where is it clean and cheap, is it fresh  |
-| Placement   | pods per region over time (stacked) · table pod → node → region now                                                                                  | where do the workloads run, did they move |
+| Placement   | pods per region over time (stacked) · table pod → node → region now · moves per hour by target region · moves per Deployment in 24 h                 | where do the workloads run, did they move |
 | Energy      | power per region (W) · emissions per region (gCO2/h) · emissions per workload (gCO2/h) · total estimated gCO2/h                                      | what does it cost in CO2                  |
 | Attribution | text panel                                                                                                                                           | licence and "estimated" notice            |
 
@@ -73,18 +73,16 @@ Bundesnetzagentur | SMARD.de, CC BY 4.0` (CLAUDE.md rule 9) and the sentence
 - **Placement is derived from Kubernetes metrics** (`kube_pod_info` joined with
   `kube_node_labels`), not from the region-scheduler. So the dashboard works and shows moves
   made by hand today, and it needs no change when the scheduler arrives (step 6). The
-  scheduler's own metrics (`scheduler_workload_region`, `scheduler_moves_total`,
-  `scheduler_last_move_timestamp_seconds`, see decision 011 and the region-scheduler README)
-  could get a panel now that its chart has a `ServiceMonitor` — a one-panel follow-up, not
-  part of this step.
+  **moves** come from the scheduler itself: `scheduler_moves_total` (decision 011, region-scheduler
+  README) gives "Moves per hour, by target region" and "Moves in the last 24 h" (spec F8).
 - The dashboard is code: it is changed in the repo (`files/carbon-portal.json`), not by hand
   in the Grafana UI (decision 014). To edit it visually: change it in Grafana, export the
   JSON, replace the file, commit.
 
 **AI component row** (decision 042): the proof that the AI runs. Scans by trigger (green,
 deadline, manual), the last scan, rows scored and students flagged, who wrote the reasons (LLM or
-template), the carbon of the best region at the last scan with the 200 gCO2/kWh green line, and
-scans per hour. A text panel says how to read it. A test checks that every `anomaly_*` metric of
+template), the carbon of the region the last scan ran in with the 200 gCO2/kWh green line, scans
+per hour, and the energy and CO2 of the last scan (CodeCarbon, decision 047). A text panel says how to read it. A test checks that every `anomaly_*` metric of
 the row exists in the anomaly-service code.
 
 ## Why
@@ -130,7 +128,7 @@ deploy/helm/carbon-dashboard/
 deploy/tests/test_dashboard.py   dashboard tests
 deploy/tests/test_rules.py       rule tests (render + promtool)
 deploy/tests/promtool/rules_test.yaml   fake series for promtool
-Makefile                         dashboard-up / dashboard-down
+Makefile                         dashboard-up
 ```
 
 ## Tests

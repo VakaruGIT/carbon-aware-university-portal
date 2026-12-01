@@ -5,7 +5,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app import errors
+from app import errors, tracing
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
 from app.metrics import REQUESTS, UP
@@ -20,6 +20,7 @@ from app.routes import (
 )
 
 app = FastAPI(title="curriculum-service")
+tracing.setup(app, "curriculum-service")  # decision 049
 errors.install(app)
 app.include_router(programmes.router)
 app.include_router(subjects.router)

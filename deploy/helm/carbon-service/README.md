@@ -16,7 +16,7 @@ use.
 | Service           | `carbon-service` | stable address `http://carbon-service.carbon-portal:8000` (in-cluster only)                                                                    |
 | ServiceMonitor    | `carbon-service` | tells Prometheus to scrape `/metrics` (step 8); only created if the Prometheus Operator CRDs exist, so deploy again after `make monitoring-up` |
 
-Not in this chart (yet):
+Not in this chart:
 
 - **Ingress** — none. carbon-service is internal only, so the unauthenticated
   `/override` is not reachable from outside the cluster.
@@ -38,16 +38,19 @@ Not in this chart (yet):
 
 ## Values (`values.yaml`)
 
-| Value                       | Default          | Meaning                                                    |
-| --------------------------- | ---------------- | ---------------------------------------------------------- |
-| `image.repository`          | `carbon-service` | local image; CD sets `ghcr.io/dumitrulunic/carbon-service` |
-| `image.tag`                 | `dev`            | CD sets the commit SHA                                     |
-| `image.pullPolicy`          | `IfNotPresent`   | use the image imported into k3d, do not pull               |
-| `env.POLL_INTERVAL_SECONDS` | `900`            | passed to the service as environment variables             |
-| `env.POLL_STAGGER_SECONDS`  | `40`             |                                                            |
-| `env.CARBON_WEIGHT`         | `0.7`            |                                                            |
-| `env.PRICE_WEIGHT`          | `0.3`            |                                                            |
-| `resources`                 | see above        |                                                            |
+| Value                       | Default                        | Meaning                                                    |
+| --------------------------- | ------------------------------ | ---------------------------------------------------------- |
+| `image.repository`          | `carbon-service`               | local image; CD sets `ghcr.io/dumitrulunic/carbon-service` |
+| `image.tag`                 | `dev`                          | CD sets the commit SHA                                     |
+| `image.pullPolicy`          | `IfNotPresent`                 | use the image imported into k3d, do not pull               |
+| `env.POLL_INTERVAL_SECONDS` | `900`                          | passed to the service as environment variables             |
+| `env.POLL_STAGGER_SECONDS`  | `40`                           |                                                            |
+| `env.CARBON_WEIGHT`         | `0.7`                          |                                                            |
+| `env.PRICE_WEIGHT`          | `0.3`                          |                                                            |
+| `port`                      | `8000`                         | container and Service port                                 |
+| `nodeSelector`              | `role: platform`               | see above                                                  |
+| `tracing.endpoint`          | `http://tempo.monitoring:4318` | OpenTelemetry traces to Tempo (decision 049); empty: off   |
+| `resources`                 | see above                      |                                                            |
 
 No secrets: Energy-Charts needs no key.
 
@@ -60,6 +63,7 @@ deploy/helm/carbon-service/
   templates/
     deployment.yaml
     service.yaml
+    servicemonitor.yaml
 ```
 
 ## Commands (Makefile)
@@ -81,5 +85,4 @@ Prerequisites: a running cluster (`make cluster-up`), Docker, and **Helm**
   with live data.
 - Running `make deploy` again after a code change rolls out the new pod with no
   downtime.
-- `helm lint` passes. No automated tests: it is configuration, checked by the commands
-  above.
+- `helm lint` passes; `deploy/tests` checks placement, security and the ServiceMonitor guard.

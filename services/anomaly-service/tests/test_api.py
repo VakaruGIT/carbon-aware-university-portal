@@ -109,34 +109,34 @@ def test_a_second_scan_at_once_is_409(client, clock, data, monkeypatch):
     assert response.status_code == 409 and response.json()["type"] == "scan_running"
 
 
-# --- the night loop ---
+# --- the scan loop (decision 048) ---
 
 
-def test_loop_scans_once_per_night_when_green(client, clock, data, others):
-    clock.set(datetime(2026, 11, 21, 23, 0, tzinfo=UTC))
+def test_loop_scans_once_per_period_when_green_day_or_night(client, clock, data, others):
+    clock.set(datetime(2026, 11, 21, 13, 0, tzinfo=UTC))  # midday: green counts by day too
     assert scan.tick() == Trigger.GREEN
-    clock.set(datetime(2026, 11, 22, 2, 0, tzinfo=UTC))
-    assert scan.tick() is None  # already scanned tonight
-    clock.set(datetime(2026, 11, 22, 23, 0, tzinfo=UTC))
-    assert scan.tick() == Trigger.GREEN  # the next night
+    clock.set(datetime(2026, 11, 21, 17, 0, tzinfo=UTC))
+    assert scan.tick() is None  # same period (12-18)
+    clock.set(datetime(2026, 11, 21, 18, 10, tzinfo=UTC))
+    assert scan.tick() == Trigger.GREEN  # the next period
     assert [r["trigger"] for r in client.get("/runs").json()["items"]] == ["green", "green"]
 
 
-def test_loop_waits_on_a_dirty_night_then_meets_the_deadline(client, clock, data, others):
+def test_loop_waits_on_a_dirty_grid_then_meets_the_24_hour_deadline(client, clock, data, others):
+    clock.set(datetime(2026, 11, 21, 13, 0, tzinfo=UTC))
+    assert scan.tick() == Trigger.GREEN
     others.carbon = {"west": 420.0, "central": 500.0, "south": 450.0}
-    clock.set(datetime(2026, 11, 21, 23, 0, tzinfo=UTC))
-    assert scan.tick() is None
-    clock.set(datetime(2026, 11, 22, 5, 10, tzinfo=UTC))
-    assert scan.tick() == Trigger.DEADLINE
+    clock.set(datetime(2026, 11, 22, 7, 0, tzinfo=UTC))
+    assert scan.tick() is None  # dirty, 18 h since the last scan
+    clock.set(datetime(2026, 11, 22, 13, 10, tzinfo=UTC))
+    assert scan.tick() == Trigger.DEADLINE  # 24 h without a scan
     run = client.get("/runs").json()["items"][0]
     assert (run["trigger"], run["region"], run["carbon"]) == ("deadline", "west", 420.0)
 
 
-def test_loop_does_nothing_by_day_and_a_manual_scan_is_not_the_nights(client, clock, data):
-    clock.set(datetime(2026, 11, 21, 12, 0, tzinfo=UTC))
-    assert scan.tick() is None
+def test_a_manual_scan_does_not_use_up_the_period(client, clock, data):
+    clock.set(datetime(2026, 11, 21, 13, 0, tzinfo=UTC))
     client.post("/runs")
-    clock.set(datetime(2026, 11, 21, 23, 0, tzinfo=UTC))
     assert scan.tick() == Trigger.GREEN
 
 
@@ -174,12 +174,12 @@ def test_a_held_lock_makes_the_scan_busy_and_stores_nothing(client, clock, data)
     assert client.post("/runs").status_code == 201  # the lock is free again
 
 
-def test_a_night_scan_another_replica_just_did_is_skipped(client, clock, data):
-    night = datetime(2026, 11, 21, 22, 0, tzinfo=UTC)
+def test_a_period_scan_another_replica_just_did_is_skipped(client, clock, data):
+    period = datetime(2026, 11, 21, 18, 0, tzinfo=UTC)
     clock.set(datetime(2026, 11, 21, 23, 0, tzinfo=UTC))
-    scan.run_scan(Trigger.GREEN, None, 100.0, night_begin=night)
+    scan.run_scan(Trigger.GREEN, None, 100.0, period_begin=period)
     with pytest.raises(scan.ScanBusy):  # re-checked under the lock
-        scan.run_scan(Trigger.GREEN, None, 100.0, night_begin=night)
+        scan.run_scan(Trigger.GREEN, None, 100.0, period_begin=period)
     assert client.get("/runs").json()["total"] == 1
 
 
@@ -196,3 +196,37 @@ def test_a_failed_unlock_drops_the_connection(monkeypatch):
     lock = Broken()
     scan.release(lock)
     assert lock.invalidated  # PostgreSQL frees a dropped connection's locks
+
+
+# --- decision 047: CodeCarbon and the region the scan runs in ---
+
+
+def test_a_scan_stores_its_energy_and_co2_in_the_region_it_ran(
+    client, clock, data, others, fake_codecarbon
+):
+    others.runs_in = "south"  # not the best region (west)
+    run = client.post("/runs").json()
+    assert (run["region"], run["carbon"]) == ("south", 300.0)
+    assert run["energy_kwh"] == 0.002
+    assert run["emissions_g"] == 0.002 * 300.0
+    (tracker,) = fake_codecarbon
+    assert tracker.carbon == 300.0 and tracker.stopped  # our intensity, not CodeCarbon's
+
+
+def test_scheduler_down_keeps_the_best_region(client, clock, data, others):
+    others.down.add("region-scheduler")
+    run = client.post("/runs").json()
+    assert (run["region"], run["carbon"]) == ("west", 150.0)
+    assert run["emissions_g"] == 0.002 * 150.0
+
+
+def test_codecarbon_failing_never_stops_a_scan(client, clock, data, monkeypatch):
+    from app import energy
+
+    def broken(carbon):
+        raise RuntimeError("no sensors")
+
+    monkeypatch.setattr(energy, "start_tracker", broken)
+    response = client.post("/runs")
+    assert response.status_code == 201
+    assert (response.json()["energy_kwh"], response.json()["emissions_g"]) == (None, None)

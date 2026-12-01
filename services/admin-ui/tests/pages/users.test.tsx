@@ -229,3 +229,45 @@ test("the last admin cannot be deleted: the page says why", async () => {
   await userEvent.click(within(first).getByRole("button", { name: "Yes" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("The last admin cannot be deleted");
 });
+
+test("a cancelled password is not sent with a later edit", async () => {
+  const { bodies } = fakeGateway({});
+  show();
+  const table = await screen.findByRole("table");
+  const first = () => within(table).getAllByRole("row")[1];
+  await userEvent.click(within(first()).getByRole("button", { name: "Edit" }));
+  let form = screen.getByRole("form", { name: "Edit user.1@example.com" });
+  await userEvent.type(within(form).getByLabelText(/New password/), "typed-then-cancelled");
+  await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+  await userEvent.click(within(first()).getByRole("button", { name: "Edit" }));
+  form = screen.getByRole("form", { name: "Edit user.1@example.com" });
+  expect(within(form).getByLabelText(/New password/)).toHaveValue("");
+  await userEvent.selectOptions(within(form).getByLabelText("Role"), "teacher");
+  await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+  await screen.findByText("user.1@example.com changed.");
+  expect(bodies).toEqual([{ role: "teacher" }]);
+});
+
+test("your own login can be neither changed nor deleted here", async () => {
+  fakeGateway({ users: [{ ...row(1, "admin"), id: "a1", email: "admin@example.com" }, row(2)] });
+  show();
+  const table = await screen.findByRole("table");
+  const mine = within(table).getAllByRole("row")[1];
+  expect(within(mine).getByText("your login")).toBeInTheDocument();
+  expect(within(mine).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  expect(within(mine).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+});
+
+test("deleting the only login of the last page shows the page before", async () => {
+  const users = Array.from({ length: 51 }, (_, i) => row(i + 1));
+  fakeGateway({ users });
+  show();
+  await screen.findByRole("table");
+  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(await screen.findByText("51–51 of 51")).toBeInTheDocument();
+  const table = screen.getByRole("table");
+  const last = within(table).getAllByRole("row")[1];
+  await userEvent.click(within(last).getByRole("button", { name: "Delete" }));
+  await userEvent.click(within(last).getByRole("button", { name: "Yes" }));
+  expect(await screen.findByText("1–50 of 50")).toBeInTheDocument();
+});

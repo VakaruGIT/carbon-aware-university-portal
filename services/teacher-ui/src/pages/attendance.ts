@@ -2,6 +2,8 @@
 // Everything goes through the gateway as the logged-in teacher.
 import type { PageProps } from "../lib/pages";
 
+import { WEEKDAYS, type Weekday } from "./classes";
+
 type Api = PageProps["session"];
 
 interface Page<T> {
@@ -13,7 +15,7 @@ interface ClassRow {
   id: string;
   course_id: string;
   room_id: string;
-  weekday: string;
+  weekday: Weekday;
   start_time: string;
   end_time: string;
 }
@@ -21,7 +23,7 @@ interface ClassRow {
 export interface MyClass {
   id: string;
   subject: string; // "BCS-1-03 Databases"
-  weekday: string;
+  weekday: Weekday;
   start: string;
   end: string;
   room: string;
@@ -47,9 +49,7 @@ export interface Code {
 /** How often the screen refreshes; tests make the clock faster. */
 export const TIMING = { secondMs: 1000, countsMs: 5000 };
 
-const WEEK = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-
-export const dayName = (weekday: string) => weekday.charAt(0).toUpperCase() + weekday.slice(1);
+export const dayName = (weekday: Weekday) => weekday.charAt(0).toUpperCase() + weekday.slice(1);
 
 /** The teacher's weekly classes with subject and room, and which ones have an open session. */
 export async function loadClasses(api: Api, teacherId: string): Promise<MyClass[]> {
@@ -83,7 +83,8 @@ export async function loadClasses(api: Api, teacherId: string): Promise<MyClass[
       openSession: openOf.get(row.id) ?? null,
     }))
     .sort(
-      (a, b) => WEEK.indexOf(a.weekday) - WEEK.indexOf(b.weekday) || a.start.localeCompare(b.start),
+      (a, b) =>
+        WEEKDAYS.indexOf(a.weekday) - WEEKDAYS.indexOf(b.weekday) || a.start.localeCompare(b.start),
     );
 }
 

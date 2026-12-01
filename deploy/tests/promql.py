@@ -32,6 +32,8 @@ FUNCTIONS = {
     "clamp_min",
     "changes",
     "round",
+    "max_over_time",
+    "last_over_time",
     "abs",
 }
 

@@ -26,7 +26,7 @@ kubeApiServer:
 coreDns:
   enabled: false
 # The stock alert/recording rules and dashboards are for operating a cluster, not for
-# this project. Our own rules and dashboard arrive in step 9.
+# this project. Our own rules and dashboard are in deploy/helm/carbon-dashboard.
 defaultRules:
   create: false
 grafana:
@@ -55,7 +55,7 @@ grafana:
       - grafana.localhost
     path: /
 
-  # Step 9 ships its dashboard as a ConfigMap with this label; the sidecar loads it.
+  # carbon-dashboard ships its dashboard as a ConfigMap with this label; the sidecar loads it.
   sidecar:
     resources:
       requests:
@@ -71,6 +71,14 @@ grafana:
     datasources:
       alertmanager:
         enabled: false # Alertmanager is not installed; the datasource would be a dead entry
+
+  # Traces of the services (decision 049): Tempo, installed next to this stack by monitoring-up.
+  additionalDataSources:
+    - name: Tempo
+      uid: tempo
+      type: tempo
+      access: proxy
+      url: http://tempo.monitoring:3200
 
 prometheus:
   prometheusSpec:

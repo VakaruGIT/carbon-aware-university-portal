@@ -5,15 +5,17 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app import classes, errors, rooms
+from app import classes, errors, holidays, rooms, tracing
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
 from app.metrics import REQUESTS, UP
 
 app = FastAPI(title="schedule-service")
+tracing.setup(app, "schedule-service")  # decision 049
 errors.install(app)
 app.include_router(rooms.router)
 app.include_router(classes.router)
+app.include_router(holidays.router)  # decision 052
 
 
 @app.middleware("http")

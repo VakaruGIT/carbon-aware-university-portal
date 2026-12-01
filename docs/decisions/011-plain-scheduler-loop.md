@@ -1,6 +1,6 @@
 # 011. Plain Python scheduler loop, no CRD/KEDA yet
 
-- Status: Accepted
+- Status: Accepted; the global policy is changed by [045](045-move-classes-and-staggered-moves.md) (move classes, waves)
 - Date: 2026-10-20
 
 ## Context

@@ -1,6 +1,7 @@
 {{- /* Runs before every install/upgrade, before the new pods start: creates or changes the
-       tables (Alembic); test data comes only from make seed (decision 030). If it fails, Helm stops the release and the
-       old pods keep running. Why a Job and not "migrate at start-up": docs/decisions/018-data-access-sqlalchemy-alembic.md */}}
+       tables (Alembic); test data comes only from make seed (decision 030). If it fails, Helm
+       stops the release and the old pods keep running. Why a Job and not "migrate at
+       start-up": docs/decisions/018-data-access-sqlalchemy-alembic.md */}}
 apiVersion: batch/v1
 kind: Job
 metadata:

@@ -9,6 +9,12 @@ export const DEMO: DemoStep[] = [
     text: "Your classes this week, read from three services in one view.",
   },
   {
+    path: "/timetable",
+    target: '[data-demo="holiday"]',
+    title: "A holiday",
+    text: "Days the admin sets as holidays show here, without classes.",
+  },
+  {
     path: "/courses",
     target: "main table",
     title: "Your courses",

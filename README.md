@@ -6,7 +6,7 @@ Computing.
 A Kubernetes platform moves the portal's services to whichever of three European regions has the
 cleanest and cheapest electricity right now, using live grid data. On top of it run the portal's
 microservices: people, curricula, timetable, QR attendance, and an AI component that warns teachers
-about unusual attendance (planned).
+about unusual attendance.
 
 | Region  | Grid    |
 | ------- | ------- |
@@ -22,7 +22,8 @@ about unusual attendance (planned).
 - [Use cases](docs/use-cases.md): the six that shape the architecture
 - [Diagrams](docs/diagrams/README.md): use cases, activities, components, deployment
 - [Decisions](docs/decisions/README.md): why we built it this way
-- [Roadmap](docs/roadmap.md): steps and status · [Setup](docs/setup.md): run it locally ·
+- [Roadmap](docs/roadmap.md): steps and status · [Future work](docs/future-work.md): not built yet
+- [Setup](docs/setup.md): run it locally ·
   [Design system](docs/design-system.md): look and logo
 
 ## Run it
@@ -37,4 +38,4 @@ Engineer)
 
 ---
 
-Data: Energy-Charts.info (Fraunhofer ISE); prices: Bundesnetzagentur | SMARD.de; CC BY 4.0.
+Data: Energy-Charts.info (Fraunhofer ISE), prices: Bundesnetzagentur | SMARD.de, CC BY 4.0.

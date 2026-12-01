@@ -1,6 +1,6 @@
 # 024. Shared JWT check: `auth.py` in people-service and class-service
 
-- Status: Accepted
+- Status: Accepted; student reads changed by [036](036-students-read-own-data.md), class-service parts by [030](030-one-seed.md) and [032](032-schedule-on-courses.md), background-job login added by [042](042-anomaly-service.md), people and schedule writes narrowed by [050](050-teachers-write-own-classes.md)
 - Date: 2026-10-27
 
 ## Context

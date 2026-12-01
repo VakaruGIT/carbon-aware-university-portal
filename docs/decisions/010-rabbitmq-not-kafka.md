@@ -1,6 +1,6 @@
 # 010. RabbitMQ instead of Kafka
 
-- Status: Accepted
+- Status: Accepted; not in use: the AI scan reads over HTTP ([042](042-anomaly-service.md))
 - Date: 2026-10-20
 
 ## Context

@@ -5,13 +5,14 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app import check_ins, config, errors, history, sessions
+from app import check_ins, config, errors, history, sessions, tracing
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
 from app.metrics import REQUESTS, UP
 
 config.qr_key()  # refuse to start without a usable key (decision 038)
 app = FastAPI(title="attendance-service")
+tracing.setup(app, "attendance-service")  # decision 049
 errors.install(app)
 app.include_router(sessions.router)
 app.include_router(check_ins.router)

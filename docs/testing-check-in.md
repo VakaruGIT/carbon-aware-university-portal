@@ -1,7 +1,7 @@
 # Testing the QR check-in
 
 How to check attendance end to end (decisions 038–040): automated tests, one laptop, a real
-phone, and the API alone. Steps 1–3 need no cluster.
+phone, and the API alone. Section 1 needs no cluster.
 
 ## 1. Automated tests (no cluster)
 
@@ -75,8 +75,7 @@ phone cannot:
 - **The Wi-Fi isolates devices** (eduroam does): use the phone's hotspot, connect the laptop to it
   and run `make phone` again, because the laptop's IP address changes.
 
-Last run: Linux laptop and a real phone, 2026-11-07, sections 3–5 passed. Not tried live yet:
-logout across tabs and section 6.
+Sections 3–6 pass with a real phone. Logout across tabs is not checked live.
 
 ## 5. The API alone (no browser)
 

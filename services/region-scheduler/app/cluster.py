@@ -8,10 +8,11 @@ from dataclasses import dataclass
 
 from kubernetes import client, config
 
-from app.decide import Region
+from app.decide import MoveClass, Region
 
 CARBON_AWARE_SELECTOR = "carbon-aware=true"
 REGION_LABEL = "region"
+CLASS_LABEL = "carbon-aware/class"  # decision 045; no label = standard
 MOVED_AT = "carbon-portal/moved-at"  # unix seconds of the last move
 MOVED_FROM = "carbon-portal/moved-from"  # region before the last move
 
@@ -21,6 +22,22 @@ class Workload:
     name: str
     region: Region | None  # region it is pinned to (None = not placed yet)
     last_move: float | None  # unix seconds (None = never moved)
+    move_class: MoveClass = MoveClass.STANDARD
+    rolling: bool = False  # a rollout is still running (decision 045: the next wave waits)
+
+
+def is_rolling(deployment: dict) -> bool:
+    """True while Kubernetes has not finished rolling out the current spec."""
+    meta = deployment.get("metadata") or {}
+    status = deployment.get("status") or {}
+    wanted = (deployment.get("spec") or {}).get("replicas", 1)
+    if status.get("observedGeneration", 0) < meta.get("generation", 0):
+        return True  # the controller has not seen the last patch yet
+    return (
+        (status.get("updatedReplicas") or 0) < wanted
+        or (status.get("availableReplicas") or 0) < wanted
+        or (status.get("replicas") or 0) > wanted  # old pods still terminating
+    )
 
 
 def parse_workload(deployment: dict) -> Workload:
@@ -53,7 +70,17 @@ def parse_workload(deployment: dict) -> Workload:
     except (KeyError, ValueError):
         last_move = None
 
-    return Workload(name=meta["name"], region=region, last_move=last_move)
+    labels = meta.get("labels") or {}
+    raw_class = labels.get(CLASS_LABEL, MoveClass.STANDARD)
+    move_class = MoveClass(raw_class) if raw_class in MoveClass else MoveClass.STANDARD
+
+    return Workload(
+        name=meta["name"],
+        region=region,
+        last_move=last_move,
+        move_class=move_class,
+        rolling=is_rolling(deployment),
+    )
 
 
 def build_move_patch(target: Region, current: Region | None, now: float) -> dict:

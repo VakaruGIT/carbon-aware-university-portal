@@ -1,21 +1,21 @@
 # student-ui
 
-Roadmap step 19. Decisions: [026 — Student UI](../../docs/decisions/026-student-ui.md),
+Roadmap steps 19, 29, 30, 34 and 55. Decisions: [026 — Student UI](../../docs/decisions/026-student-ui.md),
 [022 — Teacher UI](../../docs/decisions/022-teacher-ui.md) (same stack and rules),
 [025 — gateway](../../docs/decisions/025-gateway.md),
 [019 — auth-service](../../docs/decisions/019-auth-service-jwt.md).
 Spec: P4 in [spec.md](../../docs/spec.md).
 
 The **web UI for students** of RMO University: log in, then **Timetable**, **My courses**, **My
-programme** and **Profile** ([decision 035](../../docs/decisions/035-student-pages.md), roadmap
-step 29), log out. Look: [design system](../../docs/design-system.md).
+programme**, **Profile** ([decision 035](../../docs/decisions/035-student-pages.md)) and
+**Check-in** ([decision 040](../../docs/decisions/040-student-check-in-page.md)), log out. Look: [design system](../../docs/design-system.md).
 
-| Page         | Path                                                           | Data (through the gateway)                                                                              |
-| ------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Timetable    | `/timetable` (`?week=2026-11-09`, `?view=month&month=2026-11`) | overview (curriculum), classes of its courses (schedule), rooms, teacher names; dates from the semester |
-| My courses   | `/courses`                                                     | the same, as a table with ECTS and sessions                                                             |
-| My programme | `/programme`                                                   | overview, `GET /api/curriculum/subjects?programme_id=`                                                  |
-| Profile      | `/profile`                                                     | `GET /api/people/students/{id}`, overview                                                               |
+| Page         | Path                                                           | Data (through the gateway)                                                                                                                                       |
+| ------------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Timetable    | `/timetable` (`?week=2026-11-09`, `?view=month&month=2026-11`) | overview (curriculum), classes of its courses (schedule), rooms, teacher names, holidays (052); dates from the semester; a holiday shows its name and no classes |
+| My courses   | `/courses`                                                     | the same, as a table with ECTS and sessions                                                                                                                      |
+| My programme | `/programme`                                                   | overview, `GET /api/curriculum/subjects?programme_id=`                                                                                                           |
+| Profile      | `/profile`                                                     | `GET /api/people/students/{id}`, overview                                                                                                                        |
 
 About 5 calls in total; no service asks another one when reading.
 
@@ -33,7 +33,10 @@ Screens, login flow, token handling, nginx, security headers and the Vitest test
 in the teacher-ui README; read them there. A static React app served by nginx: stateless,
 **carbon-aware**, moved between regions by the region-scheduler, 2 replicas.
 
-> Status: step 29 done. Live-tested on Windows 11 in Chrome on 2026-11-05 through the gateway: a seed student sees 12 sessions in the timetable, 6 courses with 30 ECTS, the BCS curriculum with semester 1 marked, the profile; 4 data calls, all `200`; phone layout as a list. Earlier (step 19): HTTPS, hidden routes `404`, region move with 0 of 2973 requests failed. Linux and macOS untested.
+> Status: done. Live-tested in Chrome through the gateway: a seed student sees 12 sessions in the
+> timetable, 6 courses with 30 ECTS, the BCS curriculum with semester 1 marked, the profile and a
+> holiday; the data calls all `200`; phone layout as a list; HTTPS, hidden routes `404`, a region
+> move with no failed request.
 
 ## Check-in (step 34)
 
@@ -52,7 +55,7 @@ check-in with the token in `localStorage`, every refusal message, StrictMode, no
 
 - **Something every UI shares** (refresh, retry, a page, nginx, a dependency): change it in
   `teacher-ui` **and** here, the same way. `deploy/tests/test_web_uis.py` fails CI when a file
-  differs (except `src/portal.ts`; in `package.json` and `package-lock.json` only the name and
+  differs (except the per-UI paths below; in `package.json` and `package-lock.json` only the name and
   description may differ). For a dependency: `npm install <pkg>@<version>` in both folders.
 - **Something only for students** (decision 035): `src/portal.ts`, `src/nav.ts` (tabs and
   routes), `src/pages/` and `tests/pages/`. Only these paths may differ from teacher-ui.
@@ -91,9 +94,8 @@ four auth routes to a port-forwarded auth-service, `vite.config.ts`).
 
 - **Why a copy and not a shared package?** Decision 026: a shared npm package changes the
   Dockerfiles and CI (each UI folder is built on its own, decision 023). The copy works today; the
-  equality test keeps the copies the same. Revisit after the Admin UI.
-- **Why one `portal.ts`?** The difference between two UIs is one short file, easy to review and
-  easy to copy for the Admin UI.
+  equality test keeps the copies the same. The Admin UI is the third copy.
+- **Why one `portal.ts`?** The difference between the UIs is one short file, easy to review.
 
 ## Tests
 
@@ -105,7 +107,7 @@ four auth routes to a port-forwarded auth-service, `vite.config.ts`).
 | timetable           | this week with dates (Mon 2 Nov …), today marked, each session in its day and slot; default page `/timetable`                                                              |
 | weeks               | Next / Previous / This week, the week in the URL; stops at the first and last week; days before the start have no classes; outside the semester it opens on the first week |
 | month               | a month calendar with the sessions per day, the month in the URL; a day opens its week; stops at the semester's months                                                     |
-| own data, few calls | only the logged-in student's overview; classes and teachers asked with all ids in one call; 4 data calls                                                                   |
+| own data, few calls | only the logged-in student's overview; classes and teachers asked with all ids in one call; 5 data calls (with holidays)                                                   |
 | my courses          | ECTS, teacher, sessions per course; total ECTS                                                                                                                             |
 | my programme        | every semester number, the current one marked                                                                                                                              |
 | profile             | name, group, programme                                                                                                                                                     |
@@ -117,19 +119,19 @@ four auth routes to a port-forwarded auth-service, `vite.config.ts`).
 
 1. `make deploy SERVICE=student-ui`: 2 pods `Ready`; `https://student.localhost:8443` shows the
    login page; `http://student.localhost:8080` redirects there.
-2. A student account logs in and sees "Logged in as …"; a teacher account is refused; a reload
+2. A student account logs in and sees its timetable; a teacher account is refused; a reload
    keeps the login; "Log out" returns to the login page.
 3. Region move: a request loop against the UI shows 0 failed requests.
 
 ## Trade-offs
 
 - Two (later three) copies of the same code; a fix is made in each.
-- The refresh token is readable by any script in the page (`sessionStorage`), as in the
+- The refresh token is readable by any script in the page (`localStorage`), as in the
   teacher-ui.
 
 ## Demo mode
 
-**Enter demo** in the top bar starts a short guided tour for the presentation: the timetable, the courses, and the QR check-in. Each
+[Decision 053](../../docs/decisions/053-guided-demo-tours.md). **Enter demo** in the top bar starts a short guided tour for the presentation: the timetable, a holiday in it, the courses, and the QR check-in. Each
 **Next** opens a page and highlights one part with a small box; **Exit demo** or Esc ends it. The
 tour is shared by the three UIs (`src/components/DemoTour.tsx`); the steps of this UI are in
 `src/pages/demo.ts`. See also [demo mode](../demo/README.md).

@@ -1,6 +1,6 @@
 # 043. Admin UI: the third copy, with a Users page on its own host
 
-- Status: Accepted; list and create only: superseded by [046](046-admin-edits-users.md)
+- Status: Accepted; list and create only: superseded by [046](046-admin-edits-users.md); People tab added by [051](051-admin-manages-people.md)
 - Date: 2026-11-21
 
 ## Context

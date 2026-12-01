@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, generate_latest
 
-from app import load
+from app import load, tracing
 from app.api import router as showcase_router
 
 CPU_LOAD = float(os.getenv("CPU_LOAD", "0.1"))
@@ -38,6 +38,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="demo", lifespan=lifespan)
+tracing.setup(app, "demo")  # decision 049
 app.include_router(showcase_router)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

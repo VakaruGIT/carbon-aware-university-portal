@@ -1,6 +1,6 @@
 # 013. One Postgres container, one database per service
 
-- Status: Accepted
+- Status: Accepted; the `classes` database is renamed `schedule` by [029](029-schedule-service.md)
 - Date: 2026-10-20
 
 ## Context

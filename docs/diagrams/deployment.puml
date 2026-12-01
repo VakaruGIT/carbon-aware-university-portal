@@ -22,7 +22,7 @@ rectangle "Users reach the portal" {
       component "<color:#7A1F3D><&people{scale=1.5}></color> Portal services, UIs, demo" as A_PORTAL <<carbon-aware>>
     }
     node "<color:#7A1F3D><&cog{scale=1.5}></color> platform node" as A_P {
-      component "<color:#7A1F3D><&dashboard{scale=1.5}></color> Prometheus + Grafana" as A_GRAF
+      component "<color:#7A1F3D><&dashboard{scale=1.5}></color> Prometheus, Grafana, Tempo" as A_GRAF
     }
   }
   A_BR -down- A_LB : HTTPS
@@ -40,7 +40,7 @@ rectangle "Workloads move, data stays" {
     }
     node "<color:#7A1F3D><&map-marker{scale=1.5}></color> south\nregion=south" as B_S
     node "<color:#7A1F3D><&cog{scale=1.5}></color> platform node\nrole=platform" as B_P {
-      component "<color:#7A1F3D><&dashboard{scale=1.5}></color> Prometheus + Grafana" as B_MON
+      component "<color:#7A1F3D><&dashboard{scale=1.5}></color> Prometheus, Grafana, Tempo" as B_MON
       component "<color:#7A1F3D><&transfer{scale=1.5}></color> region-scheduler" as B_RS
       database "<color:#7A1F3D><&hard-drive{scale=1.5}></color> PostgreSQL" as B_PG
       component "<color:#7A1F3D><&bolt{scale=1.5}></color> carbon-service" as B_CS

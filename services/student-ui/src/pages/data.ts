@@ -1,5 +1,6 @@
 // Data of the student pages (decision 035): one combined read per owning service, about 5 calls,
 // all through the gateway as the logged-in student.
+import type { Holiday } from "./calendar";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "../auth/api";
@@ -56,6 +57,7 @@ export interface Lesson {
 export interface Week {
   overview: Overview;
   lessons: Lesson[];
+  holidays: Holiday[]; // decision 052
   teacherOf: Record<string, string>; // course id -> teacher name
 }
 
@@ -86,15 +88,16 @@ export async function loadWeek(api: Api, studentId: string): Promise<Week> {
   const data = await overview(api, studentId);
   const courseIds = data.courses.map((c) => c.id);
   if (courseIds.length === 0) {
-    return { overview: data, lessons: [], teacherOf: {} };
+    return { overview: data, lessons: [], teacherOf: {}, holidays: [] };
   }
   const teacherIds = [...new Set(data.courses.map((c) => c.teacher_id))];
-  const [classes, rooms, teachers] = await Promise.all([
+  const [classes, rooms, teachers, holidays] = await Promise.all([
     api.getJson<Page<ClassRow>>(`/api/schedule/classes?${ids("course_id", courseIds)}&limit=200`),
     api.getJson<Page<{ id: string; name: string }>>("/api/schedule/rooms?limit=200"),
     api.getJson<Page<{ id: string; name: string }>>(
       `/api/people/teachers?${ids("id", teacherIds)}&limit=50`,
     ),
+    api.getJson<Page<Holiday>>("/api/schedule/holidays?limit=200"),
   ]);
   const roomName = new Map(rooms.items.map((r) => [r.id, r.name]));
   const teacherName = new Map(teachers.items.map((t) => [t.id, t.name]));
@@ -114,7 +117,7 @@ export async function loadWeek(api: Api, studentId: string): Promise<Week> {
       teacher: teacherOf[row.course_id],
     }))
     .sort((a, b) => dayIndex(a.weekday) - dayIndex(b.weekday) || a.start.localeCompare(b.start));
-  return { overview: data, lessons, teacherOf };
+  return { overview: data, lessons, teacherOf, holidays: holidays.items };
 }
 
 export function dayIndex(weekday: string): number {

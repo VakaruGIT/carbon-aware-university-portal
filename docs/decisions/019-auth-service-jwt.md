@@ -1,6 +1,6 @@
 # 019. auth-service: RS256 JWT access tokens, stored refresh tokens, argon2id
 
-- Status: Accepted
+- Status: Accepted; the login rate limit is added by [025](025-gateway.md); `make passwords` prints the admin password
 - Date: 2026-10-26
 
 ## Context
@@ -62,7 +62,7 @@ Alembic, tests on a real PostgreSQL), like people-service.
   which e-mails have accounts.
 - **First admin:** `make auth-up` creates the Secret `auth-admin` (e-mail and a random
   password). The migration hook Job creates that admin if no admin exists yet.
-  `make auth-admin-password` prints the password.
+  `make passwords` prints the password.
 
 ### Routes
 

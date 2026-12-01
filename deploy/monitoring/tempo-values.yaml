@@ -1,0 +1,30 @@
+# Grafana Tempo, single binary (decision 049): the traces of every Python service.
+# Installed by `make monitoring-up` into the monitoring namespace, chart grafana/tempo (pinned in
+# the Makefile, TEMPO_VERSION). Docs: deploy/monitoring/README.md.
+
+tempo:
+  reportingEnabled: false # no usage data to Grafana Labs
+  memBallastSizeMbs: 64 # the default 1024 MB is meant for big clusters
+  retention: 24h # enough to look at a demo or a test run
+  receivers:
+    otlp: # the services send OTLP/HTTP to :4318; gRPC :4317 for other tools
+      protocols:
+        grpc:
+          endpoint: "0.0.0.0:4317"
+        http:
+          endpoint: "0.0.0.0:4318"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+# Monitoring never moves with the regions (decision 007).
+nodeSelector:
+  role: platform
+
+persistence:
+  enabled: true
+  storageClassName: local-path # k3s default
+  size: 2Gi

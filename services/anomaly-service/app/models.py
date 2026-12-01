@@ -16,7 +16,7 @@ class Base(DeclarativeBase):
 
 
 class Run(Base):
-    """One scan: when, where the grid was greenest, why it ran, how much it found."""
+    """One scan: when, where it ran, why it ran, how much it found and what it cost."""
 
     __tablename__ = "runs"
     __table_args__ = (Index("ix_runs_started_at", "started_at"),)
@@ -27,10 +27,13 @@ class Run(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     trigger: Mapped[Trigger] = mapped_column(String(20))
-    region: Mapped[Region | None] = mapped_column(String(20))  # best region at scan time
+    # Region the scan ran in (decision 047; the best region when the scheduler did not answer)
+    region: Mapped[Region | None] = mapped_column(String(20))
     carbon: Mapped[float | None] = mapped_column(Float)  # its gCO2/kWh
     rows_scored: Mapped[int] = mapped_column(Integer)
     flagged: Mapped[int] = mapped_column(Integer)
+    energy_kwh: Mapped[float | None] = mapped_column(Float)  # CodeCarbon (decision 047)
+    emissions_g: Mapped[float | None] = mapped_column(Float)  # energy_kwh x carbon
 
 
 class Flag(Base):

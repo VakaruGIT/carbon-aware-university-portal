@@ -1,6 +1,7 @@
 # 015. PostgreSQL: our own small chart on the official image
 
-- Status: Accepted
+- Status: Accepted; every later service got its database the same way: today `auth`, `people`,
+  `schedule`, `curriculum`, `attendance`, `anomaly`
 - Date: 2026-10-26
 
 ## Context

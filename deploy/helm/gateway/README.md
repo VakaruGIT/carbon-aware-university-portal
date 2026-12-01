@@ -33,9 +33,10 @@ people-service  GET /students
 | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ------------------ |
 | `/api/auth/login`, `/refresh`, `/logout`, `/me`                                                                                                        | `/login`, …          | auth-service       |
 | `/api/people/students[/…]`, `/api/people/teachers…`                                                                                                    | `/students[/…]`, …   | people-service     |
-| `/api/schedule/classes[/…]`, `/api/schedule/rooms…`                                                                                                    | `/classes[/…]`, …    | schedule-service   |
+| `/api/schedule/classes[/…]`, `/rooms…`, `/holidays…`                                                                                                   | `/classes[/…]`, …    | schedule-service   |
 | `/api/curriculum/programmes[/…]`, `/subjects…`, `/semesters…`, `/courses…`, `/programme-enrolments…`, `/course-enrolments…`, `/students/{id}/overview` | `/programmes[/…]`, … | curriculum-service |
 | `/api/attendance/sessions[/…]`, `/api/attendance/check-ins…` (decision 038)                                                                            | `/sessions[/…]`, …   | attendance-service |
+| `/api/anomaly/warnings`, `/api/anomaly/runs` (decision 042)                                                                                            | `/warnings`, `/runs` | anomaly-service    |
 
 Everything else is **not routed**. `/health`, `/ready`, `/metrics`, `/docs`, `/openapi.json` and
 `/.well-known/jwks.json` of every service stay inside the cluster. An unknown `/api/…` path
@@ -95,7 +96,3 @@ curl -sk -o /dev/null -w "%{http_code}\n" $R https://$H:8443/api/people/metrics 
   limits `/login` without slowing down normal API calls.
 - **Why no HSTS?** It would make the browser refuse plain HTTP for `*.localhost` for months, for
   every local project on the PC.
-
-## Checked on
-
-Windows 11 (Docker Desktop + Git Bash). Linux and macOS: untested.

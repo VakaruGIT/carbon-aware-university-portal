@@ -119,7 +119,7 @@ def tour_steps(current: Region | None) -> list[dict]:
         (Highlight.SCORES, Scenario.LIVE, "Live grid data",
          "Live carbon and price for 3 regions. Lower score is better."),
         (Highlight.MAP, Scenario(f"{a}-clean"), f"{a.title()} gets clean power",
-         f"{a.title()} is now cleanest. The services move there within a minute."),
+         f"{a.title()} is now cleanest. Waves: batch work first, login and attendance last."),
         (Highlight.DECISION, Scenario.CLOSE_CALL, "A close call",
          "Another region is only a bit better. No move: no flapping."),
         (Highlight.MAP, Scenario(f"{b}-clean"), f"{b.title()} gets clean power",

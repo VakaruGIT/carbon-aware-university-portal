@@ -5,12 +5,13 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app import errors, students, teachers
+from app import errors, students, teachers, tracing
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
 from app.metrics import REQUESTS, UP
 
 app = FastAPI(title="people-service")
+tracing.setup(app, "people-service")  # decision 049
 errors.install(app)
 app.include_router(students.router)
 app.include_router(teachers.router)

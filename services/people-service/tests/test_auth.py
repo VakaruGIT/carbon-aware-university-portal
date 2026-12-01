@@ -66,14 +66,20 @@ def test_student_reads_but_cannot_write(raw_client):
     assert response.json()["type"] == "forbidden"
 
 
-@pytest.mark.parametrize("role", ["teacher", "admin"])
-def test_teacher_and_admin_write(raw_client, role):
-    headers = bearer(make_token(role))
-    created = raw_client.post("/teachers", json=NEW_TEACHER, headers=headers)
+def test_only_an_admin_writes_people(raw_client):
+    """Decision 050: a teacher reads students and teachers but changes none of them."""
+    admin, teacher = bearer(make_token("admin")), bearer(make_token("teacher"))
+    assert raw_client.post("/teachers", json=NEW_TEACHER, headers=teacher).status_code == 403
+    created = raw_client.post("/teachers", json=NEW_TEACHER, headers=admin)
     assert created.status_code == 201
     url = f"/teachers/{created.json()['id']}"
-    assert raw_client.patch(url, json={"department": "Math"}, headers=headers).status_code == 200
-    assert raw_client.delete(url, headers=headers).status_code == 204
+    me = bearer(make_token("teacher", person_id=created.json()["id"]))  # not even the own record
+    assert raw_client.patch(url, json={"department": "Math"}, headers=me).status_code == 403
+    assert raw_client.delete(url, headers=teacher).status_code == 403
+    student = {"name": "A", "email": "a@x.org", "group": "A1"}
+    assert raw_client.post("/students", json=student, headers=teacher).status_code == 403
+    assert raw_client.patch(url, json={"department": "Math"}, headers=admin).status_code == 200
+    assert raw_client.delete(url, headers=admin).status_code == 204
 
 
 def test_student_cannot_change_or_delete(raw_client, client):

@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException, Response
 from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 from pydantic import BaseModel
 
+from app import tracing
 from app.energy_fetch import EnergyChartsClient
 from app.metrics import RegionCollector
 from app.store import Region, Store
@@ -54,6 +55,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="carbon-service", lifespan=lifespan)
+tracing.setup(app, "carbon-service")  # decision 049
 
 
 class RegionValues(BaseModel):

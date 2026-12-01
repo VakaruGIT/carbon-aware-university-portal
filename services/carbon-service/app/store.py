@@ -16,6 +16,7 @@ from app.energy_fetch import (
     RateLimitedError,
     current_price,
 )
+from app.metrics import Source
 from app.scoring import best_region, score_regions
 
 ATTRIBUTION = (
@@ -99,11 +100,16 @@ class Store:
             for name, reading in self._readings.items():
                 if name in self._override:
                     forced = self._override[name]
-                    rows[name] = (forced["carbon_gco2_kwh"], forced["price_eur_mwh"], "override", 0)
+                    rows[name] = (
+                        forced["carbon_gco2_kwh"],
+                        forced["price_eur_mwh"],
+                        Source.OVERRIDE,
+                        0,
+                    )
                 elif reading.fetched_at is None:
                     rows[name] = (None, None, None, None)
                 else:
-                    source = "live" if reading.last_ok else "cache"
+                    source = Source.LIVE if reading.last_ok else Source.CACHE
                     age = now - reading.fetched_at
                     rows[name] = (reading.carbon, reading.price, source, age)
 

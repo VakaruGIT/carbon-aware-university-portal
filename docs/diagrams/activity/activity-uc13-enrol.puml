@@ -10,10 +10,13 @@ start
 if (Logged in as admin?) then (no)
   :<color:#C2261F><&x{scale=1.5}></color> Refuse;
   stop
+elseif (Course exists?) then (no)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse;
+  stop
 elseif (Student enrolled\nin a programme?) then (no)
   :<color:#C2261F><&x{scale=1.5}></color> Refuse;
   stop
-elseif (Course in that programme\nand current semester?) then (no)
+elseif (Course in that programme and\nthe student's semester number?) then (no)
   :<color:#C2261F><&x{scale=1.5}></color> Refuse;
   stop
 elseif (Already enrolled?) then (yes)

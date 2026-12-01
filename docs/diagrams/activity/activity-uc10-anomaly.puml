@@ -4,17 +4,28 @@ title UC10 — Get warned about unusual attendance (AI)
 
 |<color:#7A1F3D><&timer{scale=1.5}></color> Timer|
 start
-:Night comes;
+:A new period of 6 h,\nor 24 h without a scan;
 |<color:#7A1F3D><&lightbulb{scale=1.5}></color> anomaly-service|
 repeat
   :Check the region scores;
-repeat while (Green enough, before the deadline?) is (no, wait) not (green, or deadline reached)
+repeat while (Green and no scan yet in this 6 h period,\nor 24 h since the last scan?) is (no, wait for the next round) not (yes)
+:Start measuring energy\n(CodeCarbon, intensity of\nthe region it runs in);
 :Read attendance through\nthe attendance API;
 :Find unusual patterns\nwith the AI model;
 if (Students with unusual attendance?) then (yes)
+  :Write a reason per student\nfrom a template;
+  |<color:#7A1F3D><&globe{scale=1.5}></color> Groq (LLM)|
+  :Rewrite the reasons\ninto plain sentences\n(numbers only, no names);
+  |<color:#7A1F3D><&lightbulb{scale=1.5}></color> anomaly-service|
+  if (Groq answered in time\nwith valid text?) then (yes)
+    :Keep the LLM sentence;
+  else (no)
+    :Keep the template reason;
+  endif
   :<color:#2E6B45><&check{scale=1.5}></color> Store a warning per student,\nwith the reason;
 else (no)
 endif
+:Store the run with its\nenergy and CO2;
 |<color:#7A1F3D><&person{scale=1.5}></color> Teacher|
 :Open the warnings\nfor own courses;
 stop

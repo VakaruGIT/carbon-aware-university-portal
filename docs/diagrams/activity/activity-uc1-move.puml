@@ -18,11 +18,17 @@ if (Scores available?) then (no)
   stop
 else (yes)
 endif
+if (A move of the last wave\nstill rolling out?) then (yes)
+  :Wait for the next round;
+  stop
+else (no)
+endif
+:Per service, with the gap and stay\nof its move class;
 if (Another region clearly better\nand minimum stay passed?) then (no)
   :Keep the current placement;
   stop
 else (yes)
-  :<color:#2E6B45><&check{scale=1.5}></color> Move the carbon-aware services\nto the best region;
+  :<color:#2E6B45><&check{scale=1.5}></color> Move up to 2 services,\nbatch work first, login last;
   |<color:#7A1F3D><&layers{scale=1.5}></color> Kubernetes|
   :Start new pods in the best region;
   :Stop the old pods once\nthe new ones are ready;

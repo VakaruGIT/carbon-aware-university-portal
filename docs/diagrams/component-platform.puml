@@ -10,11 +10,17 @@ component "<color:#7A1F3D><&layers{scale=1.5}></color> Kubernetes" as K8S <<exte
 component "<color:#7A1F3D><&people{scale=1.5}></color> Portal services" as PORTAL <<carbon-aware>>
 component "<color:#7A1F3D><&pulse{scale=1.5}></color> Prometheus" as PROM
 component "<color:#7A1F3D><&dashboard{scale=1.5}></color> Grafana" as GRAF
+component "<color:#7A1F3D><&random{scale=1.5}></color> Tempo" as TEMPO
+component "<color:#7A1F3D><&monitor{scale=1.5}></color> demo (showcase)" as DEMO <<carbon-aware>>
 
 () "Grid data" as IGrid
 () "Region scores" as IScores
 () "Kubernetes API" as IK8S
 () "Metrics" as IMetrics
+() "Placement status" as IStatus
+() "Override" as IOverride
+() "History query" as IQuery
+() "Traces (OTLP)" as ITraces
 
 EC -right- IGrid
 IGrid )-right- CS
@@ -30,6 +36,24 @@ RS -down- IMetrics
 PORTAL -down- IMetrics
 IMetrics )-down- PROM
 GRAF .right.> PROM : <<reads>>
+TEMPO -up- ITraces
+PORTAL -down-( ITraces
+CS -down-( ITraces
+RS -down-( ITraces
+DEMO -down-( ITraces
+GRAF .down.> TEMPO : <<reads>>
+
+RS -down- IStatus
+CS -down- IOverride
+PROM -right- IQuery
+DEMO -up-( IScores
+PORTAL -up-( IScores
+PORTAL -up-( IStatus
+DEMO -up-( IStatus
+DEMO -up-( IOverride
+DEMO -right-( IQuery
+RS .down.> DEMO : <<moves>>
+DEMO -down- IMetrics
 
 legend right
   <b><color:#7A1F3D>Legend</color></b>

@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from app.cluster import Cluster, build_move_patch, parse_workload
-from app.decide import Region
+from app.cluster import Cluster, build_move_patch, is_rolling, parse_workload
+from app.decide import MoveClass, Region
 
 
 def deployment(name="demo", region=None, moved_at=None):
@@ -87,3 +87,40 @@ def test_move_patches_the_named_deployment():
     name, namespace, body = api.patches[0]
     assert (name, namespace) == ("demo", "carbon-portal")
     assert body == build_move_patch(Region.WEST, Region.SOUTH, 1000)
+
+
+def test_parse_move_class_from_the_label():
+    d = deployment()
+    d["metadata"]["labels"] = {"carbon-aware": "true", "carbon-aware/class": "careful"}
+    assert parse_workload(d).move_class == MoveClass.CAREFUL
+
+
+def test_missing_or_unknown_class_is_standard():
+    d = deployment()
+    assert parse_workload(d).move_class == MoveClass.STANDARD
+    d["metadata"]["labels"] = {"carbon-aware/class": "turbo"}
+    assert parse_workload(d).move_class == MoveClass.STANDARD
+
+
+def rollout(generation=2, observed=2, replicas=2, updated=2, available=2, total=2):
+    return {
+        "metadata": {"name": "people", "generation": generation},
+        "spec": {"replicas": replicas},
+        "status": {
+            "observedGeneration": observed,
+            "updatedReplicas": updated,
+            "availableReplicas": available,
+            "replicas": total,
+        },
+    }
+
+
+def test_rollout_done():
+    assert is_rolling(rollout()) is False
+
+
+def test_rollout_running():
+    assert is_rolling(rollout(observed=1)) is True  # patch not seen yet
+    assert is_rolling(rollout(updated=1)) is True  # new pods not all created
+    assert is_rolling(rollout(available=1)) is True  # new pod not Ready (e.g. Pending)
+    assert is_rolling(rollout(total=3)) is True  # old pod still terminating

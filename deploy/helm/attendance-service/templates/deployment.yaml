@@ -15,6 +15,7 @@ metadata:
     app.kubernetes.io/version: {{ $.Values.image.tag | quote }}
     {{- if not $anchor }}
     carbon-aware: "true" # the region-scheduler moves Deployments with this label
+    carbon-aware/class: careful # how eagerly it follows the best region (decision 045)
     {{- end }}
 spec:
   replicas: {{ if $anchor }}1{{ else }}{{ $.Values.replicas }}{{ end }}
@@ -60,6 +61,13 @@ spec:
             - name: http
               containerPort: {{ $.Values.port }}
           env:
+            # Traces to Tempo (decision 049); empty = tracing off.
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ $.Values.tracing.endpoint | quote }}
+            - name: NODE_NAME # span attribute: the region node of a moved pod
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: PORT
               value: {{ $.Values.port | quote }}
             {{- include "attendance-service.databaseEnv" $ | nindent 12 }}

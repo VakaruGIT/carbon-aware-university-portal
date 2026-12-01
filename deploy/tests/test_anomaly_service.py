@@ -52,9 +52,10 @@ def test_admin_password_is_a_mounted_file_not_an_environment_value(objects):
     assert path == f"{mount['mountPath']}/password" and mount["readOnly"] is True
 
 
-def test_night_window_and_model_are_settings(objects):
+def test_scan_periods_and_model_are_settings(objects):
     env = {name: item.get("value") for name, item in env_of(objects).items()}
-    assert (env["NIGHT_START"], env["NIGHT_END"], env["DEADLINE"]) == ("22:00", "06:00", "05:00")
+    assert (env["SCAN_EVERY_HOURS"], env["MAX_HOURS_WITHOUT_SCAN"]) == ("6", "24")  # decision 048
+    assert env["REGION_SCHEDULER_URL"] == "http://region-scheduler:8000"  # decision 047
     assert env["GREEN_THRESHOLD"] == "200" and env["CONTAMINATION"] == "0.02"
     assert env["GROQ_MODEL"]
     assert env["ATTENDANCE_SERVICE_URL"] == "http://attendance-service:8000"

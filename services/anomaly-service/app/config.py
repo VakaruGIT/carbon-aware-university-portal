@@ -1,7 +1,7 @@
 """Settings from environment variables. Docs: services/anomaly-service/README.md."""
 
 import os
-from datetime import time
+from datetime import timedelta
 from pathlib import Path
 
 
@@ -43,32 +43,33 @@ def carbon_service_url() -> str:
     return os.getenv("CARBON_SERVICE_URL", "http://carbon-service:8000").rstrip("/")
 
 
+def region_scheduler_url() -> str:
+    """Where the scan asks which region it runs in (decision 047)."""
+    return os.getenv("REGION_SCHEDULER_URL", "http://region-scheduler:8000").rstrip("/")
+
+
+def deployment_name() -> str:
+    """This service's Deployment, as the region-scheduler names it in GET /status."""
+    return os.getenv("DEPLOYMENT_NAME", "anomaly-service")
+
+
 def service_timeout() -> float:
     """Seconds per call to auth-, attendance- or carbon-service."""
     return float(os.getenv("SERVICE_TIMEOUT", "10"))
 
 
-def clock_time(name: str, default: str) -> time:
-    return time.fromisoformat(os.getenv(name, default))
+def scan_every() -> timedelta:
+    """Length of a period with at most one automatic scan (decision 048)."""
+    return timedelta(hours=float(os.getenv("SCAN_EVERY_HOURS", "6")))
 
 
-def night_start() -> time:
-    """Start of the night window (UTC)."""
-    return clock_time("NIGHT_START", "22:00")
-
-
-def night_end() -> time:
-    """End of the night window (UTC)."""
-    return clock_time("NIGHT_END", "06:00")
-
-
-def deadline() -> time:
-    """Latest scan time of a night (UTC): a dirty night still gets its scan."""
-    return clock_time("DEADLINE", "05:00")
+def max_gap() -> timedelta:
+    """Longest time without an automatic scan: then it scans even on a dirty grid (decision 048)."""
+    return timedelta(hours=float(os.getenv("MAX_HOURS_WITHOUT_SCAN", "24")))
 
 
 def green_threshold() -> float:
-    """gCO2/kWh of the best region at or below which the night's scan starts."""
+    """gCO2/kWh of the best region at or below which a period's scan starts."""
     return float(os.getenv("GREEN_THRESHOLD", "200"))
 
 
@@ -102,3 +103,9 @@ def groq_model() -> str:
 
 def groq_timeout() -> float:
     return float(os.getenv("GROQ_TIMEOUT", "10"))
+
+
+def groq_reasoning_effort() -> str:
+    """How long a reasoning model (gpt-oss) thinks before it answers. "low" leaves the output
+    tokens for the 25 reasons; empty = not sent (for models that do not reason)."""
+    return os.getenv("GROQ_REASONING_EFFORT", "low").strip()

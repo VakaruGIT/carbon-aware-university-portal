@@ -58,3 +58,16 @@ def test_unused_parts_stay_off(values):
     """Decision 014: each costs RAM and the energy formula does not use them."""
     assert values["alertmanager"]["enabled"] is False
     assert values["nodeExporter"]["enabled"] is False
+
+
+def test_grafana_has_tempo_as_a_data_source(values):
+    """Decision 049: traces open in the same Grafana as the dashboards."""
+    (tempo,) = [d for d in values["grafana"]["additionalDataSources"] if d["type"] == "tempo"]
+    assert tempo["url"] == "http://tempo.monitoring:3200"
+
+
+def test_tempo_runs_on_the_platform_node_and_takes_otlp_http():
+    values = yaml.safe_load((MONITORING_VALUES.parent / "tempo-values.yaml").read_text())
+    assert values["nodeSelector"] == PLATFORM
+    assert values["tempo"]["receivers"]["otlp"]["protocols"]["http"]["endpoint"] == "0.0.0.0:4318"
+    assert values["tempo"]["reportingEnabled"] is False

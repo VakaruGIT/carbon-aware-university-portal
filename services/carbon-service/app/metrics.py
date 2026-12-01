@@ -1,6 +1,7 @@
 """Prometheus metrics. Names and labels: README -> Metrics."""
 
 from collections.abc import Callable, Iterator
+from enum import StrEnum
 
 from prometheus_client import Counter
 from prometheus_client.core import GaugeMetricFamily
@@ -13,7 +14,13 @@ ENERGY_CHARTS_REQUESTS = Counter(
     ["endpoint", "status"],
 )
 
-SOURCES = ("live", "cache", "override")
+
+class Source(StrEnum):
+    """Where a region's values come from (GET /regions `source`)."""
+
+    LIVE = "live"  # the last call worked
+    CACHE = "cache"  # last good value after a failure
+    OVERRIDE = "override"  # forced for the demo
 
 
 class RegionCollector(Collector):
@@ -46,8 +53,8 @@ class RegionCollector(Collector):
             for key, gauge in gauges.items():
                 if row[key] is not None:
                     gauge.add_metric([region], row[key])
-            for name in SOURCES:
-                source.add_metric([region, name], 1 if row["source"] == name else 0)
+            for name in Source:
+                source.add_metric([region, name.value], 1 if row["source"] == name else 0)
 
         yield from gauges.values()
         yield source

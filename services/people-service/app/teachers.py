@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.auth import WRITERS, require_login
+from app.auth import ADMINS, require_login
 from app.crud import commit, get_or_404, page
 from app.db import SessionDep
 from app.models import Teacher
@@ -30,7 +30,7 @@ def list_teachers(
     return Page(items=[teacher_out(row) for row in rows], total=total, limit=limit, offset=offset)
 
 
-@router.post("", response_model=TeacherOut, status_code=201, dependencies=[Depends(WRITERS)])
+@router.post("", response_model=TeacherOut, status_code=201, dependencies=[Depends(ADMINS)])
 def create_teacher(body: TeacherIn, response: Response, session: SessionDep):
     teacher = Teacher(name=body.name, email=body.email, department=body.department)
     session.add(teacher)
@@ -44,7 +44,7 @@ def read_teacher(teacher_id: uuid.UUID, session: SessionDep):
     return teacher_out(get_or_404(session, Teacher, teacher_id, "teacher"))
 
 
-@router.patch("/{teacher_id}", response_model=TeacherOut, dependencies=[Depends(WRITERS)])
+@router.patch("/{teacher_id}", response_model=TeacherOut, dependencies=[Depends(ADMINS)])
 def change_teacher(teacher_id: uuid.UUID, body: TeacherPatch, session: SessionDep):
     teacher = get_or_404(session, Teacher, teacher_id, "teacher")
     changes = body.model_dump(exclude_unset=True)
@@ -55,7 +55,7 @@ def change_teacher(teacher_id: uuid.UUID, body: TeacherPatch, session: SessionDe
     return teacher_out(teacher)
 
 
-@router.delete("/{teacher_id}", status_code=204, dependencies=[Depends(WRITERS)])
+@router.delete("/{teacher_id}", status_code=204, dependencies=[Depends(ADMINS)])
 def delete_teacher(teacher_id: uuid.UUID, session: SessionDep):
     session.delete(get_or_404(session, Teacher, teacher_id, "teacher"))
     session.commit()

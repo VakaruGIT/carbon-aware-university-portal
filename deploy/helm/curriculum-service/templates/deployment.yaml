@@ -39,6 +39,13 @@ spec:
             - name: http
               containerPort: {{ .Values.port }}
           env:
+            # Traces to Tempo (decision 049); empty = tracing off.
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.tracing.endpoint | quote }}
+            - name: NODE_NAME # span attribute: the region node of a moved pod
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: PORT
               value: {{ .Values.port | quote }}
             {{- include "curriculum-service.databaseEnv" . | nindent 12 }}

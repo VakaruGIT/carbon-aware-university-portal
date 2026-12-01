@@ -487,13 +487,100 @@
       ]
     },
     {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Moves per hour, by target region",
+      "description": "Region moves done by the region-scheduler (decisions 006, 011): each bar is one Deployment moved to that region.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 16,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (to) (increase(scheduler_moves_total[1h]))",
+          "legendFormat": "to {{to}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "stat",
+      "title": "Moves in the last 24 h",
+      "description": "Moves per Deployment in the last 24 hours. At most one per 10 minutes (N5).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 22,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "round(sum by (deployment) (increase(scheduler_moves_total[24h])))",
+          "legendFormat": "{{deployment}}",
+          "refId": "A",
+          "instant": true
+        }
+      ]
+    },
+    {
       "id": 11,
       "type": "row",
       "title": "Energy: estimated power and emissions",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 30,
         "w": 24,
         "h": 1
       },
@@ -510,7 +597,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 31,
         "w": 8,
         "h": 8
       },
@@ -561,7 +648,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 23,
+        "y": 31,
         "w": 8,
         "h": 8
       },
@@ -612,7 +699,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 23,
+        "y": 31,
         "w": 8,
         "h": 8
       },
@@ -663,7 +750,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 39,
         "w": 8,
         "h": 4
       },
@@ -717,7 +804,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 31,
+        "y": 39,
         "w": 8,
         "h": 4
       },
@@ -767,7 +854,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 43,
         "w": 24,
         "h": 1
       },
@@ -779,13 +866,13 @@
       "title": "How to read this row",
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 44,
         "w": 8,
         "h": 8
       },
       "options": {
         "mode": "markdown",
-        "content": "The **anomaly-service** scans the attendance once a night, **when the best region is green** (at most 200 gCO2/kWh), or at the deadline.\n\nAn **Isolation Forest** flags students with unusual attendance. An **LLM** writes the reason from numbers only; a template is used when the LLM is not available.\n\nTrigger *manual*: started by the admin, e.g. for the demo."
+        "content": "The **anomaly-service** scans the attendance **when the best region is green** (at most 200 gCO2/kWh), day or night: at most once per 6 h, and at the latest 24 h after the last scan (decision 048).\n\nAn **Isolation Forest** flags students with unusual attendance. An **LLM** writes the reason from numbers only; a template is used when the LLM is not available.\n\nTrigger *manual*: started by the admin, e.g. for the demo.\n\n**CodeCarbon** measures the energy of each scan; its CO2 uses the region the scan ran in (decision 047)."
       }
     },
     {
@@ -799,7 +886,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 36,
+        "y": 44,
         "w": 8,
         "h": 4
       },
@@ -835,7 +922,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (trigger) (anomaly_scans_total)",
+          "expr": "round(sum by (trigger) (increase(anomaly_scans_total[$__range])))",
           "legendFormat": "{{trigger}}",
           "refId": "A",
           "instant": true
@@ -853,7 +940,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 36,
+        "y": 44,
         "w": 8,
         "h": 4
       },
@@ -889,7 +976,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(anomaly_last_scan_timestamp_seconds) * 1000",
+          "expr": "max(max_over_time(anomaly_last_scan_timestamp_seconds[$__range])) * 1000",
           "legendFormat": "last scan",
           "refId": "A",
           "instant": true
@@ -907,7 +994,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 40,
+        "y": 48,
         "w": 8,
         "h": 4
       },
@@ -943,7 +1030,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(anomaly_rows_scored)",
+          "expr": "last_over_time(max(anomaly_rows_scored)[$__range:])",
           "legendFormat": "rows scored",
           "refId": "A",
           "instant": true
@@ -953,7 +1040,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(anomaly_warnings)",
+          "expr": "last_over_time(max(anomaly_warnings)[$__range:])",
           "legendFormat": "flagged",
           "refId": "B",
           "instant": true
@@ -971,7 +1058,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 40,
+        "y": 48,
         "w": 8,
         "h": 4
       },
@@ -1007,7 +1094,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (source) (anomaly_reasons_total)",
+          "expr": "round(sum by (source) (increase(anomaly_reasons_total[$__range])))",
           "legendFormat": "{{source}}",
           "refId": "A",
           "instant": true
@@ -1017,15 +1104,15 @@
     {
       "id": 25,
       "type": "timeseries",
-      "title": "Carbon of the best region at the last scan (gCO2/kWh)",
-      "description": "A night scan starts only at or below the green line (200 gCO2/kWh), or at the deadline.",
+      "title": "Carbon of the region the last scan ran in (gCO2/kWh)",
+      "description": "A scan starts when the best region is at or below the green line (200 gCO2/kWh), or after 24 h without one. This line is the region anomaly-service ran in (decision 047).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 52,
         "w": 12,
         "h": 8
       },
@@ -1075,14 +1162,14 @@
       "id": 26,
       "type": "timeseries",
       "title": "Scans per hour, by trigger",
-      "description": "When the scans ran: a green night scan, a deadline scan, or a manual one.",
+      "description": "When the scans ran: a green scan, a deadline scan (24 h without green), or a manual one.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 44,
+        "y": 52,
         "w": 12,
         "h": 8
       },
@@ -1115,13 +1202,76 @@
       ]
     },
     {
+      "id": 29,
+      "type": "stat",
+      "title": "Last scan: energy and CO2 (CodeCarbon)",
+      "description": "CodeCarbon measures the energy of the scan itself (RAPL, or an estimate from CPU power and load); the CO2 uses the live intensity of the region the scan ran in (decision 047).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 24,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "last_over_time(max(anomaly_scan_energy_kwh)[$__range:]) * 1000",
+          "legendFormat": "energy (Wh)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "last_over_time(max(anomaly_scan_emissions_grams)[$__range:])",
+          "legendFormat": "CO2 (g)",
+          "refId": "B"
+        }
+      ]
+    },
+    {
       "id": 17,
       "type": "row",
       "title": "Attribution",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 67,
         "w": 24,
         "h": 1
       },
@@ -1133,7 +1283,7 @@
       "title": "Data and licence",
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 68,
         "w": 24,
         "h": 4
       },

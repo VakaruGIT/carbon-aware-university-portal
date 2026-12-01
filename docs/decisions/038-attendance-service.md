@@ -1,6 +1,6 @@
 # 038. attendance-service: rotating HMAC-signed QR codes, roster copied at session open
 
-- Status: Accepted
+- Status: Accepted; amended by [041](041-check-in-names-and-teacher-scope.md) (roster), [042](042-anomaly-service.md) (records, history) and [052](052-holidays.md) (no session on a holiday)
 - Date: 2026-11-07
 
 ## Context
@@ -117,8 +117,8 @@ up and down. All with mocked HTTP and test tokens, no cluster.
   scaled down; a critical service must not wait on it. Up to 300 calls per minute become one
   paged read per session.
 - **A time-boxed session, not the class's weekday and times.** The teacher decides when the
-  sitting starts (late start, make-up session, demo on any day). Holidays and cancelled sessions
-  are a separate TODO.
+  sitting starts (late start, make-up session, demo on any day). Holidays are added by decision 052;
+  cancelled sessions are not built yet.
 - **Database rule for the roster.** The composite foreign key and the unique pair make the two
   important rules hold even under concurrent requests, without locks in the code.
 

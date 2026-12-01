@@ -1,6 +1,7 @@
 # 004. Helm for all deployments
 
-- Status: Accepted
+- Status: Accepted; CD pulls the image, imports it into k3d and runs `helm upgrade` through
+  `make release` by [044](044-cd-pull-and-import.md)
 - Date: 2026-10-20
 
 ## Context

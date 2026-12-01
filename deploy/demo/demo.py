@@ -1,12 +1,15 @@
 """make demo / make demo-off (services/demo/README.md -> Demo mode). Python standard library only.
 
-on   runs the AI scan, picks a teacher with warnings and a student of one of their classes,
-     prints the logins to use and opens the demo tabs in the browser.
-off  sends Back to live to the showcase page.
+on   runs the AI scan, picks a teacher with warnings and a student of one of their classes, sets
+     a one-day "Demo holiday" in the week the student timetable opens on (not today, so the
+     check-in still works), prints the logins and passwords to use and opens the demo tabs in the
+     browser, each UI with its e-mail already filled in (`?email=`).
+off  sends Back to live to the showcase page and removes the demo holiday.
 
 Everything goes through the gateway on 127.0.0.1, with the host name in the Host header, so it
 works on every OS whether or not `*.localhost` resolves. The password comes from the environment
-(DEMO_PASSWORD), never from the command line.
+(DEMO_PASSWORD, GRAFANA_PASSWORD), never from the command line, and is printed in this terminal
+only. A tab gets the e-mail in its address, never a password.
 """
 
 import http.client
@@ -17,16 +20,42 @@ import sys
 import webbrowser
 from collections import Counter
 from collections.abc import Callable
+from datetime import date, timedelta
+from urllib.parse import quote, urlencode
 
 ADMIN_EMAIL = "admin.1@example.com"  # a seed admin: it has the seed password (decision 030)
 GATEWAY = ("127.0.0.1", 8443)  # k3d load balancer, HTTPS (decision 025)
 WEB = ("127.0.0.1", 8080)  # plain HTTP: the showcase page
+SCAN_PATH = "/api/anomaly/runs"
+SCAN_TIMEOUT = 300  # seconds: each Groq batch may wait up to 60 s after a 429
 ADMIN_HOST = "admin.localhost"
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+DEMO_HOLIDAY = "Demo holiday"  # decision 052; make demo-off removes every holiday of this name
+HOLIDAYS = "/api/schedule/holidays"
+
+# Grafana Explore on the Tempo data source (decision 049): the traces of the last 15 minutes.
+_TEMPO_PANE = {
+    "a": {
+        "datasource": "tempo",
+        "queries": [
+            {
+                "refId": "A",
+                "datasource": {"type": "tempo", "uid": "tempo"},
+                "queryType": "traceqlSearch",
+                "limit": 20,
+            }
+        ],
+        "range": {"from": "now-15m", "to": "now"},
+    }
+}
+TRACES = "http://grafana.localhost:8080/explore?schemaVersion=1&panes=" + quote(
+    json.dumps(_TEMPO_PANE, separators=(",", ":"))
+)
 
 TABS = {
     "Showcase": "http://demo.localhost:8080",
     "Grafana": "http://grafana.localhost:8080/d/carbon-portal",
+    "Traces": TRACES,
     "Admin": "https://admin.localhost:8443",
     "Teacher": "https://teacher.localhost:8443",
     "Student": "https://student.localhost:8443",
@@ -44,7 +73,9 @@ def gateway(token: str | None = None) -> Api:
     context = ssl._create_unverified_context()  # Traefik's self-signed certificate, local only
 
     def call(method: str, path: str, body: dict | None = None) -> dict:
-        connection = http.client.HTTPSConnection(*GATEWAY, timeout=60, context=context)
+        # The AI scan answers when it is done: Groq batches with a rate-limit wait take minutes.
+        timeout = SCAN_TIMEOUT if path == SCAN_PATH else 60
+        connection = http.client.HTTPSConnection(*GATEWAY, timeout=timeout, context=context)
         headers = {"Host": ADMIN_HOST, "Content-Type": "application/json"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
@@ -52,6 +83,10 @@ def gateway(token: str | None = None) -> Api:
             connection.request(method, path, json.dumps(body) if body else None, headers)
             response = connection.getresponse()
             data = response.read()
+        except TimeoutError as error:
+            raise DemoError(
+                f"{method} {path} took longer than {timeout} s; it may still finish, try again"
+            ) from error
         except OSError as error:
             raise DemoError(f"the gateway does not answer ({error}); is the cluster up?") from error
         finally:
@@ -75,7 +110,7 @@ def pick_teacher(warnings: list[dict]) -> tuple[str, str] | None:
 
 def prepare(api: Api) -> dict:
     """Scan, then choose who to log in as. Returns what the cheat sheet prints."""
-    api("POST", "/api/anomaly/runs", None)
+    api("POST", SCAN_PATH, None)
     warnings = api("GET", "/api/anomaly/warnings?limit=200", None)["items"]
     picked = pick_teacher(warnings)
     if picked is None:
@@ -98,18 +133,56 @@ def prepare(api: Api) -> dict:
     }
 
 
-def cheat_sheet(picked: dict) -> str:
-    return "\n".join(
-        [
-            "Demo ready. Log in once in each tab; password: the seed password (make passwords).",
-            f"  Showcase  {TABS['Showcase']:<47} press Enter demo",
-            f"  Grafana   {TABS['Grafana']:<47} admin (make passwords)",
-            f"  Admin     {TABS['Admin']:<47} {ADMIN_EMAIL}",
-            f"  Teacher   {TABS['Teacher']:<47} {picked['teacher']}"
-            f"  ({picked['warnings']} warnings; class {picked['class']})",
-            f"  Student   {TABS['Student']:<47} {picked['student']}  (in that class)",
-        ]
-    )
+def demo_holiday_day(today: date) -> date:
+    """A weekday of the week the student timetable opens on, never today: a holiday today would
+    refuse the teacher's check-in in the same demo. Mon-Thu: tomorrow; Fri-Sun: that Monday."""
+    if today.weekday() <= 3:
+        return today + timedelta(days=1)
+    return today - timedelta(days=today.weekday())
+
+
+def remove_demo_holiday(api: Api) -> int:
+    """Deletes every holiday named DEMO_HOLIDAY; returns how many."""
+    old = [
+        h for h in api("GET", f"{HOLIDAYS}?limit=200", None)["items"] if h["name"] == DEMO_HOLIDAY
+    ]
+    for holiday in old:
+        api("DELETE", f"{HOLIDAYS}/{holiday['id']}", None)
+    return len(old)
+
+
+def set_demo_holiday(api: Api, today: date) -> date:
+    """One demo holiday (an old one is replaced), so the student week shows one."""
+    remove_demo_holiday(api)
+    day = demo_holiday_day(today)
+    api("POST", HOLIDAYS, {"name": DEMO_HOLIDAY, "start_date": day.isoformat(), "days": 1})
+    return day
+
+
+def tab_urls(picked: dict) -> dict[str, str]:
+    """The tabs to open; each UI with the e-mail of its demo login filled in."""
+    emails = {"Admin": ADMIN_EMAIL, "Teacher": picked["teacher"], "Student": picked["student"]}
+    return {
+        name: f"{url}/?{urlencode({'email': emails[name]})}" if name in emails else url
+        for name, url in TABS.items()
+    }
+
+
+def cheat_sheet(picked: dict, password: str = "", grafana_password: str = "") -> str:
+    lines = [
+        "Demo ready. The e-mails are filled in; type the password and log in once in each tab.",
+        f"  Password  {password or '(make passwords)'}  (Admin, Teacher, Student)",
+        f"  Showcase  {TABS['Showcase']:<47} press Enter demo",
+        f"  Grafana   {TABS['Grafana']:<47} admin  {grafana_password or '(make passwords)'}",
+        "  Traces    Grafana Explore, data source Tempo (the last 15 minutes)",
+        f"  Admin     {TABS['Admin']:<47} {ADMIN_EMAIL}",
+        f"  Teacher   {TABS['Teacher']:<47} {picked['teacher']}"
+        f"  ({picked['warnings']} warnings; class {picked['class']})",
+        f"  Student   {TABS['Student']:<47} {picked['student']}  (in that class)",
+    ]
+    if picked.get("holiday"):
+        lines.append(f"  Holiday   {picked['holiday']} ({DEMO_HOLIDAY}): in the student week")
+    return "\n".join(lines)
 
 
 def back_to_live() -> None:
@@ -124,19 +197,29 @@ def back_to_live() -> None:
         connection.close()
 
 
-def main(command: str) -> None:
-    if command == "off":
-        back_to_live()
-        print("Showcase: back to live data.")
-        return
+def admin_api() -> Api:
     password = os.environ.get("DEMO_PASSWORD", "")
     if not password:
         raise DemoError("no seed password; run make seed first")
     login = gateway()("POST", "/api/auth/login", {"email": ADMIN_EMAIL, "password": password})
+    return gateway(login["access_token"])
+
+
+def main(command: str) -> None:
+    if command == "off":
+        back_to_live()
+        print("Showcase: back to live data.")
+        if remove_demo_holiday(admin_api()):
+            print(f"{DEMO_HOLIDAY}: removed.")
+        return
+    api = admin_api()
     print("Running the AI scan and choosing the logins (about half a minute) ...")
-    print(cheat_sheet(prepare(gateway(login["access_token"]))))
+    picked = prepare(api)
+    picked["holiday"] = set_demo_holiday(api, date.today()).isoformat()
+    password = os.environ.get("DEMO_PASSWORD", "")
+    print(cheat_sheet(picked, password, os.environ.get("GRAFANA_PASSWORD", "")))
     if not os.environ.get("DEMO_NO_BROWSER"):
-        for url in TABS.values():
+        for url in tab_urls(picked).values():
             webbrowser.open_new_tab(url)
 
 

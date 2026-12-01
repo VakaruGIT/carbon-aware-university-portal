@@ -4,16 +4,16 @@ How to run the portal locally. Overview of the project: [README](../README.md).
 
 ## Prerequisites
 
-| Tool                                                              | What for                                                        | Windows                                | macOS                        |
-| ----------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------- | ---------------------------- |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | runs the k3d nodes                                              | `winget install Docker.DockerDesktop`  | `brew install --cask docker` |
-| [k3d](https://k3d.io)                                             | local Kubernetes cluster                                        | `winget install k3d.k3d`               | `brew install k3d`           |
-| [kubectl](https://kubernetes.io/docs/tasks/tools/)                | talk to the cluster                                             | `winget install Kubernetes.kubectl`    | `brew install kubectl`       |
-| [Helm](https://helm.sh)                                           | deploy charts                                                   | `winget install Helm.Helm`             | `brew install helm`          |
-| make                                                              | run project commands                                            | `winget install ezwinports.make`       | built in (Xcode tools)       |
-| [uv](https://docs.astral.sh/uv/)                                  | Python tools, tests                                             | `winget install astral-sh.uv`          | `brew install uv`            |
-| [Node.js](https://nodejs.org)                                     | `prettier` format check, React UIs                              | `winget install OpenJS.NodeJS.LTS`     | `brew install node`          |
-| openssl                                                           | random passwords in `make postgres-up` and `make monitoring-up` | included in Git for Windows (Git Bash) | built in                     |
+| Tool                                                              | What for                                                            | Windows                                | macOS                        |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------- | ---------------------------- |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | runs the k3d nodes                                                  | `winget install Docker.DockerDesktop`  | `brew install --cask docker` |
+| [k3d](https://k3d.io)                                             | local Kubernetes cluster                                            | `winget install k3d.k3d`               | `brew install k3d`           |
+| [kubectl](https://kubernetes.io/docs/tasks/tools/)                | talk to the cluster                                                 | `winget install Kubernetes.kubectl`    | `brew install kubectl`       |
+| [Helm](https://helm.sh)                                           | deploy charts                                                       | `winget install Helm.Helm`             | `brew install helm`          |
+| make                                                              | run project commands                                                | `winget install ezwinports.make`       | built in (Xcode tools)       |
+| [uv](https://docs.astral.sh/uv/)                                  | Python tools, tests                                                 | `winget install astral-sh.uv`          | `brew install uv`            |
+| [Node.js](https://nodejs.org)                                     | `prettier` format check, React UIs                                  | `winget install OpenJS.NodeJS.LTS`     | `brew install node`          |
+| openssl                                                           | random passwords and keys in the `make` targets that create Secrets | included in Git for Windows (Git Bash) | built in                     |
 
 ## Run it
 
@@ -34,6 +34,9 @@ warnings with an LLM; without it the service uses template texts (decision 042).
 | `make seed`               | the only test data: 300 students, 30 teachers, rooms, classes, logins (decisions 027, 030; about a minute) |
 | `make passwords`          | logins: Grafana admin, the portal's first admin and the seed users                                         |
 | `make phone`              | open the portal to a phone on the same Wi-Fi until Ctrl+C, for the QR check-in (decision 040)              |
+| `make phone-off`          | remove the phone host names that `make phone` added                                                        |
+| `make demo`               | before the talk: moves every 60 s, an AI scan, a demo holiday, the logins, the demo tabs opened            |
+| `make demo-off`           | after the talk: live data again, no demo holiday, 10 min between moves                                     |
 | `make dev SERVICE=<s>`    | run one service in plain Docker, no Kubernetes                                                             |
 | `make down`               | delete the cluster (all data in it is lost)                                                                |
 

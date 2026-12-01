@@ -7,6 +7,7 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/version: {{ .Values.image.tag | quote }}
     carbon-aware: "true" # the region-scheduler moves Deployments with this label
+    carbon-aware/class: flexible # how eagerly it follows the best region (decision 045)
 spec:
   replicas: {{ .Values.replicas }}
   strategy:
@@ -49,6 +50,13 @@ spec:
             - name: http
               containerPort: {{ .Values.port }}
           env:
+            # Traces to Tempo (decision 049); empty = tracing off.
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.tracing.endpoint | quote }}
+            - name: NODE_NAME # span attribute: the region node of a moved pod
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: PORT
               value: {{ .Values.port | quote }}
             - name: AUTH_SERVICE_URL
@@ -64,12 +72,14 @@ spec:
               value: {{ .Values.attendance.url | quote }}
             - name: CARBON_SERVICE_URL
               value: {{ .Values.carbon.url | quote }}
-            - name: NIGHT_START
-              value: {{ .Values.night.start | quote }}
-            - name: NIGHT_END
-              value: {{ .Values.night.end | quote }}
-            - name: DEADLINE
-              value: {{ .Values.night.deadline | quote }}
+            - name: REGION_SCHEDULER_URL # where the scan runs (decision 047)
+              value: {{ .Values.regionScheduler.url | quote }}
+            - name: DEPLOYMENT_NAME
+              value: {{ .Chart.Name | quote }}
+            - name: SCAN_EVERY_HOURS
+              value: {{ .Values.scanEveryHours | quote }}
+            - name: MAX_HOURS_WITHOUT_SCAN
+              value: {{ .Values.maxHoursWithoutScan | quote }}
             - name: GREEN_THRESHOLD
               value: {{ .Values.greenThreshold | quote }}
             - name: HISTORY_WEEKS
@@ -86,6 +96,8 @@ spec:
               value: {{ .Values.groq.model | quote }}
             - name: GROQ_TIMEOUT
               value: {{ .Values.groq.timeoutSeconds | quote }}
+            - name: GROQ_REASONING_EFFORT
+              value: {{ .Values.groq.reasoningEffort | quote }}
             {{- include "anomaly-service.databaseEnv" . | nindent 12 }}
           volumeMounts:
             - name: admin-password

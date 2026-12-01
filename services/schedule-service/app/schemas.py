@@ -1,7 +1,7 @@
 """Request and response models (decision 017: snake_case, UUID ids, UTC timestamps)."""
 
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Annotated
 
 from pydantic import (
@@ -15,7 +15,7 @@ from pydantic import (
     field_validator,
 )
 
-from app.models import Class, Room, Weekday
+from app.models import Class, Holiday, Room, Weekday
 
 
 def text(max_length: int):
@@ -130,3 +130,47 @@ def room_out(room: Room) -> RoomOut:
 
 def class_out(row: Class) -> ClassOut:
     return ClassOut.model_validate(row, from_attributes=True)
+
+
+# --- holidays (decision 052) ---
+
+HolidayName = text(100)
+Days = Annotated[int, Field(ge=1, le=60)]
+
+
+class HolidayIn(BaseModel):
+    name: HolidayName
+    start_date: date
+    days: Days
+
+
+class HolidayPatch(_Patch):
+    name: HolidayName | None = None
+    start_date: date | None = None
+    days: Days | None = None
+
+
+class HolidayOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    start_date: date
+    end_date: date
+    days: int
+    created_at: datetime
+    updated_at: datetime
+
+
+def last_day(start: date, days: int) -> date:
+    return start + timedelta(days=days - 1)
+
+
+def holiday_out(row: Holiday) -> HolidayOut:
+    return HolidayOut(
+        id=row.id,
+        name=row.name,
+        start_date=row.start_date,
+        end_date=row.end_date,
+        days=(row.end_date - row.start_date).days + 1,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )

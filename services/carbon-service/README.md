@@ -38,7 +38,8 @@ The mapping lives in config only (CLAUDE.md rule 7) — no country names in the 
 4. **Score:** min-max normalise carbon and price across regions, then
    `score = 0.7 × carbon_norm + 0.3 × price_norm`. Lower is better.
 5. **Fallback:** if a call fails (error, timeout, HTTP 429), keep the last good value and
-   mark it `source: cache`. Data age keeps growing.
+   mark it `source: cache`. Data age keeps growing. After a `429` all calls pause until the
+   `Retry-After` time.
 6. **Override (demo):** forced values replace live data until cleared.
 
 ## API
@@ -61,7 +62,7 @@ The mapping lives in config only (CLAUDE.md rule 7) — no country names in the 
       "region": "west",
       "carbon_gco2_kwh": 45.2,
       "price_eur_mwh": 61.0,
-      "score": 0.0,
+      "score": 0.02,
       "source": "live",
       "data_age_seconds": 640
     },
@@ -144,6 +145,7 @@ services/carbon-service/
     energy_fetch.py     HTTP client for the Energy-Charts API
     store.py            latest values, cache, override, poller
     metrics.py          Prometheus metrics
+    tracing.py          OpenTelemetry traces to Tempo (decision 049)
   tests/
 ```
 
@@ -151,13 +153,13 @@ services/carbon-service/
 
 No internet, no cluster: HTTP is mocked.
 
-| Test       | Checks                                                                                |
-| ---------- | ------------------------------------------------------------------------------------- |
-| carbon     | known generation mix → expected gCO2/kWh; non-generation series and negatives ignored |
-| scoring    | min-max + weights; all-equal values; region with missing data excluded                |
-| fallback   | API error / 429 → cached value served, `source: cache`, age grows                     |
-| override   | override beats live data; clearing returns to live                                    |
-| price slot | future price slots are skipped                                                        |
+| Test       | Checks                                                                                              |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| carbon     | known generation mix → expected gCO2/kWh; non-generation series ignored, negative values count as 0 |
+| scoring    | min-max + weights; all-equal values; region with missing data excluded                              |
+| fallback   | API error / 429 → cached value served, `source: cache`, age grows                                   |
+| override   | override beats live data; clearing returns to live                                                  |
+| price slot | future price slots are skipped                                                                      |
 
 ## Run locally
 

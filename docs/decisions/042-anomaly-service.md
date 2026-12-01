@@ -1,6 +1,6 @@
 # 042. anomaly-service: Isolation Forest finds unusual attendance, an LLM writes the reason
 
-- Status: Accepted
+- Status: Accepted; the service account of the header is the `auth-admin` login (section 4); a run stores the region the scan ran in, read from region-scheduler `GET /status`, by [047](047-codecarbon-for-the-ai-scan.md); the night window is replaced by green periods by [048](048-scan-in-green-windows.md)
 - Date: 2026-11-21
 - Adds the service account that [decision 024](024-shared-jwt-check.md) left for "a background job
   without a caller".
@@ -8,8 +8,7 @@
 ## Context
 
 Use case UC10 and spec L4: a teacher should learn early which students drift away from a course,
-without reading check-in lists by hand. It is the AI component of the project, asked for in the
-Checkpoint 1 feedback.
+without reading check-in lists by hand. It is the AI component of the project.
 
 Forces:
 

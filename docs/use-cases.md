@@ -6,16 +6,20 @@ which structural choice it forces. How the system does it is in the
 
 Overview: [use-case diagram](diagrams/png/use-case/use-case.png).
 
-The IDs are the ones used in earlier versions, so links in older documents stay valid.
+The two parts are one system. UC1 moves the portal's own services (UIs, auth, people,
+curriculum, schedule, attendance, anomaly) to the best region; only the attendance anchor and the
+data stay put. UC10 waits for a clean region before its scan. Both include the shared step
+_Rank regions by live grid data_ of the carbon-aware platform. The IDs stay fixed, so links to
+them stay valid.
 
-| Use case                                      | Actor            | Status | Spec      | Decisions     |
-| --------------------------------------------- | ---------------- | ------ | --------- | ------------- |
-| UC1 Move workloads to the cleanest region     | Timer            | done   | F1–F4, F6 | 003, 006, 011 |
-| UC6 Monitor carbon, cost and placement        | Operator         | done   | F7, F8    | 008, 014      |
-| UC12 Create a class                           | Teacher          | done   | P1–P3     | 019, 024      |
-| UC13 Enrol a student in a course              | Admin            | done   | P6, P7    | 031, 032      |
-| UC7 Take attendance with a QR code            | Teacher, Student | partly | L1        | 037, 038      |
-| UC10 Get warned about unusual attendance (AI) | Teacher          | done   | L4        | 042           |
+| Use case                                      | Actor            | Status | Spec      | Decisions                         |
+| --------------------------------------------- | ---------------- | ------ | --------- | --------------------------------- |
+| UC1 Move workloads to the cleanest region     | Timer            | done   | F1–F4, F6 | 003, 005, 006, 007, 011, 037, 045 |
+| UC6 Monitor carbon, cost and placement        | Operator         | done   | F7, F8    | 008, 014                          |
+| UC12 Create a class                           | Teacher          | done   | P1–P3     | 019, 024, 032, 050                |
+| UC13 Enrol a student in a course              | Admin            | done   | P6, P7    | 031, 032                          |
+| UC7 Take attendance with a QR code            | Teacher, Student | done   | L1        | 037, 038, 039, 040, 041, 052      |
+| UC10 Get warned about unusual attendance (AI) | Teacher          | done   | L4        | 042                               |
 
 ## UC1 — Move workloads to the cleanest region
 
@@ -39,7 +43,7 @@ The IDs are the ones used in earlier versions, so links in older documents stay 
 
 - **Goal:** a teacher adds a weekly class to the timetable.
 - **Actor:** Teacher (includes: log in).
-- **Result:** the class is stored, linked to an existing teacher and room.
+- **Result:** the class is stored, linked to an existing course and room; the teacher is copied from the course.
 - **Shapes the architecture:** how services trust each other (every service checks the login
   itself) and how one service uses another's data (through its API, never its database). Every
   later service reuses this pattern.
@@ -78,7 +82,7 @@ The IDs are the ones used in earlier versions, so links in older documents stay 
 
 ## Not listed
 
-Planned features without a use case yet: sensor alarms (L2), timetable generation (L3),
-notifications (L5). They get one when their step starts. Earlier versions also listed the price
-trigger (now part of UC1), the grid API fallback (a quality requirement, N7/N8), the demo
-override (F5) and delivery (F9, F10); these do not change the structure on their own.
+Features not built yet (sensor alarms, timetable generation, notifications) are in
+[future work](future-work.md); each gets a use case when its step starts. The price trigger is part of UC1;
+the grid API fallback (N7/N8), the demo override (F5) and delivery (F9, F10) are requirements
+that do not change the structure on their own.

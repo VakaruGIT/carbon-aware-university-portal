@@ -1,5 +1,5 @@
-// Users tab (decision 043): the logins of the portal, a role filter, pages of 50, and a form to
-// create a login. Changing or deleting a login is not part of this UI.
+// Users tab (decisions 043, 046): the logins of the portal, a role filter, pages of 50, a form to
+// create a login, and change or delete in each row (not for your own login).
 import { type FormEvent, useEffect, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -158,11 +158,22 @@ function UserRow({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /** Edit starts from the login as it is now: nothing typed earlier (a password) comes back. */
+  function startEdit() {
+    setEmail(login.email);
+    setRole(login.role);
+    setPassword("");
+    setPersonId(login.person_id ?? "");
+    setError(null);
+    setMode("edit");
+  }
+
   async function run(action: () => Promise<unknown>, notice: string) {
     setBusy(true);
     setError(null);
     try {
       await action();
+      setPassword("");
       setMode("view");
       onChanged(notice);
     } catch (failure) {
@@ -284,12 +295,18 @@ function UserRow({
           </span>
         ) : (
           <span className="inline-flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setMode("edit")}>
-              Edit
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setMode("delete")}>
-              Delete
-            </Button>
+            {isMe ? (
+              <span className="text-sm text-muted-foreground">your login</span>
+            ) : (
+              <>
+                <Button variant="outline" size="sm" onClick={startEdit}>
+                  Edit
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setMode("delete")}>
+                  Delete
+                </Button>
+              </>
+            )}
           </span>
         )}
         {problem}
@@ -309,7 +326,13 @@ export default function Users({ user, session }: PageProps) {
     let cancelled = false;
     setResult({ state: "loading" });
     loadUsers(session, role, offset)
-      .then((page) => !cancelled && setResult({ state: "ready", ...page }))
+      .then((page) => {
+        if (cancelled) return;
+        // The last login of the last page was deleted: show the page before it.
+        if (page.items.length === 0 && offset > 0)
+          return setOffset(Math.max(0, offset - PAGE_SIZE));
+        setResult({ state: "ready", ...page });
+      })
       .catch(() => !cancelled && setResult({ state: "error" }));
     return () => {
       cancelled = true;
@@ -394,7 +417,7 @@ export default function Users({ user, session }: PageProps) {
                 <UserRow
                   key={u.id}
                   login={u}
-                  isMe={u.email === user.email}
+                  isMe={u.id === user.id}
                   session={session}
                   onChanged={onChanged}
                 />

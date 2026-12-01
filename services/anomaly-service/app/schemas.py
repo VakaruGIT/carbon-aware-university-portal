@@ -36,6 +36,8 @@ class RunOut(BaseModel):
     carbon: float | None
     rows_scored: int
     flagged: int
+    energy_kwh: float | None
+    emissions_g: float | None
 
 
 class Page[T](BaseModel):

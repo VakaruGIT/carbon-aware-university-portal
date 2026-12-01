@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.auth import WRITERS, Principal, require_login
+from app.auth import ADMINS, WRITERS, Principal, check_teaches, require_login
 from app.crud import commit, get_or_404, page
 from app.curriculum_client import get_course
 from app.db import SessionDep
@@ -86,6 +86,7 @@ def list_classes(
 def create_class(body: ClassIn, response: Response, session: SessionDep, user: Writer):
     # Course first: no database connection is held while we wait for curriculum-service.
     course = get_course(body.course_id, user.token)
+    check_teaches(user, course.teacher_id)
     if session.get(Room, body.room_id) is None:
         raise unknown_room(body.room_id)
     row = Class(
@@ -109,12 +110,13 @@ def read_class(class_id: uuid.UUID, session: SessionDep):
     return class_out(get_or_404(session, Class, class_id, "class"))
 
 
-@router.patch("/{class_id}", response_model=ClassOut, dependencies=[Depends(WRITERS)])
-def change_class(class_id: uuid.UUID, body: ClassPatch, session: SessionDep):
+@router.patch("/{class_id}", response_model=ClassOut)
+def change_class(class_id: uuid.UUID, body: ClassPatch, session: SessionDep, user: Writer):
     """Room, weekday and times; no other service is asked (the course does not change)."""
     # not model_dump(): it would turn the times into "HH:MM" strings
     changes = {field: getattr(body, field) for field in body.model_fields_set}
     row = get_or_404(session, Class, class_id, "class")
+    check_teaches(user, row.teacher_id)
     start: time = changes.get("start_time", row.start_time)
     end: time = changes.get("end_time", row.end_time)
     if end <= start:
@@ -131,7 +133,7 @@ def change_class(class_id: uuid.UUID, body: ClassPatch, session: SessionDep):
     return class_out(row)
 
 
-@router.delete("/{class_id}", status_code=204, dependencies=[Depends(WRITERS)])
+@router.delete("/{class_id}", status_code=204, dependencies=[Depends(ADMINS)])
 def delete_class(class_id: uuid.UUID, session: SessionDep):
     session.delete(get_or_404(session, Class, class_id, "class"))
     session.commit()

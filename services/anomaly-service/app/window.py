@@ -1,5 +1,5 @@
-"""When the night's scan runs (decision 042): inside the night window, once, as soon as the
-best region is green enough, or at the deadline. Pure functions, all times UTC."""
+"""When an automatic scan runs (decision 048): at most once per period of the day, as soon as the
+best region is green enough, and at the latest `max_gap` after the last one. Pure functions, UTC."""
 
 from datetime import datetime, time, timedelta
 from enum import StrEnum
@@ -7,40 +7,33 @@ from enum import StrEnum
 
 class Trigger(StrEnum):
     GREEN = "green"  # the best region was at or below the threshold
-    DEADLINE = "deadline"  # never green enough tonight
-    MANUAL = "manual"  # POST /runs (demo); does not count as the night's scan
+    DEADLINE = "deadline"  # no green moment for max_gap (24 h): scanned anyway
+    MANUAL = "manual"  # POST /runs (demo); counts for neither rule
 
 
-def night_start(now: datetime, start: time, end: time) -> datetime | None:
-    """Start of the night `now` is in, or None outside the window. Works across midnight."""
-    today = datetime.combine(now.date(), start, now.tzinfo)
-    candidates = [today, today - timedelta(days=1)]
-    length = (datetime.combine(now.date(), end) - datetime.combine(now.date(), start)) % timedelta(
-        days=1
-    )
-    for begin in candidates:
-        if begin <= now < begin + length:
-            return begin
-    return None
+AUTOMATIC = [Trigger.GREEN, Trigger.DEADLINE]
+
+
+def period_start(now: datetime, every: timedelta) -> datetime:
+    """Start of the period `now` is in: periods of `every` from 00:00 UTC."""
+    midnight = datetime.combine(now.date(), time(), now.tzinfo)
+    return midnight + ((now - midnight) // every) * every
 
 
 def decide(
     now: datetime,
-    scanned_tonight: bool,
+    last_automatic: datetime | None,
     best_carbon: float | None,
-    start: time,
-    end: time,
-    deadline: time,
+    every: timedelta,
+    max_gap: timedelta,
     threshold: float,
 ) -> Trigger | None:
-    """The trigger for a scan now, or None. No carbon data (carbon-service down) waits for the
-    deadline, so a broken grid feed never stops the night's scan."""
-    begin = night_start(now, start, end)
-    if begin is None or scanned_tonight:
-        return None
+    """The trigger for a scan now, or None. No carbon data (carbon-service down) is not green, so a
+    broken grid feed waits for the deadline and never stops the daily scan."""
+    if last_automatic is not None and last_automatic >= period_start(now, every):
+        return None  # this period had its scan
     if best_carbon is not None and best_carbon <= threshold:
         return Trigger.GREEN
-    due = begin + (
-        datetime.combine(begin.date(), deadline) - datetime.combine(begin.date(), start)
-    ) % timedelta(days=1)
-    return Trigger.DEADLINE if now >= due else None
+    if last_automatic is None or now - last_automatic >= max_gap:
+        return Trigger.DEADLINE  # never green for max_gap (or never scanned): scan anyway
+    return None

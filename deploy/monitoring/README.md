@@ -1,14 +1,14 @@
-# Monitoring (Prometheus + Grafana)
+# Monitoring (Prometheus + Grafana + Tempo)
 
 Roadmap step 8. Decisions: [004 — Helm](../../docs/decisions/004-helm.md),
 [007 — only stateless services move](../../docs/decisions/007-stateless-moves-stateful-home.md),
 [008 — energy estimate](../../docs/decisions/008-energy-estimation-not-kepler.md),
-[014 — monitoring stack](../../docs/decisions/014-monitoring-stack.md).
-Next step: 9 — recording rules and the Grafana dashboard (built on this stack).
+[014 — monitoring stack](../../docs/decisions/014-monitoring-stack.md),
+[049 — tracing with Tempo](../../docs/decisions/049-opentelemetry-tracing-tempo.md).
+The recording rules and the Grafana dashboard on top of it: [carbon-dashboard](../helm/carbon-dashboard/README.md).
 
 Installs the metrics stack on the platform node and makes it collect everything the
-dashboard of step 9 needs. This step ends when the data is **in Prometheus**; the
-dashboard itself is step 9. Why Prometheus keeps its data on a volume, how Grafana is
+dashboard needs. The dashboard itself is the carbon-dashboard chart. Why Prometheus keeps its data on a volume, how Grafana is
 reached and what is switched off: decision 014.
 
 ## What gets installed
@@ -21,14 +21,24 @@ Makefile, not "latest"), release `monitoring`, namespace `monitoring`, settings 
 | -------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------- |
 | Prometheus                                               | yes   | stores and queries the metrics                                                              |
 | Prometheus Operator                                      | yes   | turns `ServiceMonitor` objects into scrape config                                           |
-| Grafana                                                  | yes   | dashboards (step 9)                                                                         |
+| Grafana                                                  | yes   | dashboards (carbon-dashboard chart)                                                         |
 | kube-state-metrics                                       | yes   | pod → node and node → region labels, needed for the energy join in decision 008             |
 | kubelet / cAdvisor                                       | yes   | CPU and memory per container (`container_cpu_usage_seconds_total`, `..._working_set_bytes`) |
 | Alertmanager                                             | no    | no alerts in the MVP; saves RAM (its Grafana datasource is switched off too)                |
 | node-exporter                                            | no    | host metrics are not part of the energy formula                                             |
 | etcd, scheduler, controller-manager, kube-proxy scraping | no    | k3s does not expose them; the targets would be permanently down                             |
 | API server and CoreDNS scraping                          | no    | not part of the energy formula                                                              |
-| stock alert rules and stock dashboards                   | no    | they are for operating a cluster; our rules and dashboard come in step 9                    |
+| stock alert rules and stock dashboards                   | no    | they are for operating a cluster; our rules and dashboard are in the carbon-dashboard chart |
+
+## Traces: Grafana Tempo (decision 049)
+
+A second release, `tempo` (chart `grafana/tempo`, single binary, version `TEMPO_VERSION` in the
+Makefile), settings in [`tempo-values.yaml`](tempo-values.yaml): platform node, 2Gi `local-path`
+volume, 24 h retention, OTLP on `:4318` (HTTP) and `:4317` (gRPC), no usage report. Every Python
+service sends its spans to `http://tempo.monitoring:4318` (`app/tracing.py`, the same file in each
+service); Grafana has Tempo as a data source (`additionalDataSources` in `values.yaml`), so a
+trace opens in **Explore → Tempo**, e.g. one QR check-in across the gateway, attendance-service
+and auth-service.
 
 ## Placement
 
@@ -50,19 +60,16 @@ Decision 008 needs three joins. This is where each input comes from:
 
 kube-state-metrics exports **no** node labels by default. `values.yaml` sets
 `kube-state-metrics.metricLabelsAllowlist: ["nodes=[region,role]"]`; without it
-`kube_node_labels{label_region}` is empty and step 9 cannot work.
+`kube_node_labels{label_region}` is empty and the energy panels stay empty.
 
 ## What Prometheus scrapes
 
-| Target                                                    | How                                                     | Added in |
-| --------------------------------------------------------- | ------------------------------------------------------- | -------- |
-| kubelet / cAdvisor, kube-state-metrics, Operator, Grafana | built into the chart                                    | step 8   |
-| carbon-service                                            | `ServiceMonitor` in its chart (`/metrics`, port `http`) | step 8   |
-| demo                                                      | `ServiceMonitor` in its chart                           | step 8   |
-| region-scheduler                                          | `ServiceMonitor` in its chart                           | step 7   |
+| Target                                                                                                                          | How                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| kubelet / cAdvisor, kube-state-metrics, Operator, Grafana                                                                       | built into the chart                                    |
+| every service with `/metrics` (carbon-service, region-scheduler, demo, auth, people, schedule, curriculum, attendance, anomaly) | `ServiceMonitor` in its chart (`/metrics`, port `http`) |
 
-- The `ServiceMonitor` template is added to the `carbon-service` and `demo` charts (the
-  carbon-service chart README already promises it). It is wrapped in
+- Each `ServiceMonitor` template is wrapped in
   `.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor"`, so the charts
   still install and `helm lint` still passes where the Operator CRDs do not exist yet.
   **The object is only created when the CRDs exist at install time:** a service deployed
@@ -80,7 +87,7 @@ kube-state-metrics exports **no** node labels by default. `values.yaml` sets
 | Namespace              | `monitoring`                                                                                      | separate from the portal services in `carbon-portal`                                                                                  |
 | Retention              | 3 days, at most 4 GB (`retentionSize`)                                                            | the demo needs hours, not weeks; the size cap keeps Prometheus below the 5Gi volume                                                   |
 | Prometheus storage     | PersistentVolumeClaim `5Gi`, k3s `local-path` storage class                                       | metrics survive pod restarts, `helm upgrade` and `helm uninstall monitoring`; pinned to the platform node by the pod's `nodeSelector` |
-| Grafana dashboards     | sidecar loads `ConfigMap`s labelled `grafana_dashboard: "1"` from every namespace                 | step 9 ships the dashboard as a ConfigMap in the repo; the setting is the chart default, written down so step 9 can rely on it        |
+| Grafana dashboards     | sidecar loads `ConfigMap`s labelled `grafana_dashboard: "1"` from every namespace                 | the carbon-dashboard chart ships the dashboard as a ConfigMap; the setting is the chart default, written down because it relies on it |
 | Grafana URL            | `http://grafana.localhost:8080` (Traefik ingress of k3s, host port 8080 from `cluster.yaml`)      | no port-forward needed                                                                                                                |
 | Grafana admin password | Kubernetes Secret `grafana-admin`, created by `make monitoring-up` with a random value if missing | CLAUDE.md rule 8: no secrets in the repo                                                                                              |
 | Resources              | requests and limits set for every container (Prometheus limit 1Gi, Grafana 512Mi)                 | the whole stack stays under about 1 GB on a 16 GB laptop; the Grafana container alone measured about 250Mi                            |
@@ -92,31 +99,27 @@ Operator and kube-state-metrics ≈ 20 MB each → about 0.7–1 GB on top of th
 Disk: at most 5 GB for the metrics volume (3 days of retention is far below that).
 
 **What persists:** Prometheus data only. Grafana keeps nothing: its dashboards come from
-`ConfigMap`s in the repo (step 9), so there is nothing to lose. The volume lives inside
+`ConfigMap`s in the repo, so there is nothing to lose. The volume lives inside
 the k3d node container, so `make down` deletes it with the cluster.
 
 ## Commands (Makefile)
 
-| Command                                   | What it does                                                                                                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `make monitoring-up`                      | add the Helm repo, create the namespace and the `grafana-admin` Secret if missing, `helm upgrade --install` with `values.yaml`, wait until ready |
-| `helm uninstall monitoring -n monitoring` | uninstall the release; the namespace, the metrics volume and the Secret stay (CRDs stay)                                                         |
-| `make passwords`                          | print the Grafana admin password from the Secret (and the portal's first admin)                                                                  |
+| Command                                   | What it does                                                                                                                                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make monitoring-up`                      | add the Helm repos, create the namespace and the `grafana-admin` Secret if missing, `helm upgrade --install` with `values.yaml`, then Tempo with `tempo-values.yaml`, wait until ready |
+| `helm uninstall monitoring -n monitoring` | uninstall the release; the namespace, the metrics volume and the Secret stay (CRDs stay)                                                                                               |
+| `make passwords`                          | print the Grafana admin password from the Secret (and the portal's first admin)                                                                                                        |
 
 ## Files
 
 ```
 deploy/monitoring/
   README.md     this file
-  values.yaml   settings for kube-prometheus-stack
-deploy/helm/carbon-service/templates/servicemonitor.yaml   new
-deploy/helm/demo/templates/servicemonitor.yaml             new
-Makefile                                                   monitoring-up / -down / grafana-password
+  values.yaml   settings for kube-prometheus-stack (and the Tempo data source of Grafana)
+  tempo-values.yaml  settings for Tempo (decision 049)
+deploy/helm/<service>/templates/servicemonitor.yaml        one per service with /metrics
+Makefile                                                   monitoring-up
 ```
-
-Also touched in the same PR: `deploy/helm/carbon-service/README.md` (the "added in
-step 8" note becomes real), `services/demo/README.md` (chart table), decision 014 and its
-line in `docs/decisions/README.md`, roadmap and `TODO.md` (status).
 
 ## Tests
 
@@ -161,7 +164,7 @@ only created once the Operator CRDs exist.)
 ## Trade-offs
 
 - **The volume is local to one node** (`local-path`). If the platform node is lost, the
-  history is lost with it; only `cluster-down` or a lost node does that. A real cloud
+  history is lost with it; only `make down` or a lost node does that. A real cloud
   would use a replicated or managed volume. Fine for a laptop demo.
 - **Grafana has no volume.** Changes made by hand in the Grafana UI are lost on restart;
   dashboards are changed in the repo instead (dashboards as code).

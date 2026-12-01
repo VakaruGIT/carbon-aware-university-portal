@@ -44,6 +44,17 @@ def test_llm_rewrites_and_sees_no_id_name_or_email(others, flagged_rows, monkeyp
     assert "@" not in sent and "example.com" not in sent
     body = json.loads(others.groq_bodies[0])
     assert body["model"] and body["response_format"] == {"type": "json_object"}
+    # gpt-oss reasons before it answers; with the default effort a batch of 25 ran out of output
+    # tokens and Groq refused the cut-off JSON (400)
+    assert body["reasoning_effort"] == "low"
+
+
+def test_no_reasoning_effort_is_sent_when_it_is_empty(others, flagged_rows, monkeypatch):
+    """For a model that does not reason (GROQ_REASONING_EFFORT="")."""
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("GROQ_REASONING_EFFORT", "")
+    reasons.explain(flagged_rows)
+    assert "reasoning_effort" not in json.loads(others.groq_bodies[0])
 
 
 @pytest.mark.parametrize(

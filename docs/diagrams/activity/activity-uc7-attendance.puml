@@ -6,10 +6,15 @@ title UC7 — Take attendance with a QR code
 start
 :Open a session for the class;
 |<color:#7A1F3D><&task{scale=1.5}></color> attendance-service|
-if (Caller teaches this class?) then (no)
+if (Caller is an admin\nor teaches this class?) then (no)
   :<color:#C2261F><&x{scale=1.5}></color> Refuse;
   stop
 else (yes)
+endif
+if (Today a holiday?\n(schedule-service)) then (yes)
+  :<color:#C2261F><&x{scale=1.5}></color> Refuse: holiday;
+  stop
+else (no)
 endif
 :Copy the course roster;
 :Show a QR code that keeps changing;

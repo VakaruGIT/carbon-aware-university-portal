@@ -134,3 +134,11 @@ test("a logout in another tab of the device ends the login here too", async () =
   });
   expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
 });
+
+test("?email= in the address fills in the e-mail and the password gets the focus", async () => {
+  window.history.pushState({}, "", "/?email=ana%40example.com");
+  fakeAuthService({});
+  render(<App session={createSession()} />);
+  expect(await screen.findByLabelText("E-mail")).toHaveValue("ana@example.com");
+  expect(screen.getByLabelText("Password")).toHaveFocus();
+});

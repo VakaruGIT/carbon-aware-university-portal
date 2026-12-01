@@ -1,7 +1,7 @@
 # attendance-service
 
-Roadmap step 31 (service, done), 32 (chart, done; region-move test open) and 38 (history for the
-AI scan). Decisions: [042 — anomaly-service](../../docs/decisions/042-anomaly-service.md), [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
+Roadmap steps 31 (service), 32 (chart), 38 (history for the AI scan) and 55 (no check-in on a
+holiday); all done. Decisions: [042 — anomaly-service](../../docs/decisions/042-anomaly-service.md), [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
 [037 — critical services: anchor Deployment](../../docs/decisions/037-critical-anchor-deployment.md),
 [036 — students read own data](../../docs/decisions/036-students-read-own-data.md),
 [024 — shared JWT check](../../docs/decisions/024-shared-jwt-check.md),
@@ -14,7 +14,7 @@ course's roster and shows a code that changes every 10 s; students scan it and a
 
 It is the first **critical** service (CLAUDE.md rule 4): one replica (the anchor) never moves, the
 others follow the green region (decision 037). A check-in needs only the token, the code and this
-service's database, never another service.
+service's database: no call to another service (the auth-service public key is cached).
 
 ## API
 
@@ -62,6 +62,7 @@ into a QR image; the student UI reads it with the camera and sends it unchanged.
 | open: class not in schedule-service                      | `422`  | `unknown_class`        |
 | open: caller does not teach the class                    | `403`  | `forbidden`            |
 | open: the class already has an open session              | `409`  | `session_already_open` |
+| open: today is a holiday in schedule-service (052)       | `409`  | `holiday`              |
 | open: schedule- or curriculum-service down or bad answer | `503`  | `service_unavailable`  |
 | check-in: not a student, or no `person_id`               | `403`  | `forbidden`            |
 | check-in: bad, tampered or expired code                  | `422`  | `invalid_code`         |
@@ -104,11 +105,11 @@ are reachable only inside the cluster.
 
 Database `attendance` in the shared PostgreSQL (decision 013), migrations with Alembic (hook Job).
 
-| Table       | Columns                                                                                                                                         |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sessions`  | `id`, `class_id`, `course_id`, `teacher_id` (copied from schedule-service, no foreign key), `opened_at`, `closes_at`, `closed_at`, `created_at` |
-| `roster`    | `session_id` FK → `sessions`, `student_id`; primary key `(session_id, student_id)`                                                              |
-| `check_ins` | `id`, `session_id`, `student_id`, `checked_at`; unique `(session_id, student_id)`; FK `(session_id, student_id)` → `roster`                     |
+| Table       | Columns                                                                                                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions`  | `id`, `class_id`, `course_id`, `teacher_id` (copied from schedule-service, no foreign key), `opened_at`, `closes_at`, `closed_at`, `created_at`; index on `opened_at`, unique `(class_id, opened_at)` |
+| `roster`    | `session_id` FK → `sessions`, `student_id`; primary key `(session_id, student_id)`                                                                                                                    |
+| `check_ins` | `id`, `session_id`, `student_id`, `checked_at`; unique `(session_id, student_id)`; FK `(session_id, student_id)` → `roster`                                                                           |
 
 ## Configuration (environment variables)
 
@@ -122,15 +123,17 @@ Database `attendance` in the shared PostgreSQL (decision 013), migrations with A
 | `SCHEDULE_SERVICE_URL`   | `http://schedule-service:8000`   | the class, on open                                   |
 | `CURRICULUM_SERVICE_URL` | `http://curriculum-service:8000` | the roster, on open                                  |
 | `SERVICE_TIMEOUT`        | `2`                              | seconds per call to another service                  |
+| `AUTH_TIMEOUT`           | `2`                              | seconds to wait for auth-service                     |
 | `ALLOW_HISTORY_IMPORT`   | `false`                          | opens `POST /history` (chart `historyImport`)        |
 
 ## Metrics
 
-| Metric                             | Labels   | Meaning                                                                                    |
-| ---------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `attendance_check_ins_total`       | `result` | `ok`, `invalid_code`, `session_closed`, `not_on_roster`, `already_checked_in`, `forbidden` |
-| `attendance_sessions_opened_total` | —        | sessions opened                                                                            |
-| HTTP request metrics               | route    | as in the other services                                                                   |
+| Metric                             | Labels                      | Meaning                                                                                    |
+| ---------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| `attendance_check_ins_total`       | `result`                    | `ok`, `invalid_code`, `session_closed`, `not_on_roster`, `already_checked_in`, `forbidden` |
+| `attendance_sessions_opened_total` | —                           | sessions opened                                                                            |
+| `attendance_requests_total`        | `method`, `route`, `status` | requests served, as in the other services                                                  |
+| `attendance_up`                    | —                           | `1` when the last database check worked                                                    |
 
 ## Kubernetes (chart `deploy/helm/attendance-service/`, step 32)
 
@@ -171,26 +174,29 @@ moved by the region-scheduler) and `attendance-service-anchor` (1 replica, pinne
 ```text
 app/
   main.py       app, /health, /ready, /metrics; refuses to start without QR_KEY
-  sessions.py   /sessions: open (class + roster), list, read, code, close, check-ins
+  sessions.py   /sessions: open (class + roster, refused on a holiday), list, read, code, close, check-ins
+  history.py    /records and /history for the AI scan (decision 042)
   check_ins.py  /check-ins: the check-in rules in order, own-data list
   codes.py      the rotating HMAC code: make and verify, no database
-  clients.py    schedule-service (class) and curriculum-service (roster, paged), on open only
+  clients.py    schedule-service (class, holiday) and curriculum-service (roster, paged), on open only
   clock.py      the clock in one place (tests move it)
   auth.py       token check (copy, decisions 024, 036)
+  tracing.py    OpenTelemetry traces to Tempo (decision 049)
   models.py, schemas.py, crud.py, db.py, errors.py, config.py, metrics.py
-migrations/     Alembic, 0001: sessions, roster, check_ins
+migrations/     Alembic, 0001: sessions, roster, check_ins; 0002: index and unique start per class
 ```
 
 ## Tests
 
 `uv run pytest` in this folder (needs Docker: a throwaway PostgreSQL, as in the other services).
-88 tests, checked on Linux (macOS and Windows not run yet).
+91 tests.
 
 | Test       | Checks                                                                                                                                                                                                                                                            |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | code       | valid now and one window back; older, tampered, other session, other key → `invalid_code`                                                                                                                                                                         |
 | check-in   | each rule in order; nothing stored on a refusal; two at once → one `201`, one `409`                                                                                                                                                                               |
 | open       | teacher of the class only; unknown class `422`; schedule- / curriculum-service down → `503`, nothing stored; roster over pages; `409`                                                                                                                             |
+| holiday    | a holiday that covers today → `409 holiday` with its name, nothing stored; the next day opens; schedule-service down → `503`                                                                                                                                      |
 | close      | close and expiry → `session_closed` on check-in and on `/code`                                                                                                                                                                                                    |
 | own data   | a student's `GET /check-ins` holds only their rows (decision 036)                                                                                                                                                                                                 |
 | login      | no / bad token `401`; the token-check cases of decision 024                                                                                                                                                                                                       |

@@ -6,7 +6,7 @@ import { vi } from "vitest";
 
 import App from "../../src/App";
 import { createSession } from "../../src/auth/session";
-import { problem } from "../helpers";
+import { json, problem } from "../helpers";
 import { STUDENT, fakeGateway } from "./gateway";
 
 beforeEach(() => {
@@ -69,6 +69,40 @@ test("the first and last week stop at the semester and days outside it have no c
   expect(rows[2]).toHaveTextContent("Databases"); // Thu 1 Oct, 11:30: first day
 });
 
+const WINTER_BREAK = (url: string) =>
+  url.startsWith("/api/schedule/holidays")
+    ? json(200, {
+        items: [{ name: "Winter break", start_date: "2026-11-09", end_date: "2026-11-10" }],
+        total: 1,
+      })
+    : undefined;
+
+test("a holiday shows its name and no classes in the week (decision 052)", async () => {
+  fakeGateway(WINTER_BREAK);
+  window.history.pushState({}, "", "/timetable?week=2026-11-09");
+  render(<App session={createSession()} />);
+
+  expect(await screen.findByText("Week of 9 – 13 Nov 2026")).toBeInTheDocument();
+  const rows = within(screen.getByRole("table")).getAllByRole("row");
+  expect(rows[0]).toHaveTextContent("Mon 9 NovHoliday: Winter break");
+  expect(rows[0]).toHaveTextContent("Tue 10 NovHoliday: Winter break");
+  expect(rows[0]).not.toHaveTextContent("Wed 11 NovHoliday");
+  expect(rows[1]).not.toHaveTextContent("Databases"); // Monday 08:00 is free on the holiday
+});
+
+test("a holiday shows in the month view, without its classes (decision 052)", async () => {
+  fakeGateway(WINTER_BREAK);
+  window.history.pushState({}, "", "/timetable?view=month&month=2026-11");
+  render(<App session={createSession()} />);
+
+  const nine = await screen.findByRole("button", { name: "Open the week of Monday 9 November" });
+  expect(nine).toHaveTextContent("Holiday: Winter break");
+  expect(nine).not.toHaveTextContent("Databases");
+  const sixteen = screen.getByRole("button", { name: "Open the week of Monday 16 November" });
+  expect(sixteen).toHaveTextContent("Databases");
+  expect(sixteen).not.toHaveTextContent("Holiday");
+});
+
 test("the last week of the semester has no Next", async () => {
   fakeGateway();
   window.history.pushState({}, "", "/timetable?week=2027-03-01");
@@ -126,7 +160,7 @@ test("the pages ask only for the logged-in student's data, in a few combined cal
     "course_id=c-db&course_id=c-prog",
   );
   expect(data.find((u) => u.startsWith("/api/people/teachers"))).toContain("id=t-dinu&id=t-popa");
-  expect(data).toHaveLength(4); // overview, classes, rooms, teachers
+  expect(data).toHaveLength(5); // overview, classes, rooms, teachers, holidays
   expect(data.every((u) => !u.includes("student_id=") || u.includes(STUDENT))).toBe(true);
 });
 

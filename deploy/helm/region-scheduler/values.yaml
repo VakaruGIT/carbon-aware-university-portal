@@ -14,6 +14,7 @@ env:
   LOOP_SECONDS: "60"
   MIN_SCORE_GAP: "0.15"
   MIN_STAY_SECONDS: "600"
+  MAX_MOVES_PER_ROUND: "2" # decision 045: moves in waves
 
 # Platform node only; the scheduler itself is never moved.
 nodeSelector:
@@ -25,3 +26,7 @@ resources:
     memory: 64Mi
   limits:
     memory: 192Mi # the Kubernetes client is a bit heavier than our other services
+
+# OpenTelemetry traces (decision 049): Tempo in the monitoring namespace. Empty: off.
+tracing:
+  endpoint: http://tempo.monitoring:4318

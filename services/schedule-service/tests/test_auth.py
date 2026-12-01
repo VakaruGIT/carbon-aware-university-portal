@@ -66,14 +66,17 @@ def test_student_reads_but_cannot_write(raw_client):
     assert response.json()["type"] == "forbidden"
 
 
-@pytest.mark.parametrize("role", ["teacher", "admin"])
-def test_teacher_and_admin_write(raw_client, role):
-    headers = bearer(make_token(role))
-    created = raw_client.post("/rooms", json=NEW_ROOM, headers=headers)
+def test_only_an_admin_writes_rooms(raw_client):
+    """Rooms are shared by the whole university (decision 050)."""
+    admin, teacher = bearer(make_token("admin")), bearer(make_token("teacher"))
+    assert raw_client.post("/rooms", json=NEW_ROOM, headers=teacher).status_code == 403
+    created = raw_client.post("/rooms", json=NEW_ROOM, headers=admin)
     assert created.status_code == 201
     url = f"/rooms/{created.json()['id']}"
-    assert raw_client.patch(url, json={"capacity": 60}, headers=headers).status_code == 200
-    assert raw_client.delete(url, headers=headers).status_code == 204
+    assert raw_client.patch(url, json={"capacity": 60}, headers=teacher).status_code == 403
+    assert raw_client.delete(url, headers=teacher).status_code == 403
+    assert raw_client.patch(url, json={"capacity": 60}, headers=admin).status_code == 200
+    assert raw_client.delete(url, headers=admin).status_code == 204
 
 
 def test_student_cannot_change_or_delete(raw_client, client):

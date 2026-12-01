@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import time
+import types
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -23,7 +24,7 @@ from jwt.algorithms import RSAAlgorithm
 SERVICE = Path(__file__).resolve().parents[1]
 POSTGRES_VALUES = SERVICE.parents[1] / "deploy" / "helm" / "postgres" / "values.yaml"
 PASSWORD = "test-password"
-os.environ["LOOP"] = "off"  # no night loop thread in tests: they call tick() themselves
+os.environ["LOOP"] = "off"  # no scan loop thread in tests: they call tick() themselves
 
 
 def postgres_image() -> str:
@@ -162,11 +163,13 @@ def client(raw_client):
 
 class OtherServices:
     """Stands in for auth-service (/login), attendance-service (/records), carbon-service
-    (/regions) and Groq (/chat/completions): data, switches, and what each one received."""
+    (/regions), region-scheduler (/status) and Groq (/chat/completions): data, switches, and what
+    each one received."""
 
     def __init__(self) -> None:
         self.records: list[dict] = []
         self.carbon: dict[str, float] = {"west": 150.0, "central": 400.0, "south": 300.0}
+        self.runs_in: str | None = None  # region-scheduler /status: where anomaly-service runs
         self.down: set[str] = set()  # host names that do not answer
         self.status: dict[str, int] = {}  # host -> forced status code
         self.groq_answer: object = None  # None: echo the drafts as the "rewritten" text
@@ -193,6 +196,10 @@ class OtherServices:
             items = self.records[offset : offset + limit]
             body = {"items": items, "total": len(self.records), "limit": limit, "offset": offset}
             return httpx.Response(200, json=body)
+        if host == "region-scheduler":
+            mine = {"region": self.runs_in, "target": None, "reason": "stay"}
+            decisions = {"anomaly-service": mine} if self.runs_in else {}
+            return httpx.Response(200, json={"settings": {}, "decisions": decisions})
         if host == "carbon-service":
             best = min(self.carbon, key=self.carbon.get)
             regions = [{"region": r, "carbon_gco2_kwh": c} for r, c in self.carbon.items()]
@@ -227,7 +234,7 @@ def others(monkeypatch) -> OtherServices:
 
 
 class Clock:
-    """A clock the tests set by hand (the night window)."""
+    """A clock the tests set by hand (the scan periods)."""
 
     def __init__(self) -> None:
         self.now = datetime(2026, 11, 22, 1, 0, tzinfo=UTC).timestamp()
@@ -294,3 +301,32 @@ def course(
                     }
                 )
     return records
+
+
+class FakeTracker:
+    """CodeCarbon stand-in (decision 047): no threads, no sensors, a fixed energy."""
+
+    ENERGY_KWH = 0.002
+
+    def __init__(self, carbon: float | None) -> None:
+        self.carbon = carbon
+        self.stopped = False
+        self.final_emissions_data = types.SimpleNamespace(energy_consumed=self.ENERGY_KWH)
+
+    def stop(self) -> None:
+        self.stopped = True
+
+
+@pytest.fixture(autouse=True)
+def fake_codecarbon(monkeypatch) -> list[FakeTracker]:
+    """Every test measures with FakeTracker; the list holds the trackers started."""
+    from app import energy
+
+    started: list[FakeTracker] = []
+
+    def start(carbon):
+        started.append(FakeTracker(carbon))
+        return started[-1]
+
+    monkeypatch.setattr(energy, "start_tracker", start)
+    return started

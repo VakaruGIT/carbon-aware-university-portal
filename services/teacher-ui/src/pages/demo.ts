@@ -25,10 +25,16 @@ export const DEMO: DemoStep[] = [
     text: "Present and missing students update by themselves.",
   },
   {
+    path: "/classes",
+    target: '[data-demo="add-class"]',
+    title: "Add a class",
+    text: "A weekly class for a course you teach. A busy room or teacher is refused with the reason.",
+  },
+  {
     path: "/warnings",
     target: "main table",
     title: "AI: unusual attendance",
-    text: "At night, when power is green, an Isolation Forest flags unusual attendance.",
+    text: "When power is green, an Isolation Forest flags unusual attendance.",
   },
   {
     path: "/warnings",

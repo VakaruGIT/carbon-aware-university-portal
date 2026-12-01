@@ -1,11 +1,12 @@
 """Tables of the database `schedule`. Docs: services/schedule-service/README.md -> Data."""
 
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time
 from enum import StrEnum
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -89,6 +90,29 @@ class Class(Base):
     )
     start_time: Mapped[time] = mapped_column(Time)
     end_time: Mapped[time] = mapped_column(Time)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Holiday(Base):
+    """Days without classes, e.g. a winter break (decision 052). The API takes a first day and a
+    number of days; the last day is stored, so "which holidays cover this day" is a plain range
+    query."""
+
+    __tablename__ = "holidays"
+    __table_args__ = (
+        CheckConstraint("end_date >= start_date", name="ck_holidays_dates"),
+        Index("ix_holidays_dates", "start_date", "end_date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

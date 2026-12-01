@@ -12,6 +12,30 @@ class Region(StrEnum):
     SOUTH = "south"
 
 
+class MoveClass(StrEnum):
+    """How eagerly a Deployment follows the best region (decision 045): label carbon-aware/class."""
+
+    FLEXIBLE = "flexible"  # batch work nobody waits for: follows small wins
+    STANDARD = "standard"  # the default
+    CAREFUL = "careful"  # on the path of every request: only clear wins, long stay
+
+
+# (gap factor, stay factor) on top of MIN_SCORE_GAP and MIN_STAY_SECONDS (decision 045).
+CLASS_FACTORS: dict[MoveClass, tuple[float, float]] = {
+    MoveClass.FLEXIBLE: (0.5, 1.0),
+    MoveClass.STANDARD: (1.0, 1.0),
+    MoveClass.CAREFUL: (2.0, 3.0),
+}
+# Who moves first when a round can move only some (decision 045).
+CLASS_ORDER = [MoveClass.FLEXIBLE, MoveClass.STANDARD, MoveClass.CAREFUL]
+
+
+def class_rules(move_class: MoveClass, min_gap: float, min_stay: float) -> tuple[float, float]:
+    """Gap and minimum stay of a class, from the global settings."""
+    gap_factor, stay_factor = CLASS_FACTORS[move_class]
+    return min_gap * gap_factor, min_stay * stay_factor
+
+
 @dataclass(frozen=True)
 class Decision:
     target: Region | None  # region to move to; None = stay

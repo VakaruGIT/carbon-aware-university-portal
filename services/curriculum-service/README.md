@@ -23,9 +23,8 @@ student is in, and which courses each student attends. schedule-service stores *
 | programme enrolment | Ioana Moldovan → BCS, semester number 1           |
 | course enrolment    | Ioana Moldovan → Databases (BCS), Winter 2026/27  |
 
-> Status: in progress (step 25). Done: skeleton (health, metrics, token check), data model and
-> migration, the whole API (programmes, subjects, semesters, courses, programme and course
-> enrolments). Next: chart, gateway route and live test.
+> Status: done (steps 25, 27, 29, 30): the whole API (programmes, subjects, semesters, courses,
+> programme and course enrolments, student overview), chart and gateway route.
 
 Stateless, so it is **carbon-aware** and the region-scheduler moves it between regions; its data
 lives in PostgreSQL on the platform node (database `curriculum`, role `curriculum`).
@@ -58,7 +57,8 @@ Routes: `app/routes/` (one file per collection). Decision 017: JSON, `snake_case
 role `student` (the token's `person_id` is the own id): a programme enrolment or overview of
 another student → `403`, checked before the database is read; a course enrolment of another
 student → `403` (unknown id → `404`); lists of programme and course enrolments hold only the own
-rows, whatever filters are sent. A student token without `person_id` gets `403` and empty lists.
+rows, whatever filters are sent. A student token without `person_id` gets `403` on single
+reads and empty lists.
 Programmes, subjects, semesters and courses stay readable for any login. Helpers
 `check_own_student` and `own_student_filter` in `app/auth.py`.
 
@@ -98,8 +98,8 @@ Login: `auth.py`, the same file as in people-service and schedule-service (decis
 bad token `401`, wrong role `403`; every write needs the role `admin` (`ADMINS`).
 
 Calls to other services: `app/clients.py`. Only writes call them, with the caller's token, and
-before the database is touched, so no connection is held while we wait. Their timeout or `5xx`
-gives `503`, nothing is stored.
+before the database is touched, so no connection is held while we wait. A `401` from them is passed on;
+any other failure (timeout, `5xx`, another status) gives `503`, nothing is stored.
 
 ### Why a teacher change asks schedule-service
 
@@ -142,10 +142,10 @@ deleted by accident. `degree` is the `StrEnum` `Degree`.
 
 ## Metrics
 
-| Metric                      | Labels                      | Meaning                                                    |
-| --------------------------- | --------------------------- | ---------------------------------------------------------- |
-| `curriculum_requests_total` | `method`, `route`, `status` | requests served; `route` is the pattern, never the real id |
-| `curriculum_up`             | —                           | `1` when the last database check worked                    |
+| Metric                      | Labels                      | Meaning                                                                                     |
+| --------------------------- | --------------------------- | ------------------------------------------------------------------------------------------- |
+| `curriculum_requests_total` | `method`, `route`, `status` | requests served; `route` is the pattern (unknown paths count as `other`), never the real id |
+| `curriculum_up`             | —                           | `1` when the last database check worked                                                     |
 
 ## Test data
 
@@ -156,21 +156,21 @@ None in the service (decision 030). `make seed` creates 10 programmes, 300 subje
 
 `uv run pytest` in this folder (needs Docker: a throwaway PostgreSQL, as in the other services).
 
-| Test                  | Checks                                                                                                                                                                                                                                         | Status  |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| service               | `/health` without the database, `/ready` `200` / `503`, metrics by route pattern, `404` as problem+json                                                                                                                                        | done    |
-| migrations            | upgrade creates the six tables, downgrade removes them; models and migration describe the same schema                                                                                                                                          | done    |
-| database rules        | codes and semester names unique ignoring case; one course per subject and semester; one enrolment per pair; wrong degree and backwards dates refused; programme with subjects not deletable                                                    | done    |
-| course enrolment rule | accepted for same programme and current semester number; the four refusals above, nothing stored; `already_enrolled`; next semester number opens its courses; no other service asked                                                           | done    |
-| teacher change        | `409` while schedule-service reports classes; allowed when none; old classes without `course_id` do not block; schedule-service down → `503`                                                                                                   | done    |
-| people checks         | unknown teacher / student → `422`; people-service down or `500` → `503` and nothing stored; caller's token forwarded                                                                                                                           | done    |
-| courses API           | create, read, filter by teacher and semester; `course_exists`; `unknown_subject` / `unknown_semester`; unknown course on `PATCH` → `404`                                                                                                       | done    |
-| catalogue API         | programmes, subjects, semesters: create and read; filters and paging; `409` for a used code or name ignoring case; `unknown_programme`; impossible values `422`                                                                                | done    |
-| semester bounds       | subject and programme enrolment semester number outside the programme → `422`, also on `PATCH`                                                                                                                                                 | done    |
-| student overview      | own courses of the current semester with subjects; current-semester rule (first and last day, between, after, before all); `?semester_id=`, unknown → `422`; no programme enrolment → `404`; no semester → `null`; own/staff, no token → `401` | done    |
-| roles                 | student and teacher writes → `403`, reads for any login, no token → `401`                                                                                                                                                                      | done    |
-| own data              | student: own programme enrolment, course enrolment, overview `200`; another student's `403` (also unknown ids); lists only own rows, also with `?student_id=<other>`; no `person_id` → `403` / empty; teacher, admin read all                  | done    |
-| chart                 | carbon-aware without placement fields, migration Job on the platform node, only `postgres-curriculum` read                                                                                                                                     | planned |
+| Test                  | Checks                                                                                                                                                                                                                                         | Status |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| service               | `/health` without the database, `/ready` `200` / `503`, metrics by route pattern, `404` as problem+json                                                                                                                                        | done   |
+| migrations            | upgrade creates the six tables, downgrade removes them; models and migration describe the same schema                                                                                                                                          | done   |
+| database rules        | codes and semester names unique ignoring case; one course per subject and semester; one enrolment per pair; wrong degree and backwards dates refused; programme with subjects not deletable                                                    | done   |
+| course enrolment rule | accepted for same programme and current semester number; the four refusals above, nothing stored; `already_enrolled`; next semester number opens its courses; no other service asked                                                           | done   |
+| teacher change        | `409` while schedule-service reports classes; allowed when none; old classes without `course_id` do not block; schedule-service down → `503`                                                                                                   | done   |
+| people checks         | unknown teacher / student → `422`; people-service down or `500` → `503` and nothing stored; caller's token forwarded                                                                                                                           | done   |
+| courses API           | create, read, filter by teacher and semester; `course_exists`; `unknown_subject` / `unknown_semester`; unknown course on `PATCH` → `404`                                                                                                       | done   |
+| catalogue API         | programmes, subjects, semesters: create and read; filters and paging; `409` for a used code or name ignoring case; `unknown_programme`; impossible values `422`                                                                                | done   |
+| semester bounds       | subject and programme enrolment semester number outside the programme → `422`, also on `PATCH`                                                                                                                                                 | done   |
+| student overview      | own courses of the current semester with subjects; current-semester rule (first and last day, between, after, before all); `?semester_id=`, unknown → `422`; no programme enrolment → `404`; no semester → `null`; own/staff, no token → `401` | done   |
+| roles                 | student and teacher writes → `403`, reads for any login, no token → `401`                                                                                                                                                                      | done   |
+| own data              | student: own programme enrolment, course enrolment, overview `200`; another student's `403` (also unknown ids); lists only own rows, also with `?student_id=<other>`; no `person_id` → `403` / empty; teacher, admin read all                  | done   |
+| chart                 | carbon-aware without placement fields, migration Job on the platform node, only `postgres-curriculum` read                                                                                                                                     | done   |
 
 ## Done when (tested locally before merge)
 
@@ -179,5 +179,4 @@ None in the service (decision 030). `make seed` creates 10 programmes, 300 subje
 2. Through the gateway: an admin enrols a student in a course of their programme and semester
    number; another programme's course gives `422 not_in_programme`.
 3. Region move with the region-scheduler: 0 failed requests.
-4. All tests pass; `ruff`, `prettier`, `helm lint` clean; checked on Windows (Linux, macOS to be
-   confirmed).
+4. All tests pass; `ruff`, `prettier`, `helm lint` clean; checked on Linux, macOS and Windows.

@@ -172,6 +172,7 @@ class OtherServices:
         self.status: dict[str, int] = {}  # host name -> forced status code
         self.tokens: list[str] = []
         self.calls: list[str] = []
+        self.holidays: dict[str, str] = {}  # "2027-01-15" -> holiday name (decision 052)
 
     def add_class(self, teacher_id: str, students: list[str]) -> dict:
         body = {"id": str(uuid.uuid4()), "course_id": str(uuid.uuid4()), "teacher_id": teacher_id}
@@ -187,6 +188,10 @@ class OtherServices:
             raise httpx.ConnectError(f"{host} is down")
         if host in self.status:
             return httpx.Response(self.status[host])
+        if (host, request.url.path) == ("schedule-service", "/holidays"):
+            name = self.holidays.get(request.url.params["date"])
+            items = [{"name": name}] if name else []
+            return httpx.Response(200, json={"items": items, "total": len(items)})
         if host == "schedule-service":
             class_id = request.url.path.removeprefix("/classes/")
             body = self.classes.get(class_id)

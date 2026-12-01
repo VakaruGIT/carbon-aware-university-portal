@@ -28,7 +28,9 @@ for the dashboard.
 
 ## Showcase page (roadmap step 12)
 
-Decision: [016 — showcase page in the demo service](../../docs/decisions/016-showcase-ui.md).
+Decisions: [016 — showcase page in the demo service](../../docs/decisions/016-showcase-ui.md),
+[053 — Enter demo, the guided tour](../../docs/decisions/053-guided-demo-tours.md).
+Data: Energy-Charts.info (Fraunhofer ISE), prices: Bundesnetzagentur | SMARD.de, CC BY 4.0.
 Open `http://demo.localhost:8080` during the presentation.
 
 ```
@@ -47,7 +49,8 @@ Open `http://demo.localhost:8080` during the presentation.
 ```
 
 The page polls `GET /api/showcase` every 3 s. After a button, demo moves within about a
-minute (scheduler in demo mode, `values-demo.yaml`).
+minute once the scheduler is in demo mode (60 s stay: `make demo`, or `make up DEMO=1` with
+`values-demo.yaml`).
 
 ### Showcase API
 
@@ -72,22 +75,27 @@ minute (scheduler in demo mode, `values-demo.yaml`).
 ### Demo mode (roadmap steps 42, 43)
 
 **Before the talk:** `make demo`. It puts the scheduler in demo mode (60 s between moves), runs
-the AI scan, prints the logins to use (a teacher with warnings, a student of their class, the
-admin) and opens the showcase, Grafana and the three UIs. Log in once in each tab.
-`make demo-off` goes back to live data and the normal 10 min stay.
+the AI scan, sets a one-day "Demo holiday" in the week the student timetable opens on (never
+today, so the check-in still works; decision 052), prints the logins and passwords to use (a
+teacher with warnings, a student of their class, the admin, Grafana) and opens the showcase,
+Grafana, Grafana Explore on Tempo (traces, decision 049) and the three UIs. Each UI opens with
+its e-mail filled in (`?email=`, never a password); type the password once in each tab.
+`make demo-off` goes back to live data, removes the demo holiday and restores the 10 min stay.
 
 **During the talk:** **Enter demo** on the showcase page, and the same button in the Teacher,
 Student and Admin UIs (their READMEs list the steps). Each **Next** applies one scenario and
 highlights one part of the page with a small box. **Exit demo** (or Esc) goes back to live data.
 
-| #   | Highlight     | Box text                                                    |
-| --- | ------------- | ----------------------------------------------------------- |
-| 1   | region scores | Live carbon and price for 3 regions. Lower score is better. |
-| 2   | map           | Region A gets clean power. The services move there.         |
-| 3   | last decision | Another region is only a bit better. No move: no flapping.  |
-| 4   | map           | Now region B is cleanest. The services follow.              |
-| 5   | region scores | Price counts 30 %. A price spike alone may not move them.   |
-| 6   | history       | Every move is recorded. Back to live data.                  |
+| #   | Highlight     | Title                  | Box text                                                               |
+| --- | ------------- | ---------------------- | ---------------------------------------------------------------------- |
+| 1   | region scores | Live grid data         | Live carbon and price for 3 regions. Lower score is better.            |
+| 2   | map           | A gets clean power     | A is now cleanest. Waves: batch work first, login and attendance last. |
+| 3   | last decision | A close call           | Another region is only a bit better. No move: no flapping.             |
+| 4   | map           | B gets clean power     | Now B is cleanest. The services follow.                                |
+| 5   | region scores | A price spike          | Price counts 30 %. A price spike alone may not move them.              |
+| 6   | history       | Every move is recorded | The history shows each move. Back to live data.                        |
+
+Step 2 shows the waves of decision 045.
 
 A and B are chosen when the demo starts, so both moves really happen (`GET /api/tour`). A
 presentation clicker works too: it sends PageDown or the right arrow, which act as Next.
@@ -106,12 +114,13 @@ If one source is down, only its part of the page shows "not available".
 
 ### Extra configuration
 
-| Variable             | Default                                                        | Meaning                                         |
-| -------------------- | -------------------------------------------------------------- | ----------------------------------------------- |
-| `CARBON_SERVICE_URL` | `http://carbon-service:8000`                                   | regions + override                              |
-| `SCHEDULER_URL`      | `http://region-scheduler:8000`                                 | current region + reason                         |
-| `PROMETHEUS_URL`     | `http://monitoring-kube-prometheus-prometheus.monitoring:9090` | history (check name after `make monitoring-up`) |
-| `MAP_POINTS`         | west 48.86,2.35 · central 50.11,8.68 · south 40.42,-3.70       | circle position per region                      |
+| Variable                      | Default                                                        | Meaning                                                |
+| ----------------------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
+| `CARBON_SERVICE_URL`          | `http://carbon-service:8000`                                   | regions + override                                     |
+| `SCHEDULER_URL`               | `http://region-scheduler:8000`                                 | current region + reason                                |
+| `PROMETHEUS_URL`              | `http://monitoring-kube-prometheus-prometheus.monitoring:9090` | history (check name after `make monitoring-up`)        |
+| `MAP_POINTS`                  | France 48.86,2.35 · Germany 50.11,8.68 · Spain 40.42,-3.70     | JSON `{region: {name, lat, lon}}`; empty: the defaults |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | chart `tracing.endpoint` (`http://tempo.monitoring:4318`)      | traces to Tempo (decision 049); empty: off             |
 
 ## CPU load
 
@@ -124,11 +133,11 @@ different gCO2" visible.
 
 ## Metrics
 
-| Metric                    | Labels        | Meaning                         |
-| ------------------------- | ------------- | ------------------------------- |
-| `demo_info`               | `pod`, `node` | always 1; shows where it runs   |
-| `demo_requests_total`     | `path`        | HTTP requests served            |
-| `demo_busy_seconds_total` | —             | CPU time spent by the load loop |
+| Metric                    | Labels        | Meaning                                                                                              |
+| ------------------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
+| `demo_info`               | `pod`, `node` | always 1; shows where it runs                                                                        |
+| `demo_requests_total`     | `path`        | HTTP requests served; `path` is `/`, `/health`, `/metrics`, `/api/where`, `/api/showcase` or `other` |
+| `demo_busy_seconds_total` | —             | CPU time spent by the load loop                                                                      |
 
 ## Configuration (environment variables)
 
@@ -141,24 +150,20 @@ different gCO2" visible.
 
 ## Kubernetes (chart `deploy/helm/demo/`)
 
-| Setting         | Value                                              | Why                                                                                                                        |
-| --------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| label           | `carbon-aware: "true"` on the Deployment           | the region-scheduler finds and moves it (rule 6)                                                                           |
-| `affinity`      | **not set** by the chart                           | the scheduler owns it; `helm upgrade` must not reset it                                                                    |
-| `nodeSelector`  | not set                                            | same reason                                                                                                                |
-| `replicas`      | `2`                                                | one pod can stop while the other serves → zero downtime                                                                    |
-| update strategy | `RollingUpdate`, `maxUnavailable: 0`               | a region move starts new pods before old ones stop                                                                         |
-| `preStop` sleep | 5 s before the container stops                     | keeps answering while Service routing drops the pod; without it the first move test lost 2 requests                        |
-| probes          | `/health` readiness + liveness                     | as carbon-service                                                                                                          |
-| resources       | requests `100m` CPU / `32Mi`, limit `128Mi`        | matches the 10% load                                                                                                       |
-| security        | non-root, read-only filesystem, no capabilities    | as carbon-service                                                                                                          |
-| Service         | ClusterIP `demo:8000`                              | in-cluster only                                                                                                            |
-| Ingress         | `demo.localhost` → Service `demo`, class `traefik` | showcase page at `http://demo.localhost:8080`; host port bound to 127.0.0.1, so only this PC can open it                   |
-| ServiceMonitor  | `demo`, port `http`, path `/metrics`               | Prometheus scrapes both pods (step 8); created only if the Operator CRDs exist, so deploy again after `make monitoring-up` |
-
-**Until the scheduler exists (step 6)** the pods have no placement rule, so Kubernetes may
-put them on any node, including `platform`. That is expected; step 6 pins them to the
-best region.
+| Setting         | Value                                              | Why                                                                                                               |
+| --------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| label           | `carbon-aware: "true"` on the Deployment           | the region-scheduler finds and moves it (rule 6)                                                                  |
+| `affinity`      | **not set** by the chart                           | the scheduler owns it; `helm upgrade` must not reset it                                                           |
+| `nodeSelector`  | not set                                            | same reason                                                                                                       |
+| `replicas`      | `2`                                                | one pod can stop while the other serves → zero downtime                                                           |
+| update strategy | `RollingUpdate`, `maxUnavailable: 0`               | a region move starts new pods before old ones stop                                                                |
+| `preStop` sleep | 5 s before the container stops                     | keeps answering while Service routing drops the pod, so a move loses no request                                   |
+| probes          | `/health` readiness + liveness                     | as carbon-service                                                                                                 |
+| resources       | requests `100m` CPU / `32Mi`, limit `128Mi`        | matches the 10% load                                                                                              |
+| security        | non-root, read-only filesystem, no capabilities    | as carbon-service                                                                                                 |
+| Service         | ClusterIP `demo:8000`                              | in-cluster only                                                                                                   |
+| Ingress         | `demo.localhost` → Service `demo`, class `traefik` | showcase page at `http://demo.localhost:8080`; host port bound to 127.0.0.1, so only this PC can open it          |
+| ServiceMonitor  | `demo`, port `http`, path `/metrics`               | Prometheus scrapes both pods; created only if the Operator CRDs exist, so deploy again after `make monitoring-up` |
 
 ## Code layout
 
@@ -167,16 +172,21 @@ services/demo/
   pyproject.toml, uv.lock, Dockerfile, .dockerignore
   app/
     main.py       FastAPI app: /, /health, /metrics, starts the load thread
+    api.py        showcase backend: /api/showcase, /api/tour, /api/scenario/{name}, /api/where
+    showcase.py   scenarios, tour steps, move history, map points (no I/O)
+    topology.py   which services the map shows and who talks to whom (no I/O)
     load.py       CPU load loop
+    tracing.py    OpenTelemetry traces to Tempo (decision 049)
+    static/       the showcase page (HTML, JS, CSS, Leaflet)
   tests/
-    test_load.py  busy/idle split of one slice
+    test_load.py  test_showcase.py  test_topology.py  test_tour.py
 ```
 
 ## Tests
 
-The service has no business logic, so there is one small test: the busy/idle split for
-a given `CPU_LOAD` (including 0 and values outside 0–1). It also keeps the CI `pytest`
-step meaningful for this service.
+29 tests, no network: the busy/idle split for a given `CPU_LOAD` (including 0 and values
+outside 0–1), the scenarios and move history, the map topology, and the tour steps (A and B
+differ from the current region, texts fit the box).
 
 ## Run
 

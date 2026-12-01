@@ -312,6 +312,27 @@ test("a start that fails says so and stays on the list", async () => {
   expect(window.location.search).toBe("");
 });
 
+test("a holiday is named and no check-in starts (decision 052)", async () => {
+  fakeGateway((method, path) =>
+    method === "POST" && path === "/api/attendance/sessions"
+      ? json(409, {
+          type: "holiday",
+          title: "Holiday",
+          status: 409,
+          detail: "2026-12-24 is a holiday (Winter break): no check-in today.",
+        })
+      : undefined,
+  );
+  render(<App session={createSession()} />);
+  const user = userEvent.setup();
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  await user.click(within(rows[1]).getByRole("button", { name: "Start check-in" }));
+  expect(
+    await screen.findByText("2026-12-24 is a holiday (Winter break): no check-in today."),
+  ).toBeInTheDocument();
+  expect(window.location.search).toBe("");
+});
+
 test("present and missing names: a check-in moves a name, an unknown id says so", async () => {
   const gw = fakeGateway();
   render(<App session={createSession()} />);

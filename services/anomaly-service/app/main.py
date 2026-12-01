@@ -1,4 +1,4 @@
-"""anomaly-service HTTP API and the night loop (decision 042).
+"""anomaly-service HTTP API and the scan loop (decisions 042, 048).
 Docs: services/anomaly-service/README.md."""
 
 import logging
@@ -14,7 +14,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import func, select, text
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app import clients, errors, scan
+from app import clients, errors, scan, tracing
 from app.auth import ADMINS, TEACHERS, Principal, Role
 from app.db import SessionDep
 from app.errors import ApiError, ErrorType
@@ -31,7 +31,7 @@ Admin = Annotated[Principal, Depends(ADMINS)]
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Start the night loop; LOOP=off (tests) leaves it out."""
+    """Start the scan loop; LOOP=off (tests) leaves it out."""
     stop = threading.Event()
     if os.getenv("LOOP", "on") != "off":
         threading.Thread(target=scan.run_forever, args=(stop,), daemon=True).start()
@@ -40,6 +40,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="anomaly-service", lifespan=lifespan)
+tracing.setup(app, "anomaly-service")  # decision 049
 errors.install(app)
 
 
@@ -106,7 +107,7 @@ def list_runs(
 
 @app.post("/runs", response_model=RunOut, status_code=201)
 def start_run(user: Admin) -> Run:
-    """Scan now, whatever the clock and the grid (demo). Does not count as the night's scan."""
+    """Scan now, whatever the clock and the grid (demo). Counts for no automatic rule (048)."""
     region, carbon = clients.best_region()
     try:
         return scan.run_scan(Trigger.MANUAL, region, carbon)

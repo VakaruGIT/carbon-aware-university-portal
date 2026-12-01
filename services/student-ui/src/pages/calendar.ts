@@ -104,3 +104,16 @@ export function formatWeek(monday: Date): string {
       : fmt({ day: "numeric", month: "short" }).format(monday);
   return `${start} – ${formatDate(friday)}`;
 }
+
+/** Days without classes, set by the admin (decision 052). Dates are "2026-12-21" (local days). */
+export interface Holiday {
+  name: string;
+  start_date: string;
+  end_date: string;
+}
+
+/** The name of a holiday that covers `day`, or null. */
+export function holidayOn(day: Date, holidays: Holiday[]): string | null {
+  const iso = isoDay(day);
+  return holidays.find((h) => h.start_date <= iso && iso <= h.end_date)?.name ?? null;
+}

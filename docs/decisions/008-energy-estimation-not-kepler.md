@@ -1,6 +1,6 @@
 # 008. Estimate energy from CPU usage instead of Kepler
 
-- Status: Accepted
+- Status: Accepted; the energy of the AI scan is also measured with CodeCarbon by [047](047-codecarbon-for-the-ai-scan.md)
 - Date: 2026-10-20
 
 ## Context

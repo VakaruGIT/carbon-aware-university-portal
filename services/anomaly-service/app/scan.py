@@ -1,6 +1,6 @@
 """One scan, end to end (decision 042): read the records, build the features, let the Isolation
-Forest flag rows, write the reasons, store the run with its warnings. Plus the night loop that
-decides when the scan runs. Docs: services/anomaly-service/README.md -> How a scan works."""
+Forest flag rows, write the reasons, store the run with its warnings. Plus the loop that decides
+when the scan runs (decision 048). Docs: services/anomaly-service/README.md -> How a scan works."""
 
 import logging
 import threading
@@ -11,13 +11,15 @@ from datetime import time as clock_time
 from sqlalchemy import Connection, func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import clients, clock, config, db, features, model, reasons, window
+from app import clients, clock, config, db, energy, features, model, reasons, window
 from app.metrics import (
     LAST_SCAN,
     REASON_FALLBACKS,
     REASONS,
     ROWS_SCORED,
     SCAN_CARBON,
+    SCAN_EMISSIONS,
+    SCAN_ENERGY,
     SCAN_FAILURES,
     SCAN_SECONDS,
     SCANS,
@@ -38,17 +40,11 @@ def session() -> Session:
     return sessionmaker(db.get_engine(), expire_on_commit=False)()
 
 
-def scanned_since(db_session: Session, begin: datetime) -> bool:
-    """A green or deadline scan started in this night already (manual ones do not count)."""
-    count = db_session.scalar(
-        select(func.count())
-        .select_from(Run)
-        .where(
-            Run.started_at >= begin,
-            Run.trigger.in_([window.Trigger.GREEN, window.Trigger.DEADLINE]),
-        )
+def last_automatic(db_session: Session) -> datetime | None:
+    """Start of the latest green or deadline scan (manual ones do not count, decision 048)."""
+    return db_session.scalar(
+        select(func.max(Run.started_at)).where(Run.trigger.in_(window.AUTOMATIC))
     )
-    return bool(count)
 
 
 def history_start(now: datetime) -> datetime:
@@ -73,10 +69,10 @@ def run_scan(
     trigger: window.Trigger,
     region: clients.Region | None,
     carbon: float | None,
-    night_begin: datetime | None = None,
+    period_begin: datetime | None = None,
 ) -> Run:
     """Scan now. Raises ScanBusy when another scan runs, clients.ServiceError when attendance
-    cannot be read (nothing is stored then). With `night_begin`, a night scan is skipped if
+    cannot be read (nothing is stored then). With `period_begin`, an automatic scan is skipped if
     another replica did it a moment ago (checked under the lock)."""
     started = clock.now()
     began = time.monotonic()
@@ -87,12 +83,18 @@ def run_scan(
             raise ScanBusy
         try:
             with session() as db_session:
-                if night_begin is not None and scanned_since(db_session, night_begin):
+                last = last_automatic(db_session)
+                if period_begin is not None and last is not None and last >= period_begin:
                     raise ScanBusy
-            records = clients.fetch_records(history_start(started), started)
-            rows = features.build_rows(records)
-            flags = model.find(rows, config.contamination())
-            texts = reasons.explain([flag.row for flag in flags])
+            # Where the scan runs and that region's carbon (decision 047); else the best region.
+            here, here_carbon = clients.own_region()
+            if here is not None:
+                region, carbon = here, here_carbon
+            with energy.measure(carbon) as used:
+                records = clients.fetch_records(history_start(started), started)
+                rows = features.build_rows(records)
+                flags = model.find(rows, config.contamination())
+                texts = reasons.explain([flag.row for flag in flags])
             with session() as db_session:
                 run = Run(
                     started_at=started,
@@ -102,6 +104,8 @@ def run_scan(
                     carbon=carbon,
                     rows_scored=len(rows),
                     flagged=len(flags),
+                    energy_kwh=used.energy_kwh,
+                    emissions_g=used.emissions_g,
                 )
                 db_session.add(run)
                 db_session.flush()
@@ -130,35 +134,33 @@ def run_scan(
     SCAN_SECONDS.set(time.monotonic() - began)
     if carbon is not None:
         SCAN_CARBON.set(carbon)
+    if used.energy_kwh is not None:
+        SCAN_ENERGY.set(used.energy_kwh)
+    if used.emissions_g is not None:
+        SCAN_EMISSIONS.set(used.emissions_g)
     LAST_SCAN.set(clock.timestamp())
     log.info("scan %s: %d rows, %d warnings", trigger, len(rows), len(flags))
     return run
 
 
 def tick() -> window.Trigger | None:
-    """One loop round: inside the night window and not scanned yet, ask the grid, maybe scan.
-    Returns the trigger of a scan that ran, else None."""
+    """One loop round (decision 048): ask the grid, scan when this period is green and had no scan
+    yet, or when the last automatic scan is too long ago. Returns the trigger of a scan that ran,
+    else None."""
     now = clock.now()
-    begin = window.night_start(now, config.night_start(), config.night_end())
-    if begin is None:
-        return None
     with session() as db_session:
-        if scanned_since(db_session, begin):
-            return None
+        last = last_automatic(db_session)
+    begin = window.period_start(now, config.scan_every())
+    if last is not None and last >= begin:
+        return None  # this period had its scan: no call to carbon-service
     region, carbon = clients.best_region()
     trigger = window.decide(
-        now,
-        False,
-        carbon,
-        config.night_start(),
-        config.night_end(),
-        config.deadline(),
-        config.green_threshold(),
+        now, last, carbon, config.scan_every(), config.max_gap(), config.green_threshold()
     )
     if trigger is None:
         return None
     try:
-        run_scan(trigger, region, carbon, night_begin=begin)
+        run_scan(trigger, region, carbon, period_begin=begin)
     except ScanBusy:
         return None
     except clients.ServiceError as error:
@@ -169,7 +171,7 @@ def tick() -> window.Trigger | None:
 
 
 def run_forever(stop: threading.Event) -> None:
-    """The night loop (decision 042, the pattern of decision 011): a round now, then every
+    """The scan loop (decisions 042, 048, the pattern of decision 011): a round now, then every
     LOOP_SECONDS. An error in one round is logged; the loop goes on."""
     while not stop.is_set():
         try:

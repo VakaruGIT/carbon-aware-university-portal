@@ -73,10 +73,15 @@ def session_out(session: SessionDep, row: ClassSession) -> SessionOut:
 
 @router.post("", response_model=SessionOut, status_code=201)
 def open_session(body: SessionIn, response: Response, session: SessionDep, user: Teacher):
-    """Read the class, check the caller teaches it, copy the roster, then store everything in one
-    transaction. Any failure before the commit stores nothing."""
+    """Read the class, check the caller teaches it and that today is no holiday, copy the roster,
+    then store everything in one transaction. Any failure before the commit stores nothing."""
     info = clients.get_class(body.class_id, user.token)
     check_teaches(user, info.teacher_id)
+    # The UTC date: classes run 08:00-18:00, when it is the campus date too (decision 052).
+    today = clock.now().date()
+    if (holiday := clients.holiday_on(today, user.token)) is not None:
+        detail = f"{today.isoformat()} is a holiday ({holiday}): no check-in today."
+        raise ApiError(ErrorType.HOLIDAY, 409, detail)
     roster = clients.get_roster(info.course_id, user.token)
 
     # One open session per class: a lock per class, so two opens at once cannot both pass.

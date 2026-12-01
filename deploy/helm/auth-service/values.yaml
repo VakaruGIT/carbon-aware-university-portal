@@ -41,3 +41,7 @@ resources:
     memory: 128Mi
   limits:
     memory: 384Mi
+
+# OpenTelemetry traces (decision 049): Tempo in the monitoring namespace. Empty: off.
+tracing:
+  endpoint: http://tempo.monitoring:4318

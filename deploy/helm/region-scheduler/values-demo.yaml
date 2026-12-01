@@ -1,7 +1,8 @@
-# Demo mode for the presentation: allow a move every 60 s instead of every 10 min.
+# Demo mode for the presentation: a Deployment may move again after 60 s instead of 10 min.
 # Use: make deploy SERVICE=region-scheduler HELM_ARGS="-f deploy/helm/region-scheduler/values-demo.yaml"
 env:
   CARBON_SERVICE_URL: "http://carbon-service:8000"
   LOOP_SECONDS: "60"
   MIN_SCORE_GAP: "0.15"
   MIN_STAY_SECONDS: "60"
+  MAX_MOVES_PER_ROUND: "2" # decision 045: moves in waves

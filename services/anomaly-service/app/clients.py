@@ -1,5 +1,6 @@
-"""Calls to other services (decision 042): the admin login, attendance-service GET /records and
-carbon-service GET /regions. Only reads; never another service's database (rule 2)."""
+"""Calls to other services (decision 042): the admin login, attendance-service GET /records,
+carbon-service GET /regions and region-scheduler GET /status (decision 047). Only reads; never
+another service's database (rule 2)."""
 
 import logging
 import threading
@@ -84,6 +85,34 @@ def fetch_records(since: datetime, until: datetime) -> list[Record]:
                 return records
     except (httpx.HTTPError, KeyError, ValueError, TypeError) as error:
         raise ServiceError(f"attendance records: {error.__class__.__name__}") from error
+
+
+def own_region() -> tuple[Region | None, float | None]:
+    """The region this service runs in, from region-scheduler GET /status, and that region's
+    carbon intensity from carbon-service (decision 047). (None, None) when either does not
+    answer; the caller then keeps the best region."""
+    try:
+        with client() as http:
+            status = http.get(f"{config.region_scheduler_url()}/status")
+            status.raise_for_status()
+            mine = status.json().get("decisions", {}).get(config.deployment_name(), {})
+            region = mine.get("region")
+            if region not in Region:
+                return None, None
+            regions = http.get(f"{config.carbon_service_url()}/regions")
+            regions.raise_for_status()
+            carbon = next(
+                (
+                    r.get("carbon_gco2_kwh")
+                    for r in regions.json().get("regions", [])
+                    if r.get("region") == region
+                ),
+                None,
+            )
+        return Region(region), float(carbon) if carbon is not None else None
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError) as error:
+        log.warning("own region not known: %s", error.__class__.__name__)
+        return None, None
 
 
 def best_region() -> tuple[Region | None, float | None]:

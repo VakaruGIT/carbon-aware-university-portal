@@ -1,6 +1,6 @@
 # 022. Teacher UI: React + nginx, auth-service reached through the UI's own proxy
 
-- Status: Accepted (the `/api/auth` proxy is replaced by decision 025)
+- Status: Accepted; the `/api/auth` proxy and the HTTP address are replaced by [025](025-gateway.md); student-ui keeps its login per [040](040-student-check-in-page.md)
 - Date: 2026-10-27
 
 ## Context

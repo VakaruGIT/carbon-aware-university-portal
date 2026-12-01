@@ -1,6 +1,6 @@
 # 027. `make seed`: many test users through the service APIs
 
-- Status: Accepted (the password part is replaced by [decision 028](028-seed-password-choice.md))
+- Status: Accepted; the password part is replaced by [028](028-seed-password-choice.md), the test data by [030](030-one-seed.md) and [032](032-schedule-on-courses.md)
 - Date: 2026-11-03
 
 ## Context
@@ -48,7 +48,7 @@ service APIs, as the first admin.** It can run again: it only adds what is missi
   Job; the Job's log prints a summary (`added`, `already there`, `failed` per kind).
 - **Slow on purpose:** logins are created one after the other. Each one costs auth-service an
   argon2 hash (64 MiB); parallel creates got a pod killed for memory in the decision 025 live test.
-  The 333 logins took about 40 s on the dev PC (Windows 11); the Job has a 15 min deadline.
+  The 333 logins took about 40 s on a dev laptop; the Job has a 15 min deadline.
 - **Not part of `make up`.** Seeding is a choice: `make up` keeps a clean cluster with the small
   demo data; `make seed` adds the crowd.
 - **Vital tests** (pytest, no cluster): the generated data is the same on every run and has no

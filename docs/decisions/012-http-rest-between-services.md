@@ -1,6 +1,6 @@
 # 012. HTTP/REST (JSON) between services, not gRPC
 
-- Status: Accepted
+- Status: Accepted; the AI scan is one HTTP read, not a RabbitMQ job ([042](042-anomaly-service.md))
 - Date: 2026-10-20
 
 ## Context

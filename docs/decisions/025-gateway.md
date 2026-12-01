@@ -1,6 +1,6 @@
 # 025. Gateway: Traefik Ingress routes `/api/<service>`, HTTPS at the edge
 
-- Status: Accepted
+- Status: Accepted; `/api/class` renamed by [029](029-schedule-service.md), phone hosts added by [040](040-student-check-in-page.md), admin-host routes added by [043](043-admin-ui.md) and [046](046-admin-edits-users.md)
 - Date: 2026-11-02
 
 ## Context

@@ -1,10 +1,9 @@
 # 032. schedule-service: classes belong to a course, no overlaps, 180-minute sessions
 
-- Status: Accepted
+- Status: Accepted; who may write a class is narrowed by [050](050-teachers-write-own-classes.md); holidays added by [052](052-holidays.md)
 - Date: 2026-11-04
 - Changes [decision 021](021-class-service.md): the teacher of a class now comes from its course
   ([decision 031](031-curriculum-service.md)), not from the client.
-- Names changed before merge (same day): offering → course, term → semester (decision 031).
 
 ## Context
 

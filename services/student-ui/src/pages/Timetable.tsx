@@ -15,6 +15,8 @@ import {
   formatLongDay,
   formatMonth,
   formatWeek,
+  type Holiday,
+  holidayOn,
   inRange,
   isoDay,
   mondayOf,
@@ -41,9 +43,10 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
   );
 }
 
-/** The lessons of one calendar day: its weekday's classes, only inside the semester. */
-function lessonsOn(day: Date, lessons: Lesson[], range: Range): Lesson[] {
-  if (!inRange(day, range)) return [];
+/** The lessons of one calendar day: its weekday's classes, only inside the semester and not on a
+ * holiday (decision 052). */
+function lessonsOn(day: Date, lessons: Lesson[], range: Range, holidays: Holiday[]): Lesson[] {
+  if (!inRange(day, range) || holidayOn(day, holidays)) return [];
   const name = weekdayName(day);
   return lessons.filter((l) => l.weekday === name);
 }
@@ -106,11 +109,13 @@ function WeekView({
   monday,
   lessons,
   range,
+  holidays,
   today,
 }: {
   monday: Date;
   lessons: Lesson[];
   range: Range;
+  holidays: Holiday[];
   today: Date;
 }) {
   const days = weekDays(monday);
@@ -140,6 +145,11 @@ function WeekView({
                 )}
               >
                 {formatDay(day)}
+                {holidayOn(day, holidays) && (
+                  <span className="block text-xs font-normal" data-demo="holiday">
+                    Holiday: {holidayOn(day, holidays)}
+                  </span>
+                )}
               </th>
             ))}
           </tr>
@@ -155,12 +165,12 @@ function WeekView({
                   key={isoDay(day)}
                   className={cn(
                     "h-24 rounded-md align-top",
-                    !inRange(day, range) && "bg-muted",
+                    (!inRange(day, range) || holidayOn(day, holidays)) && "bg-muted",
                     sameDay(day, today) && "bg-accent/40",
                   )}
                 >
                   <div className="grid gap-2">
-                    {lessonsOn(day, lessons, range)
+                    {lessonsOn(day, lessons, range, holidays)
                       .filter((l) => l.start === start)
                       .map((lesson) => (
                         <LessonCard key={lesson.courseId + start} lesson={lesson} />
@@ -174,13 +184,18 @@ function WeekView({
       </table>
       <div className="grid gap-6 md:hidden">
         {days.map((day) => {
-          const own = lessonsOn(day, lessons, range);
+          const own = lessonsOn(day, lessons, range, holidays);
+          const holiday = holidayOn(day, holidays);
           return (
             <section key={isoDay(day)} className="grid gap-2">
               <h3 className={cn("font-semibold", sameDay(day, today) && "text-primary")}>
                 {formatLongDay(day)}
               </h3>
-              {own.length === 0 && <p className="text-sm text-muted-foreground">Free</p>}
+              {own.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {holiday ? `Holiday: ${holiday}` : "Free"}
+                </p>
+              )}
               {own.map((lesson) => (
                 <div
                   key={lesson.courseId + lesson.start}
@@ -206,19 +221,23 @@ function MonthView({
   month,
   lessons,
   range,
+  holidays,
   today,
   onOpenWeek,
 }: {
   month: Date;
   lessons: Lesson[];
   range: Range;
+  holidays: Holiday[];
   today: Date;
   onOpenWeek: (day: Date) => void;
 }) {
   const rows = monthGrid(month);
   const daysWithClasses = rows
     .flat()
-    .filter((d) => d.getMonth() === month.getMonth() && lessonsOn(d, lessons, range).length > 0);
+    .filter(
+      (d) => d.getMonth() === month.getMonth() && lessonsOn(d, lessons, range, holidays).length > 0,
+    );
   return (
     <>
       <table className="hidden w-full table-fixed border-separate border-spacing-1 md:table">
@@ -235,7 +254,8 @@ function MonthView({
           {rows.map((week) => (
             <tr key={isoDay(week[0])}>
               {week.map((day) => {
-                const own = lessonsOn(day, lessons, range);
+                const own = lessonsOn(day, lessons, range, holidays);
+                const holiday = holidayOn(day, holidays);
                 const outside = day.getMonth() !== month.getMonth() || !inRange(day, range);
                 return (
                   <td key={isoDay(day)} className="h-28 align-top">
@@ -254,6 +274,7 @@ function MonthView({
                       >
                         {day.getDate()}
                       </span>
+                      {holiday && <span className="truncate text-xs">Holiday: {holiday}</span>}
                       {own.map((l) => (
                         <span key={l.courseId + l.start} className="truncate text-xs">
                           <span className="text-muted-foreground">{l.start}</span> {l.subject.name}
@@ -280,7 +301,7 @@ function MonthView({
             >
               {formatLongDay(day)}
             </button>
-            {lessonsOn(day, lessons, range).map((l) => (
+            {lessonsOn(day, lessons, range, holidays).map((l) => (
               <p key={l.courseId + l.start} className="text-sm">
                 <span className="text-muted-foreground">{l.start}</span> {l.subject.name} · {l.room}
               </p>
@@ -305,7 +326,7 @@ export default function Timetable(props: PageProps) {
       </>
     );
   }
-  const { overview, lessons } = result.data;
+  const { overview, lessons, holidays } = result.data;
   const heading = (
     <PageTitle title="Timetable">
       {overview.semester?.name ?? "No semester"} · {overview.programme.name}, semester{" "}
@@ -371,12 +392,19 @@ export default function Timetable(props: PageProps) {
       )}
       <p className="mb-4 text-sm text-muted-foreground">{semesterLine}</p>
       {view === "week" ? (
-        <WeekView monday={monday} lessons={lessons} range={range} today={today} />
+        <WeekView
+          monday={monday}
+          lessons={lessons}
+          range={range}
+          holidays={holidays}
+          today={today}
+        />
       ) : (
         <MonthView
           month={month}
           lessons={lessons}
           range={range}
+          holidays={holidays}
           today={today}
           onOpenWeek={showWeek}
         />

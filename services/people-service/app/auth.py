@@ -213,4 +213,4 @@ def own_student_filter(user: Principal) -> list[uuid.UUID] | None:
     return [user.person_id] if user.person_id else []
 
 
-WRITERS = require_role(Role.TEACHER, Role.ADMIN)
+ADMINS = require_role(Role.ADMIN)  # students and teachers are written by admins (decision 050)

@@ -1,6 +1,7 @@
 # 005. Energy-Charts as carbon and price source
 
-- Status: Accepted
+- Status: Accepted; the provider interfaces were not needed: carbon-service calls one client,
+  `EnergyChartsClient`, and ENTSO-E would be a second client
 - Date: 2026-10-20
 
 ## Context
@@ -70,6 +71,6 @@ Use **Energy-Charts** (`https://api.energy-charts.info`) for both signals:
 - Data lags about 2 hours behind real time.
 - Imports/exports between countries are not counted (production-based intensity).
 - Emission factors are averages, not plant-specific.
-- Attribution must be shown: "Energy-Charts.info (Fraunhofer ISE); prices
-  Bundesnetzagentur | SMARD.de; CC BY 4.0".
+- Attribution must be shown: "Data: Energy-Charts.info (Fraunhofer ISE), prices:
+  Bundesnetzagentur | SMARD.de, CC BY 4.0".
 - If rate limits become a problem, contact Fraunhofer ISE or switch to ENTSO-E.

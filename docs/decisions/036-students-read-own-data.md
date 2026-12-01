@@ -25,15 +25,15 @@ themselves. Its `auth.py` will copy the helper this decision adds.
 
 Data **about one student** is personal and is read only by that student, a teacher or an admin:
 
-| Service            | Route                                                     | Personal |
-| ------------------ | --------------------------------------------------------- | -------- |
-| people-service     | `GET /students`, `GET /students/{id}`                     | yes      |
-| curriculum-service | `GET /programme-enrolments`, `/programme-enrolments/{id}` | yes      |
-| curriculum-service | `GET /course-enrolments`, `/course-enrolments/{id}`       | yes      |
-| curriculum-service | `GET /students/{student_id}/overview`                     | yes      |
-| people-service     | `GET /teachers`, `/teachers/{id}`                         | no       |
-| curriculum-service | programmes, subjects, semesters, courses                  | no       |
-| schedule-service   | rooms, classes                                            | no       |
+| Service            | Route                                                             | Personal |
+| ------------------ | ----------------------------------------------------------------- | -------- |
+| people-service     | `GET /students`, `GET /students/{id}`                             | yes      |
+| curriculum-service | `GET /programme-enrolments`, `/programme-enrolments/{student_id}` | yes      |
+| curriculum-service | `GET /course-enrolments`, `/course-enrolments/{id}`               | yes      |
+| curriculum-service | `GET /students/{student_id}/overview`                             | yes      |
+| people-service     | `GET /teachers`, `/teachers/{id}`                                 | no       |
+| curriculum-service | programmes, subjects, semesters, courses                          | no       |
+| schedule-service   | rooms, classes                                                    | no       |
 
 Teachers, the catalogue, rooms and classes describe the university, not one student: the
 student UI needs them for every student (teacher names, room names, subjects of the

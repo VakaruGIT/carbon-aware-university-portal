@@ -1,6 +1,6 @@
 # 021. class-service: rooms and classes, teacher checked in people-service
 
-- Status: Accepted
+- Status: Accepted; renamed by [029](029-schedule-service.md), login added by [024](024-shared-jwt-check.md), demo seed removed by [030](030-one-seed.md), teacher taken from the course and room and teacher overlaps refused by [032](032-schedule-on-courses.md)
 - Date: 2026-10-27
 
 ## Context

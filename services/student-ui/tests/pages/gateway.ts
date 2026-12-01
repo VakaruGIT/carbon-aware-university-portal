@@ -88,6 +88,7 @@ export function fakeGateway(override: Answer = () => undefined): string[] {
         { id: "r1", name: "S101" },
         { id: "r2", name: "S102" },
       ]);
+    if (path === "/api/schedule/holidays") return page([]); // decision 052; tests override it
     if (path === "/api/people/teachers")
       return page([
         { id: "t-dinu", name: "Dr. Tudor Dinu" },

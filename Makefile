@@ -21,6 +21,8 @@ POSTGRES_DBS := auth people schedule curriculum attendance anomaly
 REGISTRY := ghcr.io/dumitrulunic
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
+# Pinned grafana/tempo chart: the traces of the services (decision 049).
+TEMPO_VERSION := 1.24.4
 # New tag on every deploy, so Kubernetes always rolls out the freshly built image.
 TAG := dev-$(shell date +%Y%m%d%H%M%S)
 # Extra helm options, e.g. HELM_ARGS="-f deploy/helm/region-scheduler/values-demo.yaml"
@@ -47,7 +49,7 @@ installed = helm status $(1) --kube-context $(KUBE_CONTEXT) -n $(2) >/dev/null 2
 
 .PHONY: help up down status deploy dev seed passwords \
 	cluster-up cluster-rename postgres-up monitoring-up dashboard-up gateway-up auth-secrets auth-up \
-	attendance-secrets anomaly-secrets history-off phone phone-off
+	attendance-secrets anomaly-secrets history-off phone phone-off release release-all demo demo-off
 
 # ---------------------------------------------------------------------------------------
 # Commands you use. `make help` lists only these (the lines with "## ").
@@ -126,10 +128,14 @@ demo: ## Before the talk: moves every 60 s, AI scan, the logins to use, the demo
 	@$(call helm_hosts,region-scheduler,env.MIN_STAY_SECONDS=60) && echo "region-scheduler: a move every 60 s"
 	@DEMO_PASSWORD="$$(kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users \
 		-o go-template='{{index .data "password" | base64decode}}' 2>/dev/null)" \
+		GRAFANA_PASSWORD="$$(kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret \
+		grafana-admin -o go-template='{{index .data "admin-password" | base64decode}}' 2>/dev/null)" \
 		uv run --no-project --python 3.12 python deploy/demo/demo.py on
 
-demo-off: ## After the talk: live data again, and the normal 10 min between moves
-	@uv run --no-project --python 3.12 python deploy/demo/demo.py off
+demo-off: ## After the talk: live data again, no demo holiday, and the normal 10 min between moves
+	@DEMO_PASSWORD="$$(kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users \
+		-o go-template='{{index .data "password" | base64decode}}' 2>/dev/null)" \
+		uv run --no-project --python 3.12 python deploy/demo/demo.py off
 	@$(call helm_hosts,region-scheduler,env.MIN_STAY_SECONDS=600) && echo "region-scheduler: back to 10 min"
 
 dev: ## Run one service in plain Docker, no Kubernetes (SERVICE=carbon-service PORT=8000), Ctrl+C stops
@@ -236,7 +242,7 @@ postgres-up:
 	helm upgrade --install postgres deploy/helm/postgres \
 		--kube-context $(KUBE_CONTEXT) --namespace $(NAMESPACE) --wait --timeout 5m
 
-# Prometheus + Grafana (needs internet once, for the chart); creates Grafana's password once.
+# Prometheus + Grafana + Tempo (needs internet once, for the charts); creates Grafana's password once.
 monitoring-up:
 	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
 	kubectl --context $(KUBE_CONTEXT) create namespace $(MONITORING_NAMESPACE) --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
@@ -246,6 +252,10 @@ monitoring-up:
 	helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version $(KPS_VERSION) \
 		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) \
 		--values deploy/monitoring/values.yaml --wait --timeout 8m
+	helm repo add grafana https://grafana.github.io/helm-charts --force-update
+	helm upgrade --install tempo grafana/tempo --version $(TEMPO_VERSION) \
+		--kube-context $(KUBE_CONTEXT) --namespace $(MONITORING_NAMESPACE) \
+		--values deploy/monitoring/tempo-values.yaml --wait --timeout 5m
 
 # Energy recording rules and the Grafana dashboard (needs monitoring-up).
 dashboard-up:

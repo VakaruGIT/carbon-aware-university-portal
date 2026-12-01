@@ -1,4 +1,4 @@
-// Warnings tab (decision 042): students whose attendance looks unusual, found by the night scan
+// Warnings tab (decision 042): students whose attendance looks unusual, found by the scan
 // of anomaly-service, with the reason. A hint for the teacher, not a verdict.
 import { useEffect, useState } from "react";
 
@@ -29,8 +29,8 @@ function Header({ scannedAt }: { scannedAt?: string | null }) {
     <div className="mb-6 grid gap-1">
       <h1 className="text-2xl font-semibold">Attendance warnings</h1>
       <p className="text-sm text-muted-foreground">
-        Students whose attendance looks unusual in your courses, found by the nightly AI scan. A
-        hint to talk to them, not a verdict.
+        Students whose attendance looks unusual in your courses, found by the AI scan. A hint to
+        talk to them, not a verdict.
         {scannedAt && <> Last scan: {when(scannedAt)}.</>}
       </p>
     </div>

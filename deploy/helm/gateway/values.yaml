@@ -31,7 +31,7 @@ apis:
     prefix: [students, teachers]
   schedule:
     service: schedule-service
-    prefix: [classes, rooms]
+    prefix: [classes, rooms, holidays] # holidays: decision 052
   curriculum:
     service: curriculum-service
     prefix:

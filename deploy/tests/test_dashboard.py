@@ -63,3 +63,15 @@ def test_the_ai_row_reads_metrics_the_anomaly_service_really_exports():
     assert used, "the dashboard has no AI panels"
     for metric in used:
         assert f'"{metric}"' in code, metric
+
+
+def test_the_moves_panels_read_metrics_the_region_scheduler_really_exports():
+    """Spec F8: the dashboard shows moves. A renamed scheduler metric would empty the panels."""
+    code = (DEPLOY.parent / "services" / "region-scheduler" / "app" / "loop.py").read_text()
+    used = set()
+    for panel in load()["panels"]:
+        for target in panel.get("targets", []):
+            used |= {m for m in metrics_in(target["expr"]) if m.startswith("scheduler_")}
+    assert used, "the dashboard has no moves panel"
+    for metric in used:
+        assert f'"{metric}"' in code, metric

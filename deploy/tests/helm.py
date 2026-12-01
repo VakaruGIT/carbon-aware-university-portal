@@ -37,6 +37,10 @@ SOURCE_METRICS = {
     "anomaly_warnings",
     "anomaly_reasons_total",
     "anomaly_scan_carbon_gco2_kwh",
+    "anomaly_scan_energy_kwh",  # CodeCarbon (decision 047)
+    "anomaly_scan_emissions_grams",
+    # region-scheduler, the moves panels (spec F8); test_dashboard checks they exist in its code
+    "scheduler_moves_total",
 }
 
 

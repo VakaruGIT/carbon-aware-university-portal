@@ -1,6 +1,6 @@
 # 035. Student pages: per-UI pages, one combined read per owning service
 
-- Status: Accepted
+- Status: Accepted; its privacy trade-off is closed by [036](036-students-read-own-data.md)
 - Date: 2026-11-04
 - Changes [decision 026](026-student-ui.md): the UIs are no longer pure copies; a short list of
   paths may differ per UI. Everything else stays identical and checked.

@@ -88,15 +88,23 @@ rectangle "Warning about attendance (AI)" {
   () "Attendance records" as AN3A
   () "Region scores" as AN3C
   () "LLM API" as AN3L
+  () "Placement status" as AN3R
+  () "Login" as AN3LO
   component "<color:#7A1F3D><&task{scale=1.5}></color> attendance-service" as AN3AT <<carbon-aware>>
   component "<color:#7A1F3D><&bolt{scale=1.5}></color> carbon-service" as AN3CS
   component "<color:#7A1F3D><&globe{scale=1.5}></color> Groq" as AN3G <<external>>
+  component "<color:#7A1F3D><&transfer{scale=1.5}></color> region-scheduler" as AN3RS
+  component "<color:#7A1F3D><&key{scale=1.5}></color> auth-service" as AN3AU <<carbon-aware>>
   AN3 -down-( AN3A
   AN3 -down-( AN3C
   AN3 -down-( AN3L
+  AN3 -down-( AN3R
+  AN3 -down-( AN3LO
   AN3A -down- AN3AT
   AN3C -down- AN3CS
   AN3L -down- AN3G
+  AN3R -down- AN3RS
+  AN3LO -down- AN3AU
 }
 
 rectangle "Managing curricula" {

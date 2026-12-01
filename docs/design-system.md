@@ -1,6 +1,6 @@
 # Design system — RMO University Portal
 
-The look of the React UIs (teacher-ui, student-ui, later admin-ui). Decision:
+The look of the React UIs (teacher-ui, student-ui, admin-ui). Decision:
 [034](decisions/034-design-system.md). **RMO University** is the (fictional) university the portal
 is built for; the product is the **RMO University Portal**.
 

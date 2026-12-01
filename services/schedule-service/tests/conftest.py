@@ -146,7 +146,7 @@ def raw_client(database_url, monkeypatch, auth_service):
     monkeypatch.setenv("DATABASE_URL", database_url)
     db.get_engine.cache_clear()
     with db.get_engine().begin() as connection:
-        connection.exec_driver_sql("truncate classes, rooms")
+        connection.exec_driver_sql("truncate classes, rooms, holidays")
     yield TestClient(app, raise_server_exceptions=False)
     db.get_engine.cache_clear()
 

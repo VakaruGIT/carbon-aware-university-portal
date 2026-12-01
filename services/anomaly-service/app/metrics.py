@@ -18,6 +18,12 @@ REASONS = Counter(
 )  # source: llm or template; the dashboard's proof that the LLM writes them (decision 042)
 SCAN_SECONDS = Gauge("anomaly_scan_seconds", "How long the last scan took")
 SCAN_CARBON = Gauge(
-    "anomaly_scan_carbon_gco2_kwh", "Best region's carbon intensity at the last scan"
+    "anomaly_scan_carbon_gco2_kwh", "Carbon intensity of the region the last scan ran in"
 )
 LAST_SCAN = Gauge("anomaly_last_scan_timestamp_seconds", "When the last scan finished")
+SCAN_ENERGY = Gauge(
+    "anomaly_scan_energy_kwh", "Energy of the last scan, measured with CodeCarbon (decision 047)"
+)
+SCAN_EMISSIONS = Gauge(
+    "anomaly_scan_emissions_grams", "CO2 of the last scan: its energy x its region's intensity"
+)

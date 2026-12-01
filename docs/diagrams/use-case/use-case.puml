@@ -19,12 +19,13 @@ actor "Admin" as Admin
 rectangle "<color:#7A1F3D><&layers{scale=1.5}></color> Carbon-aware platform" {
   usecase "<color:#7A1F3D><&transfer{scale=1.5}></color> UC1 Move workloads\nto the cleanest region" as UC1
   usecase "<color:#7A1F3D><&dashboard{scale=1.5}></color> UC6 Monitor carbon,\ncost and placement" as UC6
+  usecase "<color:#7A1F3D><&bolt{scale=1.5}></color> Rank regions by\nlive grid data" as Rank
 }
 
-rectangle "<color:#7A1F3D><&people{scale=1.5}></color> University portal" {
+rectangle "<color:#7A1F3D><&people{scale=1.5}></color> University portal" as Portal {
   usecase "<color:#7A1F3D><&calendar{scale=1.5}></color> UC12 Create a class" as UC12
   usecase "<color:#7A1F3D><&task{scale=1.5}></color> UC7 Take attendance\nwith a QR code" as UC7
-  usecase "<color:#7A1F3D><&lightbulb{scale=1.5}></color> UC10 Get warned about\nunusual attendance\n(AI, planned)" as UC10
+  usecase "<color:#7A1F3D><&lightbulb{scale=1.5}></color> UC10 Get warned about\nunusual attendance\n(AI)" as UC10
   usecase "<color:#7A1F3D><&book{scale=1.5}></color> UC13 Enrol a student\nin a course" as UC13
   usecase "<color:#7A1F3D><&key{scale=1.5}></color> Log in" as Login
 }
@@ -34,7 +35,9 @@ actor "Kubernetes" as K8S <<system>>
 
 Timer -- UC1
 Operator -- UC6
-UC1 -- Grid
+Rank -- Grid
+UC1 ..> Rank : <<include>>
+UC10 ..> Rank : <<include>>
 UC1 -- K8S
 
 Teacher -- UC12
@@ -47,4 +50,14 @@ UC12 ..> Login : <<include>>
 UC7 ..> Login : <<include>>
 UC10 ..> Login : <<include>>
 UC13 ..> Login : <<include>>
+
+note as Moves
+  UC1 moves the portal's services
+  (UIs, auth, people, curriculum,
+  schedule, attendance, anomaly)
+  to the best region.
+  The attendance anchor stays.
+end note
+UC1 .. Moves
+Moves .. Portal
 @enduml

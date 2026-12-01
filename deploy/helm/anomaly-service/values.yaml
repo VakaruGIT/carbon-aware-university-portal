@@ -7,7 +7,7 @@ image:
 
 port: 8000
 
-# One pod is enough: not critical, nobody waits for it at night. During a region move the
+# One pod is enough: not critical, nobody waits for a scan. During a region move the
 # rolling update starts the new pod first; a PostgreSQL lock keeps one scan at a time.
 replicas: 1
 
@@ -31,11 +31,14 @@ attendance:
 carbon:
   url: http://carbon-service:8000
 
-# Night window, all UTC (decision 042).
-night:
-  start: "22:00"
-  end: "06:00"
-  deadline: "05:00"
+# region-scheduler GET /status: the region this service runs in (decision 047, CodeCarbon).
+regionScheduler:
+  url: http://region-scheduler:8000
+
+# When automatic scans run (decision 048): at most one per period of the day (UTC), as soon as
+# the best region is green, and at the latest after maxHoursWithoutScan.
+scanEveryHours: 6
+maxHoursWithoutScan: 24
 greenThreshold: 200 # gCO2/kWh of the best region
 historyWeeks: 6
 contamination: 0.02
@@ -46,6 +49,7 @@ groq:
   secret: groq-api
   model: openai/gpt-oss-120b # check the model list in the Groq console
   timeoutSeconds: 10
+  reasoningEffort: low # gpt-oss thinks briefly, so 25 reasons fit its output; "" = not sent
 
 # No nodeSelector / affinity here on purpose: the region-scheduler owns placement
 # (CLAUDE.md rule 6).
@@ -56,3 +60,7 @@ resources:
     memory: 192Mi
   limits:
     memory: 512Mi # scikit-learn and the feature rows of one scan
+
+# OpenTelemetry traces (decision 049): Tempo in the monitoring namespace. Empty: off.
+tracing:
+  endpoint: http://tempo.monitoring:4318

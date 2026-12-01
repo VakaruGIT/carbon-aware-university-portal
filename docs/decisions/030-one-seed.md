@@ -1,6 +1,6 @@
 # 030. One seed for the whole app, unique names, `@example.com`
 
-- Status: Accepted
+- Status: Accepted; two classes per course (120 classes) by [032](032-schedule-on-courses.md)
 - Date: 2026-11-04
 - Replaces the demo seeds of [decision 021](021-class-service.md) (class-service) and of the
   people-service README, and the data part of [decision 027](027-make-seed.md). The password rule

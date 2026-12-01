@@ -1,6 +1,6 @@
 # 039. Teacher attendance page: QR shown with `qrcode.react`, writes through the session
 
-- Status: Accepted
+- Status: Accepted; the QR value is changed by [040](040-student-check-in-page.md), names added by [041](041-check-in-names-and-teacher-scope.md)
 - Date: 2026-11-07
 
 ## Context

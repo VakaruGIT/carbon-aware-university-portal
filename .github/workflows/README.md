@@ -1,12 +1,12 @@
-# GitHub Actions — CI
+# GitHub Actions — CI and CD
 
 Roadmap step 10 (done early, before step 5). Decision:
 [009 — CI/CD with GitHub Actions](../../docs/decisions/009-ci-cd-github-actions.md),
 [023 — web UIs next to the Python services](../../docs/decisions/023-ci-node-uis.md)
 (replaces [020](../../docs/decisions/020-ci-affected-services-only.md), whose rules it keeps).
 
-CI checks every change automatically on GitHub's servers. Nothing runs on our PCs.
-CD (deploy to the local k3d cluster through a self-hosted runner) is step 11, later.
+CI checks every change automatically on GitHub's servers. CD (step 11) deploys `main` to the local
+k3d cluster through a self-hosted runner: see [CD](#cd-cdyml-decision-044) below.
 
 ## When it runs
 
@@ -24,7 +24,7 @@ A new push to the same PR cancels the older, still-running check.
 | `changes`            | `git diff` against the PR base → lists `python`, `node` and `services` to check                                   | never (it only decides)                                                     |
 | `format`             | `npx prettier --check .`                                                                                          | Markdown / YAML / JSON not formatted                                        |
 | `helm`               | `helm lint` every chart in `deploy/helm/`                                                                         | a chart is broken                                                           |
-| `deploy-tests`       | `uv sync` → `ruff check` → `ruff format --check` → `pytest` in `deploy/tests/`                                    | a chart or `values.yaml` breaks a rule (placement, ServiceMonitor, secrets) |
+| `deploy-tests`       | `uv sync` → `ruff check` → `ruff format --check` (also `deploy/demo`) → `pytest` in `deploy/tests/`               | a chart or `values.yaml` breaks a rule (placement, ServiceMonitor, secrets) |
 | `python (<service>)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest`                                                       | lint error, unformatted code, failing test                                  |
 | `node (<ui>)`        | `npm ci` → `npm run typecheck` → `npm test` in `services/<ui>`                                                    | type error, failing test (a UI must define both scripts)                    |
 | `image (<service>)`  | `docker build` of `services/<name>/Dockerfile` (needed for Python and Node projects); on `main` also push to GHCR | Dockerfile does not build                                                   |
@@ -62,9 +62,8 @@ ghcr.io/dumitrulunic/<service>:latest
 
 - Login uses the built-in `GITHUB_TOKEN`; no secrets to create.
 - The workflow gets `packages: write` only in the `image` job; all other jobs are read-only.
-- New GHCR packages are **private** by default. CD (step 11) needs the cluster to pull
-  them: either make the package public (package settings on GitHub) or add an
-  image pull secret. Decided in step 11.
+- The packages are **private**, like the repository. CD pulls them with the job's own
+  `GITHUB_TOKEN` and imports them into k3d, so the cluster needs no pull secret (decision 044).
 
 ## Reading a failed run
 
@@ -84,8 +83,10 @@ ghcr.io/dumitrulunic/<service>:latest
 | deploy-tests | `uv run pytest` in `deploy/tests/`             |
 | docker build | `make dev SERVICE=<service>`                   |
 
-The `python (people-service)` and `python (schedule-service)` jobs and the `deploy-tests` job start throwaway Docker containers
-(PostgreSQL), which the GitHub runner provides; the first run pulls the image. The `deploy-tests` job also runs `promtool` (step 9) from a pinned Prometheus image through Docker.
+The `python (<service>)` jobs of the services with a database (auth, people, schedule, curriculum,
+attendance, anomaly) and the `deploy-tests` job start throwaway Docker containers (PostgreSQL),
+which the GitHub runner provides; the first run pulls the image. The `deploy-tests` job also runs
+`promtool` from a pinned Prometheus image through Docker.
 
 Never skip or delete a failing test to make CI green (CLAUDE.md testing rules).
 
@@ -111,7 +112,7 @@ It never runs for a pull request; `workflow_dispatch` deploys again by hand.
 
 The token from step 2 is used once and never stored in the repo.
 
-## Branch protection (GitHub setting, optional)
+## Branch protection (GitHub setting)
 
-Settings → Branches → rule for `main`: require a pull request and require the CI checks
-to pass. Then a red CI blocks the merge button.
+Settings → Branches → rule for `main`: require a pull request and require the CI checks to pass.
+Then a red CI blocks the merge button (spec N10, decision 009).

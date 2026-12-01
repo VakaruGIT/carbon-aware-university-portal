@@ -46,12 +46,12 @@ k3d, kubectl, make — see [setup → Prerequisites](../../docs/setup.md#prerequ
 
 ## Commands (Makefile)
 
-| Command           | What it does                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `make up`         | creates the cluster first (step `cluster-up`), then everything else (root README → Quickstart)      |
-| `make cluster-up` | only the cluster: create it from `cluster.yaml`, or start it if it exists, and switch kubectl to it |
-| `make status`     | show nodes with their `role` and `region` labels, and the pods                                      |
-| `make down`       | delete the cluster (all data in it is lost)                                                         |
+| Command           | What it does                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `make up`         | creates the cluster first (step `cluster-up`), then everything else ([setup → Run it](../../docs/setup.md#run-it)) |
+| `make cluster-up` | only the cluster: create it from `cluster.yaml`, or start it if it exists, and switch kubectl to it                |
+| `make status`     | show nodes with their `role` and `region` labels, and the pods                                                     |
+| `make down`       | delete the cluster (all data in it is lost)                                                                        |
 
 `cluster-up` checks first that Docker is running: a stopped Docker would otherwise look like
 "no cluster" and k3d would try to create one. After creating, it renames the node containers

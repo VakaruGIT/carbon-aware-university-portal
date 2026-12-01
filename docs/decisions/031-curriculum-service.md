@@ -1,9 +1,7 @@
 # 031. curriculum-service: programmes, subjects, semesters, courses, enrolments
 
-- Status: Accepted
+- Status: Accepted; student reads narrowed by [036](036-students-read-own-data.md)
 - Date: 2026-11-04
-- Names changed before merge (same day): term → semester, offering → course, the old course →
-  subject, membership → programme enrolment, enrolment → course enrolment.
 
 ## Context
 

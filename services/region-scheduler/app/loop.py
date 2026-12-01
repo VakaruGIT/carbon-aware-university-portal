@@ -8,8 +8,8 @@ from collections.abc import Callable
 import httpx
 from prometheus_client import Counter, Gauge
 
-from app.cluster import Cluster
-from app.decide import Decision, Region, decide
+from app.cluster import Cluster, Workload
+from app.decide import CLASS_ORDER, Decision, Region, class_rules, decide
 
 log = logging.getLogger("region-scheduler")
 
@@ -43,6 +43,15 @@ def http_fetcher(base_url: str, timeout: float = 10) -> Callable[[], dict]:
     return fetch
 
 
+def _gap(workload: Workload, scores: dict[Region, float | None]) -> float:
+    """Score gap a move would win; a first placement counts as the largest."""
+    current = scores.get(workload.region) if workload.region else None
+    best = min((s for s in scores.values() if s is not None), default=None)
+    if current is None or best is None:
+        return float("inf")
+    return current - best
+
+
 class Scheduler:
     def __init__(
         self,
@@ -50,12 +59,14 @@ class Scheduler:
         fetch_regions: Callable[[], dict],
         min_gap: float = 0.15,
         min_stay: float = 600,
+        max_moves: int = 2,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._cluster = cluster
         self._fetch = fetch_regions
         self._min_gap = min_gap
         self._min_stay = min_stay
+        self._max_moves = max_moves
         self._clock = clock
         self.last_decisions: dict[str, Decision] = {}  # for GET /status
         self.last_regions: dict[str, Region | None] = {}  # region after the last round
@@ -71,18 +82,30 @@ class Scheduler:
             return {}
         CARBON_UP.set(1)
 
+        workloads = self._cluster.carbon_aware()
         decisions: dict[str, Decision] = {}
-        regions: dict[str, Region | None] = {}
-        for workload in self._cluster.carbon_aware():
-            decision = decide(
-                workload.region,
-                best,
-                scores,
-                workload.last_move,
-                now,
-                self._min_gap,
-                self._min_stay,
+        for workload in workloads:
+            gap, stay = class_rules(workload.move_class, self._min_gap, self._min_stay)
+            decisions[workload.name] = decide(
+                workload.region, best, scores, workload.last_move, now, gap, stay
             )
+
+        # Decision 045: the next wave waits until the last one is rolled out, then the most
+        # eager class and the largest gap move first, at most max_moves per round.
+        wanted = [w for w in workloads if decisions[w.name].target is not None]
+        rolling = sorted(w.name for w in workloads if w.rolling)
+        if wanted and rolling:
+            for w in wanted:
+                decisions[w.name] = Decision(None, f"waiting: {rolling[0]} is still rolling out")
+            wanted = []
+        wanted.sort(key=lambda w: (CLASS_ORDER.index(w.move_class), -_gap(w, scores), w.name))
+        for w in wanted[self._max_moves :]:
+            reason = f"waiting: {self._max_moves} moves this round ({decisions[w.name].reason})"
+            decisions[w.name] = Decision(None, reason)
+
+        regions: dict[str, Region | None] = {}
+        for workload in workloads:
+            decision = decisions[workload.name]
             region = workload.region
             if decision.target is not None:
                 try:

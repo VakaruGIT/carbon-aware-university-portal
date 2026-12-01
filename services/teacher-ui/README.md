@@ -9,28 +9,33 @@ Roadmap step 18. Decisions: [022 — Teacher UI](../../docs/decisions/022-teache
 [042 — anomaly-service](../../docs/decisions/042-anomaly-service.md) (Warnings tab, step 41).
 Spec: P4 in [spec.md](../../docs/spec.md). Talks to [auth-service](../auth-service/README.md).
 
-The **web UI for teachers**: log in, see "Logged in as …", log out. Nothing else yet; the
-pages to manage classes and rooms come later ("Richer UIs" in the roadmap). It is the first of
-three role UIs; the Student UI and Admin UI (steps 19–20) copy its structure.
+The **web UI for teachers**: log in, take attendance with a QR code (UC7), add weekly classes to
+own courses (UC12), read the AI warnings (UC10). It is the first of three role UIs; the Student UI
+and Admin UI (steps 19–20) copy its structure.
 
 A static React app served by nginx, so it is stateless: **carbon-aware**, moved between
 regions by the region-scheduler, 2 replicas.
 
-> Status: implemented. Automated tests pass; live-tested on Linux in k3d and Chrome on 2026-10-27: teacher login, student refused, reload keeps the login, logout, proxy allow-list, security headers, and a west → south region move with 0 of 3328 requests failed. macOS and Windows are untested.
+> Status: done (steps 18, 33, 36, 41, 50, 53, 55). Automated tests pass; live-tested in k3d and
+> Chrome: teacher login, student refused, reload keeps the login, logout, hidden API paths `404`,
+> security headers, check-in with a phone, and a region move with no failed
+> request.
 
 ## Screens and flow
 
 Look and components: [design system](../../docs/design-system.md) (decision 034).
 
-| Screen           | When                                       | What it shows                                                                                                                                                         |
-| ---------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Login            | no session                                 | centered card: logo, "RMO University", portal name, e-mail, password, "Log in"; a red alert on failure                                                                |
-| Me               | logged in as a `teacher`                   | top bar (logo, name, e-mail, "Log out"), a welcome card: "Logged in as teacher"                                                                                       |
-| Denied           | login worked but the role is not `teacher` | "This portal is for teachers." and the login form                                                                                                                     |
-| Attendance (039) | tab `/attendance`                          | the teacher's classes with **Start check-in** / **Show QR**; the check-in screen (`?session=<id>`): large QR, "changes in N s", "present: 27 of 30", **End check-in** |
+| Screen           | When                                       | What it shows                                                                                                                                                                     |
+| ---------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login            | no session                                 | centered card: logo, "RMO University", portal name, e-mail, password, "Log in"; a red alert on failure                                                                            |
+| Me               | logged in as a `teacher`                   | top bar (logo, e-mail, tabs, "Enter demo", "Log out"), a card: "Logged in as teacher"                                                                                             |
+| Denied           | login worked but the role is not `teacher` | "This portal is for teachers." and the login form                                                                                                                                 |
+| Attendance (039) | tab `/attendance`                          | the teacher's classes with **Start check-in** / **Show QR**; the check-in screen (`?session=<id>`): large QR, "changes in N s", "present: 27 of 30", **End check-in**             |
+| Classes (UC12)   | tab `/classes`                             | the teacher's weekly classes (day, time, course, room) and an **Add a class** form: own course, room, day, start, end; schedule-service's reason when the room or teacher is busy |
 
 1. **Log in:** `POST /api/auth/login` with e-mail and password. `401` → "Wrong e-mail or
-   password" (the same text for both, as auth-service). Other errors → "Try again later".
+   password." (the same text for both, as auth-service). No answer → "The server is not
+   reachable. Try again later."; other errors → "Something went wrong. Try again later."
 2. **Role check:** the token pair carries `role`. If it is not `teacher`, the UI calls
    `POST /api/auth/logout`, forgets the tokens and shows the Denied screen.
 3. **Me page:** `GET /api/auth/me` with the access token gives `email` and `role`.
@@ -50,9 +55,16 @@ The list reads `GET /api/schedule/classes?teacher_id=<me>`, `GET /api/curriculum
 `GET /api/attendance/sessions?open=true`. **Start check-in** sends `POST /api/attendance/sessions`;
 the screen fetches `…/sessions/{id}/code` again when `expires_in` runs out and `…/sessions/{id}`
 every 5 s; **End check-in** sends `POST …/close`. `409 session_already_open` opens the existing
-session; `409 session_closed` (15 min passed) shows the final count; `503` an alert with Try
-again. The QR is drawn by `qrcode.react` as an `<svg>` (no `data:` URL, the CSP stays
+session; `409 session_closed` (15 min passed) shows the final count; `409 holiday` shows schedule-service's
+text ("… is a holiday (Winter break): no check-in today.", decision 052); `403` "You do not
+teach this class."; any other failure "The check-in could not start. Try again in a moment." The QR is drawn by `qrcode.react` as an `<svg>` (no `data:` URL, the CSP stays
 `'self'`). Writes go through `session.postJson` (shared with student-ui, same `401` refresh).
+
+**Classes (UC12).** The list is the one of the Attendance tab. The form offers the teacher's
+courses (`GET /api/curriculum/courses?teacher_id=<me>` with subject names) and every room
+(`GET /api/schedule/rooms`), and sends `POST /api/schedule/classes` with course, room, weekday
+and times. schedule-service takes the teacher and semester from the course (decision 032); its
+`409` text (room or teacher busy) and `422` text are shown as they come.
 
 **Names ([decision 041](../../docs/decisions/041-check-in-names-and-teacher-scope.md)):**
 under the counts, **Present** (name, time) and **Missing** lists, from `…/sessions/{id}/roster` (once),
@@ -69,7 +81,7 @@ The QR holds `https://student.<same host and port>/check-in?code=…` (the page'
 shown under the QR. How to test it: [docs/testing-check-in.md](../../docs/testing-check-in.md).
 
 **Warnings (step 41, [decision 042](../../docs/decisions/042-anomaly-service.md)).** The
-students whose attendance looks unusual in the teacher's courses, from the nightly AI scan:
+students whose attendance looks unusual in the teacher's courses, from the AI scan, which runs when power is green:
 student, course, attendance (with the class average) and the reason, marked "AI text" (written by
 the LLM) or "Standard text" (the template). It reads `GET /api/anomaly/warnings?limit=200`
 (anomaly-service narrows it to the teacher's own courses by the token),
@@ -103,11 +115,12 @@ No `/metrics`: UIs are exempt from rule 3's metrics endpoint (decision 022).
 
 The image has no runtime settings and knows no service address. The chart has these values:
 
-| Setting        | Default             | Meaning                                                                                              |
-| -------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
-| `ingress.host` | `teacher.localhost` | `https://teacher.localhost:8443` (Traefik ingress, HTTPS only); also listed in the gateway's `hosts` |
-| `replicas`     | `2`                 | one pod can move while the other serves                                                              |
-| `resources`    | 20m CPU / 32Mi      | small; limit 128Mi                                                                                   |
+| Setting              | Default             | Meaning                                                                                              |
+| -------------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ingress.host`       | `teacher.localhost` | `https://teacher.localhost:8443` (Traefik ingress, HTTPS only); also listed in the gateway's `hosts` |
+| `ingress.extraHosts` | `[]`                | more host names, only while `make phone` runs (decision 040)                                         |
+| `replicas`           | `2`                 | one pod can move while the other serves                                                              |
+| `resources`          | 20m CPU / 32Mi      | small; limit 128Mi                                                                                   |
 
 No secrets in the image or the chart: the UI holds no password or key. The pods run as the
 nginx user (uid 101) with a read-only filesystem; only `/tmp` is writable (pid and temp files).
@@ -120,14 +133,12 @@ make deploy SERVICE=teacher-ui        # after a code change: rebuild and roll ou
 # then open https://teacher.localhost:8443 (accept the self-signed certificate once)
 ```
 
-**A teacher login does not exist yet.** An admin creates it in the auth-service Swagger
-(`kubectl -n carbon-portal port-forward svc/auth-service 8003:8000`, then
-`http://localhost:8003/docs`): log in as the first admin (`make passwords` prints the
-password), authorize with the access token, then `POST /users` with
-`{"email": "...", "password": "at least 10 characters", "role": "teacher", "person_id": "<id of a teacher in people-service>"}`.
+Teacher logins come from `make seed` (`make passwords` prints the password); `make demo` opens
+this UI with a teacher's e-mail filled in. An admin adds more on the Users page of the Admin UI.
 
 Local development without Kubernetes: `npm ci && npm run dev` in this folder; Vite proxies
-`/api/auth` to a port-forwarded auth-service (`vite.config.ts`).
+the four public auth routes (`/api/auth/login`, `/refresh`, `/logout`, `/me`) to a
+port-forwarded auth-service (`vite.config.ts`).
 
 ## Code layout
 
@@ -142,12 +153,17 @@ services/teacher-ui/
     components/ui/               # shadcn/ui: button, input, label, card, alert
     components/Brand.tsx         # logo, "RMO University", portal name
     components/AppShell.tsx      # top bar and content column after login
+    components/Login.tsx         # the login card (e-mail prefilled from ?email=)
+    components/DemoTour.tsx      # "Enter demo": the guided tour
+    lib/demo.ts  pages/demo.ts   # tour engine; this UI's tour steps
+    lib/pages.ts  nav.ts         # page props; tabs and routes
     portal.ts                    # role, title, texts: the only file that differs from student-ui
     messages.ts                  # the texts shown for failed logins
     auth/types.ts                # Role, TokenPair, Me
     auth/api.ts                  # fetch calls to /api/auth, problem+json errors
     auth/session.ts              # tokens: access in memory, refresh in sessionStorage
-    pages/Login.tsx  pages/Me.tsx  pages/attendance.ts (data, TIMING)
+    pages/Me.tsx  pages/attendance.ts (data, TIMING)
+    pages/classes.ts  pages/Classes.tsx    # UC12: my classes, add a class
     pages/Attendance.tsx         # 039: my classes, check-in screen with the QR
     pages/warnings.ts  pages/Warnings.tsx  # 042: the AI scan's warnings of my courses
   public/logo.svg  favicon.svg   # copies of docs/design/
@@ -173,25 +189,25 @@ services/teacher-ui/
 `npm test` in this folder (Vitest + Testing Library). Vital paths only; `fetch` is mocked, no
 network and no cluster.
 
-| Test                  | Checks                                                                                                                                                                                                         |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| login stores tokens   | the refresh token is in `sessionStorage`, not in `localStorage`; the access token only in memory                                                                                                               |
-| wrong password        | shows the error text, stores nothing                                                                                                                                                                           |
-| wrong role            | a student or admin login calls `/logout`, stores nothing, shows "for teachers"                                                                                                                                 |
-| reload                | with a stored refresh token the session comes back through `/refresh`; a restored non-teacher session is logged out                                                                                            |
-| one refresh at a time | two parallel `401`s trigger one `/refresh` call; `/login` and `/refresh` are not retried                                                                                                                       |
-| refresh fails         | the Login screen is shown and the stored token is removed                                                                                                                                                      |
-| logout                | calls `/logout`, clears `sessionStorage` and memory, even if the call fails                                                                                                                                    |
-| late 401              | a 401 that arrives after another call already refreshed uses the new token and does not rotate again                                                                                                           |
-| logout during refresh | a refresh still running when the teacher logs out cannot bring the session back; the token it issued is revoked                                                                                                |
-| contrast              | every text token on its background reaches WCAG AA (4.5:1), read from `src/index.css`                                                                                                                          |
-| not JSON              | a 200 that is not JSON, or a 204 from a route that must answer with JSON, is an error and stores nothing                                                                                                       |
-| profile fails         | if `/me` fails right after login, the tokens are removed and `/logout` is called                                                                                                                               |
-| blocked storage       | when the browser blocks `sessionStorage`, the session falls back to memory instead of crashing                                                                                                                 |
-| StrictMode            | React's double effect in development restores the session with one `/refresh` call                                                                                                                             |
-| attendance            | list with Start / Show QR; start → `POST` and QR; new code after `expires_in`; counts refresh; End → `close`; `session_closed` → final count; `session_already_open` → open one; `503` alert; `?session=` kept |
-| warnings              | rows with name, course, attendance, reason and AI / standard badge; tab in the menu; empty → "No warnings" without a names call; `503` alert and Try again; people-service down → list without names           |
-| postJson              | JSON body, one refresh on `401`, problem+json `type` on errors                                                                                                                                                 |
+| Test                                                   | Checks                                                                                                                                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| login keeps the refresh token in the UI's storage only | the refresh token is in `sessionStorage`, not in `localStorage`; the access token only in memory                                                                                                               |
+| wrong password                                         | shows the error text, stores nothing                                                                                                                                                                           |
+| wrong role                                             | a student or admin login calls `/logout`, stores nothing, shows "for teachers"                                                                                                                                 |
+| reload                                                 | with a stored refresh token the session comes back through `/refresh`; a restored non-teacher session is logged out                                                                                            |
+| one refresh at a time                                  | two parallel `401`s trigger one `/refresh` call; `/login` and `/refresh` are not retried                                                                                                                       |
+| refresh fails                                          | the Login screen is shown and the stored token is removed                                                                                                                                                      |
+| logout                                                 | calls `/logout`, clears `sessionStorage` and memory, even if the call fails                                                                                                                                    |
+| late 401                                               | a 401 that arrives after another call already refreshed uses the new token and does not rotate again                                                                                                           |
+| logout during refresh                                  | a refresh still running when the teacher logs out cannot bring the session back; the token it issued is revoked                                                                                                |
+| contrast                                               | every text token on its background reaches WCAG AA (4.5:1), read from `src/index.css`                                                                                                                          |
+| not JSON                                               | a 200 that is not JSON, or a 204 from a route that must answer with JSON, is an error and stores nothing                                                                                                       |
+| profile fails                                          | if `/me` fails right after login, the tokens are removed and `/logout` is called                                                                                                                               |
+| blocked storage                                        | when the browser blocks `sessionStorage`, the session falls back to memory instead of crashing                                                                                                                 |
+| StrictMode                                             | React's double effect in development restores the session with one `/refresh` call                                                                                                                             |
+| attendance                                             | list with Start / Show QR; start → `POST` and QR; new code after `expires_in`; counts refresh; End → `close`; `session_closed` → final count; `session_already_open` → open one; `503` alert; `?session=` kept |
+| warnings                                               | rows with name, course, attendance, reason and AI / standard badge; tab in the menu; empty → "No warnings" without a names call; `503` alert and Try again; people-service down → list without names           |
+| postJson                                               | JSON body, one refresh on `401`, problem+json `type` on errors                                                                                                                                                 |
 
 CI (decision 023) runs `npm ci`, `npm run typecheck` and `npm test` in this folder, so
 `package.json` must define the scripts `typecheck` (`tsc --noEmit`) and `test` (Vitest), and
@@ -213,8 +229,8 @@ no secrets, non-root. The `/api` routes themselves are tested in `test_gateway.p
    `POST /api/auth/login` reaches auth-service, `/api/auth/users` gives `404`.
 4. **Region move** with the region-scheduler: a request loop against the UI shows 0 failed
    requests.
-5. All tests pass; `tsc`, `prettier` and `helm lint` are clean; checked on Linux (macOS and
-   Windows to be confirmed, CLAUDE.md portability rule).
+5. All tests pass; `tsc`, `prettier` and `helm lint` are clean; checked on Linux, macOS and
+   Windows (CLAUDE.md portability rule).
 
 ## Trade-offs
 
@@ -225,7 +241,7 @@ no secrets, non-root. The `/api` routes themselves are tested in `test_gateway.p
 
 ## Demo mode
 
-**Enter demo** in the top bar starts a short guided tour for the presentation: your classes, Start check-in, the changing QR code, who is present, and the AI warnings with the LLM reason. Each
+[Decision 053](../../docs/decisions/053-guided-demo-tours.md). **Enter demo** in the top bar starts a short guided tour for the presentation: your classes, Start check-in, the changing QR code, who is present, adding a class, and the AI warnings with the LLM reason. Each
 **Next** opens a page and highlights one part with a small box; **Exit demo** or Esc ends it. The
 tour is shared by the three UIs (`src/components/DemoTour.tsx`); the steps of this UI are in
 `src/pages/demo.ts`. See also [demo mode](../demo/README.md).

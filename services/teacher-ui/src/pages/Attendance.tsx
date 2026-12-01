@@ -140,7 +140,9 @@ function ClassList({
       setFailure(
         type === "forbidden"
           ? "You do not teach this class."
-          : "The check-in could not start. Try again in a moment.",
+          : type === "holiday" && error instanceof Error
+            ? error.message // "2026-12-24 is a holiday (Winter break): no check-in today." (052)
+            : "The check-in could not start. Try again in a moment.",
       );
     } finally {
       setBusy(null);

@@ -1,6 +1,7 @@
 # 014. Monitoring: kube-prometheus-stack, persistent Prometheus, Grafana behind Traefik
 
-- Status: Accepted
+- Status: Accepted; Tempo for traces is added by [049](049-opentelemetry-tracing-tempo.md); the
+  ports are bound to `127.0.0.1` in `deploy/k3d/cluster.yaml` (see Trade-offs)
 - Date: 2026-10-26
 
 ## Context

@@ -20,6 +20,7 @@ PUBLIC_ROUTES = {
     ("/api/people/teachers", "Prefix", "people-service"),
     ("/api/schedule/classes", "Prefix", "schedule-service"),
     ("/api/schedule/rooms", "Prefix", "schedule-service"),
+    ("/api/schedule/holidays", "Prefix", "schedule-service"),  # decision 052
     ("/api/curriculum/programmes", "Prefix", "curriculum-service"),
     ("/api/curriculum/subjects", "Prefix", "curriculum-service"),
     ("/api/curriculum/semesters", "Prefix", "curriculum-service"),

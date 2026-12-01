@@ -1,4 +1,4 @@
-"""The service's clock in one place, so tests can move time (the night window)."""
+"""The service's clock in one place, so tests can move time (the scan periods)."""
 
 import time
 from datetime import UTC, datetime

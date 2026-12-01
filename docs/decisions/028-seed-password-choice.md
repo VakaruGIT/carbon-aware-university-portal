@@ -1,6 +1,6 @@
 # 028. Seed password chosen at seed time; existing seed logins are reset to it
 
-- Status: Accepted
+- Status: Accepted; the e-mail domain is changed by [030](030-one-seed.md)
 - Date: 2026-11-03
 - Replaces the password part of [decision 027](027-make-seed.md); the rest of 027 stays.
 
@@ -41,6 +41,6 @@ change the password of the 333 logins that already exist.
 
 ## Trade-offs
 
-- A short, guessable password like `adminadmin` for 336 accounts, three of them admins. Fine on a
+- A short, guessable password like `adminadmin` for 334 accounts, three of them admins. Fine on a
   cluster bound to `127.0.0.1`; never on a shared one (as in decision 027).
 - `SEED_PASSWORD` is typed on the command line and may end up in the shell history.
