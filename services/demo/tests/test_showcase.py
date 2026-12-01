@@ -1,7 +1,11 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from app.showcase import (
     CLEAN,
+    DEFAULT_MAP_POINTS,
     DIRTY,
     Region,
     Scenario,
@@ -74,3 +78,10 @@ def test_map_points_default_and_custom():
     assert parse_map_points(None)[SOUTH]["name"] == "Spain"
     custom = parse_map_points('{"west": {"name": "X", "lat": 1, "lon": 2}, "mars": {}}')
     assert custom == {WEST: {"name": "X", "lat": 1, "lon": 2}}
+
+
+def test_every_default_region_has_a_country_shape():
+    path = Path(__file__).parents[1] / "app/static/vendor/natural-earth/countries.json"
+    features = json.loads(path.read_text(encoding="utf-8"))["features"]
+    shapes = {f["properties"]["shape"] for f in features}
+    assert {point["shape"] for point in DEFAULT_MAP_POINTS.values()} == shapes

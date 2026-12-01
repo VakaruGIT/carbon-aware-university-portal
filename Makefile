@@ -134,8 +134,9 @@ release-all:
 
 # Demo mode (services/demo/README.md): before and after the presentation. The seed password goes
 # to the script in the environment, never on a command line.
-demo: ## Before the talk: moves every 60 s, AI scan, the logins to use, the demo tabs opened
-	@$(call helm_hosts,region-scheduler,env.MIN_STAY_SECONDS=60) && echo "region-scheduler: a move every 60 s"
+demo: ## Before the talk: faster moves, AI scan, the logins to use, the demo tabs opened
+	@$(call helm_hosts,region-scheduler,env.LOOP_SECONDS=5$(comma)env.MIN_STAY_SECONDS=10) && \
+		echo "region-scheduler: decides every 5 s, a service may move again after 10 s"
 	@DEMO_PASSWORD="$$(kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users \
 		-o go-template='{{index .data "password" | base64decode}}' 2>/dev/null)" \
 		GRAFANA_PASSWORD="$$(kubectl --context $(KUBE_CONTEXT) -n $(MONITORING_NAMESPACE) get secret \
@@ -146,7 +147,8 @@ demo-off: ## After the talk: live data again, no demo holiday, and the normal 10
 	@DEMO_PASSWORD="$$(kubectl --context $(KUBE_CONTEXT) -n $(NAMESPACE) get secret seed-users \
 		-o go-template='{{index .data "password" | base64decode}}' 2>/dev/null)" \
 		uv run --no-project --python 3.12 python deploy/demo/demo.py off
-	@$(call helm_hosts,region-scheduler,env.MIN_STAY_SECONDS=600) && echo "region-scheduler: back to 10 min"
+	@$(call helm_hosts,region-scheduler,env.LOOP_SECONDS=60$(comma)env.MIN_STAY_SECONDS=600) && \
+		echo "region-scheduler: back to every 60 s and 10 min"
 
 dev: ## Run one service in plain Docker, no Kubernetes (SERVICE=carbon-service PORT=8000), Ctrl+C stops
 	docker build -t $(SERVICE):dev services/$(SERVICE)

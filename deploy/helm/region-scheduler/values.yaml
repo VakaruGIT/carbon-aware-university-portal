@@ -8,7 +8,7 @@ image:
 port: 8000
 
 # Passed to the container as environment variables (service README -> Configuration).
-# Demo mode for the presentation: MIN_STAY_SECONDS "60" (see values-demo.yaml).
+# Demo mode for the presentation: shorter LOOP_SECONDS and MIN_STAY_SECONDS (values-demo.yaml).
 env:
   CARBON_SERVICE_URL: "http://carbon-service:8000"
   LOOP_SECONDS: "60"

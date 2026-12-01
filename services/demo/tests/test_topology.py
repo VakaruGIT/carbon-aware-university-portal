@@ -43,8 +43,43 @@ def test_links_follow_the_data_flow():
     assert not any(a == "prometheus" for a, _ in links)  # no monitoring -> no scrape lines
 
 
+def test_web_uis_have_no_scrape_line():
+    services = build_services({"teacher-ui": Region.WEST}, POINTS, monitoring=True)
+    links = {(link["from"], link["to"]) for link in build_links(services)}
+    assert ("prometheus", "teacher-ui") not in links and ("traefik", "teacher-ui") in links
+
+
 def test_prometheus_scrape_lines_are_faint_and_reach_every_internal_service():
     services = build_services({"demo": Region.WEST}, POINTS, monitoring=True)
     scrapes = [link for link in build_links(services) if link["from"] == "prometheus"]
-    assert {link["to"] for link in scrapes} == {"demo", "carbon-service", "region-scheduler"}
+    assert {link["to"] for link in scrapes} == {
+        "demo",
+        "carbon-service",
+        "region-scheduler",
+    }
     assert all(link["faint"] for link in scrapes)
+
+
+def test_services_that_never_move_stay_put_wherever_the_others_are():
+    expected = {
+        "postgres": "platform",
+        "tempo": "platform",
+        "traefik": "entry",
+    }
+    for region in Region:
+        moving = {"attendance-service": region, "demo": region}
+        services = by_name(build_services(moving, POINTS, monitoring=True))
+        assert {n: services[n].where for n in expected} == expected
+        assert not any(services[n].moves for n in expected)
+        moving_one = services["attendance-service"]
+        assert moving_one.where == region and moving_one.moves
+
+
+def test_attendance_is_one_moving_service_without_an_anchor():
+    """Decision 055: it moves like the others, and its database stays."""
+    services = build_services({"attendance-service": Region.SOUTH}, POINTS, monitoring=True)
+    names = by_name(services)
+    assert "attendance-service-anchor" not in names and names["attendance-service"].moves
+    assert [s.name for s in services if s.where in set(Region)] == ["attendance-service"]
+    links = {(link["from"], link["to"]) for link in build_links(services)}
+    assert ("attendance-service", "postgres") in links

@@ -87,9 +87,9 @@ def moves_from_prometheus(result: list[dict]) -> list[dict]:
 
 
 DEFAULT_MAP_POINTS = {
-    "west": {"name": "France", "lat": 48.86, "lon": 2.35},
-    "central": {"name": "Germany", "lat": 50.11, "lon": 8.68},
-    "south": {"name": "Spain", "lat": 40.42, "lon": -3.70},
+    "west": {"name": "France", "lat": 48.86, "lon": 2.35, "shape": "fr"},
+    "central": {"name": "Germany", "lat": 50.11, "lon": 8.68, "shape": "de"},
+    "south": {"name": "Spain", "lat": 40.42, "lon": -3.70, "shape": "es"},
 }
 
 

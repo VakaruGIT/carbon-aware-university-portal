@@ -35,7 +35,7 @@ Open `http://demo.localhost:8080` during the presentation.
 
 ```
 +--------------------------------------------------------------+
-|  real map (Leaflet + OpenStreetMap)                          |
+|  real map (Leaflet + OpenFreeMap), countries filled by score |
 |     ( west )  France        ( central ) Germany              |
 |     28 g · 130 € · 0.30     238 g · 85 € · 0.72              |
 |                 ( south ) Spain   <- demo is HERE   BEST     |
@@ -47,6 +47,18 @@ Open `http://demo.localhost:8080` during the presentation.
 |  Served by pod demo-xyz on node k3d-carbon-portal-agent-2    |
 +--------------------------------------------------------------+
 ```
+
+Each country on the map is filled by its score: green below 0.25, yellow below 0.5, orange below
+0.75, red from 0.75, grey without data. The best region has a thicker border. A region whose
+`shape` is missing or unknown is drawn as a circle.
+
+**Why country shapes and not map tiles?** The OpenFreeMap tiles have border lines, not country
+areas, so there is nothing to fill. `static/vendor/natural-earth/countries.json` has the three
+outlines ([Natural Earth](https://www.naturalearthdata.com) 1:50m v5.1.2, public domain, European
+parts only). It is in the image, so the colours work without internet and without WebGL.
+
+**Why four colours, with green?** With yellow to red only, the best region still looks like a
+warning. The score stays written on the map, because red and green look alike to some people.
 
 The page polls `GET /api/showcase` every 3 s. After a button, demo moves within about a
 minute once the scheduler is in demo mode (60 s stay: `make demo`, or `make up DEMO=1` with
@@ -114,13 +126,13 @@ If one source is down, only its part of the page shows "not available".
 
 ### Extra configuration
 
-| Variable                      | Default                                                        | Meaning                                                |
-| ----------------------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
-| `CARBON_SERVICE_URL`          | `http://carbon-service:8000`                                   | regions + override                                     |
-| `SCHEDULER_URL`               | `http://region-scheduler:8000`                                 | current region + reason                                |
-| `PROMETHEUS_URL`              | `http://monitoring-kube-prometheus-prometheus.monitoring:9090` | history (check name after `make monitoring-up`)        |
-| `MAP_POINTS`                  | France 48.86,2.35 · Germany 50.11,8.68 · Spain 40.42,-3.70     | JSON `{region: {name, lat, lon}}`; empty: the defaults |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | chart `tracing.endpoint` (`http://tempo.monitoring:4318`)      | traces to Tempo (decision 049); empty: off             |
+| Variable                      | Default                                                        | Meaning                                                                                            |
+| ----------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `CARBON_SERVICE_URL`          | `http://carbon-service:8000`                                   | regions + override                                                                                 |
+| `SCHEDULER_URL`               | `http://region-scheduler:8000`                                 | current region + reason                                                                            |
+| `PROMETHEUS_URL`              | `http://monitoring-kube-prometheus-prometheus.monitoring:9090` | history (check name after `make monitoring-up`)                                                    |
+| `MAP_POINTS`                  | France 48.86,2.35 · Germany 50.11,8.68 · Spain 40.42,-3.70     | JSON `{region: {name, lat, lon, shape}}` (`shape`: an id in `countries.json`); empty: the defaults |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | chart `tracing.endpoint` (`http://tempo.monitoring:4318`)      | traces to Tempo (decision 049); empty: off                                                         |
 
 ## CPU load
 
@@ -177,14 +189,14 @@ services/demo/
     topology.py   which services the map shows and who talks to whom (no I/O)
     load.py       CPU load loop
     tracing.py    OpenTelemetry traces to Tempo (decision 049)
-    static/       the showcase page (HTML, JS, CSS, Leaflet)
+    static/       the showcase page (HTML, JS, CSS, Leaflet, country shapes)
   tests/
     test_load.py  test_showcase.py  test_topology.py  test_tour.py
 ```
 
 ## Tests
 
-29 tests, no network: the busy/idle split for a given `CPU_LOAD` (including 0 and values
+33 tests, no network: the busy/idle split for a given `CPU_LOAD` (including 0 and values
 outside 0–1), the scenarios and move history, the map topology, and the tour steps (A and B
 differ from the current region, texts fit the box).
 

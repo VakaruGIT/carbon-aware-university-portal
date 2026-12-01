@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Carbon-aware portal — showcase</title>
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="/static/vendor/maplibre-gl/maplibre-gl.css" />
     <link rel="stylesheet" href="/static/showcase.css" />
   </head>
   <body>
@@ -17,6 +18,12 @@
     <main>
       <section class="map-panel">
         <div id="map" aria-label="Map of the three regions"></div>
+        <p class="score-key">
+          Score: <i class="best"></i> below 0.25, clean and cheap <i class="good"></i> below 0.5
+          <i class="poor"></i> below 0.75 <i class="worst"></i> 0.75 or more <i></i> no data
+        </p>
+        <ul id="legend" class="legend" aria-label="Services"></ul>
+        <p class="legend-hint">Point at an icon or a name to see its connections.</p>
         <p id="reason" class="reason">Waiting for data…</p>
       </section>
 
@@ -62,6 +69,9 @@
     </div>
 
     <script src="/static/vendor/leaflet/leaflet.js"></script>
+    <script src="/static/vendor/maplibre-gl/maplibre-gl.js"></script>
+    <script src="/static/vendor/maplibre-gl-leaflet/leaflet-maplibre-gl.js"></script>
+    <script src="/static/services.js"></script>
     <script src="/static/showcase.js"></script>
   </body>
 </html>

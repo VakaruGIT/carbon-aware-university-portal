@@ -75,6 +75,15 @@ main {
   background: #1d252d;
 }
 
+#map .leaflet-control-attribution {
+  background: rgb(15 20 25 / 75%);
+  color: var(--muted);
+}
+
+#map .leaflet-control-attribution a {
+  color: var(--muted);
+}
+
 .reason {
   margin: 0;
   padding: 10px 14px;
@@ -216,51 +225,139 @@ footer {
   font-size: 13px;
 }
 
-/* service icons on the map */
-.service {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 40px;
+/* a country fades to its new colour instead of jumping */
+.region-area {
+  transition:
+    fill 0.8s,
+    stroke 0.8s;
 }
 
+.score-key {
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.score-key i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin: 0 3px 0 10px;
+  border-radius: 2px;
+  vertical-align: -1px;
+  background: #8b98a5;
+}
+
+.score-key .best {
+  background: #2ea043;
+}
+
+.score-key .good {
+  background: #e3c229;
+}
+
+.score-key .poor {
+  background: #ee7f2d;
+}
+
+.score-key .worst {
+  background: #da3633;
+}
+
+/* service icons, on the map and in the legend */
 .badge-icon {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   border: 2px solid #fff;
   display: grid;
   place-items: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
 .badge-icon svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
-/* services that move with their region pulse, so the eye finds them */
-.service.moves .badge-icon {
-  animation: pulse 1.6s infinite;
+/* a move: the icon grows and glows in flight, a ring spreads where it lands */
+.badge-icon.flying {
+  transform: scale(1.25);
+  box-shadow: 0 0 18px 6px rgba(255, 255, 255, 0.45);
 }
 
-@keyframes pulse {
+.badge-icon.landed {
+  animation: landed 1.2s ease-out;
+}
+
+@keyframes landed {
   0% {
-    box-shadow: 0 0 0 0 rgba(88, 166, 255, 0.7);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.8);
   }
   100% {
-    box-shadow: 0 0 0 16px rgba(88, 166, 255, 0);
+    box-shadow: 0 0 0 26px rgba(255, 255, 255, 0);
   }
 }
 
-.service-name {
-  margin-top: 2px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: rgba(15, 20, 25, 0.85);
-  color: var(--text);
-  font-size: 11px;
-  white-space: nowrap;
+.legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-size: 12px;
+}
+
+.legend li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  column-gap: 8px;
+  align-items: center;
+  line-height: 1.2;
+}
+
+.legend .badge-icon {
+  grid-row: span 2;
+  width: 24px;
+  height: 24px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
+.legend .badge-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.legend-hint {
+  margin: 0;
+  padding: 0 14px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.legend li:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.legend small {
+  color: var(--muted);
+}
+
+.legend .flying small {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.preview-banner {
+  color: var(--mid) !important;
 }
 
 /* dashed lines = who talks to whom; the dashes run from caller to callee */
@@ -339,4 +436,11 @@ header {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow,
+  .badge-icon.landed {
+    animation: none;
+  }
 }
