@@ -56,7 +56,6 @@ note as Moves
   (UIs, auth, people, curriculum,
   schedule, attendance, anomaly)
   to the best region.
-  The attendance anchor stays.
 end note
 UC1 .. Moves
 Moves .. Portal

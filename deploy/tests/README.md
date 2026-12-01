@@ -72,7 +72,7 @@ The other charts and tools:
 | `test_auth_service.py`       | each auth-service pod gets only the Secrets it needs (decision 019)                                          |
 | `test_schedule_service.py`   | schedule-service: carbon-aware, own database, migrations as a hook                                           |
 | `test_curriculum_service.py` | curriculum-service: the same, plus the schedule-service address (decision 031)                               |
-| `test_attendance_service.py` | anchor and carbon-aware Deployment, one Service, a PDB, the QR key (037, 038)                                |
+| `test_attendance_service.py` | one carbon-aware Deployment, one Service, a PDB, the QR key (038, 055)                                       |
 | `test_anomaly_service.py`    | carbon-aware, own database, admin login as a mounted file, Groq key optional (042)                           |
 | `test_gateway.py`            | only the listed routes are public, HTTPS only, admin routes on the admin host (025), certificate names (054) |
 | `test_web_uis.py`            | the UI charts, the nginx config, and the UI copies staying equal (022, 025, 026)                             |

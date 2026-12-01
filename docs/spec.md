@@ -69,7 +69,7 @@ Each requirement has a check. How it is met is in the linked decision.
 | N1  | Sustainability | When another region is clearly better, workloads run there at least 90% of the time (Grafana, 24 h)     | 006      |
 | N2  | Sustainability | Every workload in a region shows its estimated emissions (platform node: not counted, it has no region) | 008      |
 | N3  | Availability   | A region move causes zero failed requests                                                               | 006      |
-| N4  | Availability   | Critical services (attendance; alarms later) always keep one instance running, also during carbon moves | 037      |
+| N4  | Availability   | Critical services (attendance; alarms later) are never scaled down; a replica stays ready during moves  | 055      |
 | N5  | Stability      | A Deployment moves at most once per 10 minutes (careful ones: 30); at most 2 moves per scheduler round  | 006, 045 |
 | N6  | Responsiveness | A better region is noticed within one minute                                                            | 011      |
 | N7  | Freshness      | Grid data is polled every 15 minutes while the source is up; the age of the last poll is always shown   | 005      |

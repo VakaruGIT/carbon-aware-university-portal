@@ -7,13 +7,9 @@ image:
 
 port: 8000
 
-# Critical service (CLAUDE.md rule 4, decision 037): two Deployments from one template.
-# The mobile one is carbon-aware: the region-scheduler moves it (no affinity here, rule 6).
+# Critical service (CLAUDE.md rule 4, decision 055): at least 2 replicas. Carbon-aware: the
+# region-scheduler moves it (no affinity here, rule 6).
 replicas: 2
-# The anchor is never moved: 1 replica pinned to this region (a region name, never a country,
-# rule 7). It keeps check-ins working whatever the grid does.
-anchor:
-  region: central
 
 # The database lives on the platform node (deploy/helm/postgres). The password is read from the
 # Secret postgres-attendance, which `make postgres-up` creates; it is never in this file.

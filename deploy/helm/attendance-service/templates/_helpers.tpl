@@ -10,8 +10,7 @@
   value: "postgresql+psycopg://{{ .Values.database.user }}:$(DB_PASSWORD)@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.name }}"
 {{- end -}}
 
-{{/* Labels every pod of the service carries; the Service and the PDB select only these, so they
-     cover both Deployments (decision 037). */}}
+{{/* Labels every pod of the service carries; the Service and the PDB select only these. */}}
 {{- define "attendance-service.podLabels" -}}
 app.kubernetes.io/name: {{ .Chart.Name }}
 app.kubernetes.io/instance: {{ .Release.Name }}

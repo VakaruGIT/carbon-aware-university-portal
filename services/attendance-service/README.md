@@ -2,7 +2,7 @@
 
 Roadmap steps 31 (service), 32 (chart), 38 (history for the AI scan) and 55 (no check-in on a
 holiday); all done. Decisions: [042 — anomaly-service](../../docs/decisions/042-anomaly-service.md), [038 — attendance-service](../../docs/decisions/038-attendance-service.md),
-[037 — critical services: anchor Deployment](../../docs/decisions/037-critical-anchor-deployment.md),
+[055 — moves like the other services](../../docs/decisions/055-attendance-moves-without-anchor.md),
 [036 — students read own data](../../docs/decisions/036-students-read-own-data.md),
 [024 — shared JWT check](../../docs/decisions/024-shared-jwt-check.md),
 [017 — API conventions](../../docs/decisions/017-api-conventions.md),
@@ -12,8 +12,8 @@ Spec: L1, N4 in [spec.md](../../docs/spec.md). Use case: UC7 in [use-cases.md](.
 **QR check-in.** A teacher opens a session for one of their classes; the service copies the
 course's roster and shows a code that changes every 10 s; students scan it and are marked present.
 
-It is the first **critical** service (CLAUDE.md rule 4): one replica (the anchor) never moves, the
-others follow the green region (decision 037). A check-in needs only the token, the code and this
+It is the first **critical** service (CLAUDE.md rule 4): never scaled down for carbon. Both replicas
+follow the green region, with a rolling update that keeps replicas ready (decision 055). A check-in needs only the token, the code and this
 service's database: no call to another service (the auth-service public key is cached).
 
 ## API
@@ -137,9 +137,8 @@ Database `attendance` in the shared PostgreSQL (decision 013), migrations with A
 
 ## Kubernetes (chart `deploy/helm/attendance-service/`, step 32)
 
-Two Deployments from one template (decision 037): `attendance-service` (carbon-aware, 2 replicas,
-moved by the region-scheduler) and `attendance-service-anchor` (1 replica, pinned to
-`anchor.region`, default `central`). One Service over both, a `PodDisruptionBudget` with
+One carbon-aware Deployment with 2 replicas, moved by the region-scheduler (decision 055). A
+Service, a `PodDisruptionBudget` with
 `minAvailable: 1`, the migration hook Job on the platform node, Secrets `postgres-attendance` and
 `attendance-qr-key`. Gateway routes `/api/attendance/sessions…` and `/api/attendance/check-ins`.
 
@@ -150,19 +149,21 @@ moved by the region-scheduler) and `attendance-service-anchor` (1 replica, pinne
   database), `make attendance-secrets` (the QR key), then `make gateway-up` (the new routes) and
   `make deploy SERVICE=attendance-service`. Without the Secret the pods stay in
   `CreateContainerConfigError` and the deploy times out.
-- Chart tests (`deploy/tests/test_attendance_service.py`): two Deployments from one template, the
-  anchor pinned (also with `--set anchor.region=south`) and without the `carbon-aware` label, the
-  mobile one carbon-aware without affinity, distinct selectors, Service and PDB over both, only
+- Chart tests (`deploy/tests/test_attendance_service.py`): one carbon-aware
+  Deployment without affinity, no anchor, Service and PDB over its pods, only
   its own Secrets (the migration Job gets no QR key), settings, probes, migration hook.
-  `test_charts.py` now accepts a pinned anchor next to carbon-aware and platform workloads.
 
 ## Why
 
+- **Why no copy that stays in place?** Until decision 055 one replica (the anchor) was pinned to
+  `central`. It was hard to explain, did not help when the other replicas were in `central` too, and
+  auth-service, which check-in needs for logins, had none. The price: if the node of the current
+  region fails, check-in is down until the node returns or the scheduler moves the Deployment.
 - **Why copy the roster at open?** At the peak a whole class checks in within a minute. With the
   roster local, a check-in needs no other service, so a moved or scaled-down curriculum-service
   cannot block a critical one.
 - **Why HMAC and clock windows?** Short codes (easy QR), no database write per rotation, and every
-  replica (also the anchor in another region) computes the same code. Details in decision 038.
+  replica computes the same code. Details in decision 038.
 - **Why an import route and not a script that writes into the database?** Rule 2: only this
   service writes its tables, and the import checks the same rules as a real session. It is off by
   default, so it cannot be used to fake attendance.
@@ -207,8 +208,8 @@ migrations/     Alembic, 0001: sessions, roster, check_ins; 0002: index and uniq
 
 1. Step 31 (done): all tests pass; `ruff` clean; the image builds, runs as a non-root user, refuses
    a short `QR_KEY`, and answers `/health` `200` and `/ready` `503` without a database.
-2. Step 32: `make up`: 3 pods (`attendance-service` ×2, `-anchor` ×1) `Ready`; a region move moves
-   only the two mobile pods; through the gateway a teacher opens a session for a seed class, a
+2. Step 32: `make up`: 2 pods `Ready` (3 with the anchor until decision 055); a region move moves
+   them one by one; through the gateway a teacher opens a session for a seed class, a
    seed student of the course checks in with the code (`201`), a second time `409`, a student of
    another programme `403 not_on_roster`; 0 failed check-ins during a region move.
 

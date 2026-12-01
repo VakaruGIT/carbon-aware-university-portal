@@ -1,5 +1,5 @@
-"""attendance-service chart: the critical-service pattern of decision 037 (anchor + carbon-aware
-Deployment from one template, one Service, a PDB) and the Secrets of decision 038."""
+"""attendance-service chart: one carbon-aware Deployment with a PDB (decision 055) and the
+Secrets of decision 038."""
 
 import pytest
 
@@ -7,6 +7,7 @@ from helm import of_kind, pod_spec, render, secret_refs
 
 CHART = "attendance-service"
 NAME = "app.kubernetes.io/name"
+INSTANCE = "app.kubernetes.io/instance"
 COMPONENT = "app.kubernetes.io/component"
 
 
@@ -23,59 +24,28 @@ def container(workload: dict) -> dict:
     return pod_spec(workload)["containers"][0]
 
 
-def test_two_deployments_from_one_template(objects):
+def test_one_carbon_aware_deployment_left_to_the_region_scheduler(objects):
+    """Decision 055: no anchor; rule 4: never fewer than 2 replicas, ready during a move."""
     items = deployments(objects)
-    assert set(items) == {"attendance-service", "attendance-service-anchor"}
-    mobile, anchor = items["attendance-service"], items["attendance-service-anchor"]
-    assert container(mobile) == container(anchor)  # image, env, probes cannot drift
-
-
-def test_mobile_is_carbon_aware_and_left_to_the_region_scheduler(objects):
-    mobile = deployments(objects)["attendance-service"]
-    assert mobile["metadata"]["labels"]["carbon-aware"] == "true"
-    assert mobile["spec"]["replicas"] >= 2
-    assert mobile["spec"]["strategy"]["rollingUpdate"]["maxUnavailable"] == 0
-    spec = pod_spec(mobile)
+    assert set(items) == {"attendance-service"}
+    item = items["attendance-service"]
+    assert item["metadata"]["labels"]["carbon-aware"] == "true"
+    assert item["spec"]["replicas"] >= 2
+    assert item["spec"]["strategy"]["rollingUpdate"] == {"maxUnavailable": 0, "maxSurge": 1}
+    spec = pod_spec(item)
     assert "affinity" not in spec and "nodeSelector" not in spec  # rule 6
 
 
-def test_anchor_is_one_pinned_replica_the_scheduler_never_sees(objects):
-    anchor = deployments(objects)["attendance-service-anchor"]
-    assert "carbon-aware" not in anchor["metadata"]["labels"]
-    assert anchor["spec"]["replicas"] == 1
-    assert anchor["spec"]["strategy"]["rollingUpdate"]["maxUnavailable"] == 0
-    terms = pod_spec(anchor)["affinity"]["nodeAffinity"][
-        "requiredDuringSchedulingIgnoredDuringExecution"
-    ]["nodeSelectorTerms"]
-    assert terms == [
-        {"matchExpressions": [{"key": "region", "operator": "In", "values": ["central"]}]}
-    ]
-
-
-def test_anchor_region_is_a_setting():
-    """Rule 7: a region name from the values, never a country in code."""
-    anchor = deployments(render(CHART, "--set", "anchor.region=south"))["attendance-service-anchor"]
-    term = pod_spec(anchor)["affinity"]["nodeAffinity"][
-        "requiredDuringSchedulingIgnoredDuringExecution"
-    ]["nodeSelectorTerms"][0]
-    assert term["matchExpressions"][0]["values"] == ["south"]
-
-
-def test_selectors_are_distinct_but_the_service_and_pdb_cover_both(objects):
-    items = deployments(objects).values()
-    selectors = [d["spec"]["selector"]["matchLabels"] for d in items]
-    assert {s[COMPONENT] for s in selectors} == {"mobile", "anchor"}
-    for item in items:  # each Deployment's pods match its own selector
-        assert (
-            item["spec"]["selector"]["matchLabels"].items()
-            <= item["spec"]["template"]["metadata"]["labels"].items()
-        )
+def test_selector_is_unchanged_and_service_and_pdb_cover_the_pods(objects):
+    """A selector is immutable: changing it would break `helm upgrade` on a running cluster."""
+    item = deployments(objects)["attendance-service"]
+    selector = item["spec"]["selector"]["matchLabels"]
+    assert selector[COMPONENT] == "mobile" and set(selector) == {NAME, INSTANCE, COMPONENT}
+    labels = item["spec"]["template"]["metadata"]["labels"]
     (service,) = of_kind(objects, "Service")
     (pdb,) = of_kind(objects, "PodDisruptionBudget")
-    for selector in (service["spec"]["selector"], pdb["spec"]["selector"]["matchLabels"]):
-        assert COMPONENT not in selector
-        for item in items:
-            assert selector.items() <= item["spec"]["template"]["metadata"]["labels"].items()
+    for found in (selector, service["spec"]["selector"], pdb["spec"]["selector"]["matchLabels"]):
+        assert found.items() <= labels.items()
     assert pdb["spec"]["minAvailable"] == 1
 
 

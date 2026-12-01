@@ -34,11 +34,11 @@ never moves itself.
    | last move less than the class's stay ago         | stay (too soon)                    |
    | otherwise                                        | **move to best**                   |
 
-   | Class (`carbon-aware/class`) | Gap (`MIN_SCORE_GAP` 0.15 ×) | Stay (`MIN_STAY_SECONDS` 600 s ×) | Services                                |
-   | ---------------------------- | ---------------------------- | --------------------------------- | --------------------------------------- |
-   | `flexible`                   | 0.5 → 0.075                  | 1 → 10 min                        | anomaly-service, demo                   |
-   | `standard` (or no label)     | 1 → 0.15                     | 1 → 10 min                        | the UIs, people, curriculum, schedule   |
-   | `careful`                    | 2 → 0.30                     | 3 → 30 min                        | auth-service, attendance-service mobile |
+   | Class (`carbon-aware/class`) | Gap (`MIN_SCORE_GAP` 0.15 ×) | Stay (`MIN_STAY_SECONDS` 600 s ×) | Services                              |
+   | ---------------------------- | ---------------------------- | --------------------------------- | ------------------------------------- |
+   | `flexible`                   | 0.5 → 0.075                  | 1 → 10 min                        | anomaly-service, demo                 |
+   | `standard` (or no label)     | 1 → 0.15                     | 1 → 10 min                        | the UIs, people, curriculum, schedule |
+   | `careful`                    | 2 → 0.30                     | 3 → 30 min                        | auth-service, attendance-service      |
 
    **Waves (decision 045):** a round moves nothing while a carbon-aware Deployment is still
    rolling out ("waiting: <name> is still rolling out"). Otherwise it moves at most
@@ -57,7 +57,7 @@ never moves itself.
 Deployment itself, so a scheduler restart changes nothing.
 
 **Not moved:** Deployments without the `carbon-aware: "true"` label (carbon-service,
-the scheduler, Prometheus, databases — rule 5), and the attendance anchor (decision 037).
+the scheduler, Prometheus, databases — rule 5).
 
 ## Why a loop and not a Kubernetes CronJob
 
@@ -81,11 +81,11 @@ reports. The attendance anomaly scan (UC10) waits for green power instead, in it
 The scheduler moves only Deployments labeled `carbon-aware: "true"`, and only
 **stateless** services get that label ([decision 007](../../docs/decisions/007-stateless-moves-stateful-home.md)):
 
-|                     | Stateless (moved)                                                                      | Stateful (never moved)                              |
-| ------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| keeps data on disk? | no — everything comes from requests / other services                                   | yes                                                 |
-| examples            | the UIs, auth, people, curriculum, schedule, attendance (mobile part), anomaly, `demo` | PostgreSQL, the attendance anchor                   |
-| moving it           | start a new copy on another node, stop the old one                                     | data is on the old node's disk → copy, risk of loss |
+|                     | Stateless (moved)                                                        | Stateful (never moved)                              |
+| ------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- |
+| keeps data on disk? | no — everything comes from requests / other services                     | yes                                                 |
+| examples            | the UIs, auth, people, curriculum, schedule, attendance, anomaly, `demo` | PostgreSQL                                          |
+| moving it           | start a new copy on another node, stop the old one                       | data is on the old node's disk → copy, risk of loss |
 
 ## API
 

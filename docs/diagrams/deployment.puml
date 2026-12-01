@@ -36,7 +36,6 @@ rectangle "Workloads move, data stays" {
     node "<color:#7A1F3D><&map-marker{scale=1.5}></color> west\nregion=west" as B_W
     node "<color:#7A1F3D><&map-marker{scale=1.5}></color> central\nregion=central" as B_C {
       component "<color:#7A1F3D><&people{scale=1.5}></color> Portal services, UIs, demo" as B_PORTAL <<carbon-aware>>
-      component "<color:#7A1F3D><&pin{scale=1.5}></color> attendance anchor" as B_ANCHOR <<pinned>>
     }
     node "<color:#7A1F3D><&map-marker{scale=1.5}></color> south\nregion=south" as B_S
     node "<color:#7A1F3D><&cog{scale=1.5}></color> platform node\nrole=platform" as B_P {
@@ -53,7 +52,6 @@ rectangle "Workloads move, data stays" {
   B_PORTAL <.down. B_RS : <<moves>>
   B_PORTAL -down- B_MON : HTTP (metrics)
   B_PORTAL -down- B_PG : SQL
-  B_ANCHOR -down- B_PG : SQL
   B_CS -down- B_EC : HTTPS
   B_PORTAL -down- B_GQ : HTTPS (anomaly reasons)
 }
@@ -62,7 +60,6 @@ legend bottom
   <b><color:#7A1F3D>Legend</color></b>
   ——  communication path      - - ->  dependency
   <color:#2E6B45>■</color>  <<carbon-aware>>: runs on the best region node, moved by region-scheduler
-  <color:#8A5300>■</color>  <<pinned>>: stays in its region (critical service)
   <color:#6B5664>■</color>  <<external>>: not built by us
 endlegend
 @enduml

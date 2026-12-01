@@ -1,6 +1,6 @@
 # 037. Critical services: a pinned anchor Deployment next to the carbon-aware one
 
-- Status: Accepted
+- Status: Superseded by [055](055-attendance-moves-without-anchor.md)
 - Date: 2026-11-07
 - Supersedes the "critical services" part of [decision 007](007-stateless-moves-stateful-home.md)
   (the rest of 007 stays).

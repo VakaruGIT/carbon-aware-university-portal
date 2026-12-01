@@ -7,25 +7,25 @@ which structural choice it forces. How the system does it is in the
 Overview: [use-case diagram](diagrams/png/use-case/use-case.png).
 
 The two parts are one system. UC1 moves the portal's own services (UIs, auth, people,
-curriculum, schedule, attendance, anomaly) to the best region; only the attendance anchor and the
-data stay put. UC10 waits for a clean region before its scan. Both include the shared step
+curriculum, schedule, attendance, anomaly) to the best region; only the data
+stays put. UC10 waits for a clean region before its scan. Both include the shared step
 _Rank regions by live grid data_ of the carbon-aware platform. The IDs stay fixed, so links to
 them stay valid.
 
 | Use case                                      | Actor            | Status | Spec      | Decisions                         |
 | --------------------------------------------- | ---------------- | ------ | --------- | --------------------------------- |
-| UC1 Move workloads to the cleanest region     | Timer            | done   | F1–F4, F6 | 003, 005, 006, 007, 011, 037, 045 |
+| UC1 Move workloads to the cleanest region     | Timer            | done   | F1–F4, F6 | 003, 005, 006, 007, 011, 045, 055 |
 | UC6 Monitor carbon, cost and placement        | Operator         | done   | F7, F8    | 008, 014                          |
 | UC12 Create a class                           | Teacher          | done   | P1–P3     | 019, 024, 032, 050                |
 | UC13 Enrol a student in a course              | Admin            | done   | P6, P7    | 031, 032                          |
-| UC7 Take attendance with a QR code            | Teacher, Student | done   | L1        | 037, 038, 039, 040, 041, 052      |
+| UC7 Take attendance with a QR code            | Teacher, Student | done   | L1        | 038, 039, 040, 041, 052, 055      |
 | UC10 Get warned about unusual attendance (AI) | Teacher          | done   | L4        | 042                               |
 
 ## UC1 — Move workloads to the cleanest region
 
 - **Goal:** the portal runs where electricity is cleanest and cheapest right now.
 - **Actors:** Timer (starts it), Grid data API (supplies the data), Kubernetes (runs the move).
-- **Result:** carbon-aware services run in the best region; critical and stateful parts stay put.
+- **Result:** carbon-aware services run in the best region; stateful parts stay put.
 - **Shapes the architecture:** regions as labelled nodes, one scheduler that owns placement,
   stateless services that can move with no downtime, a database that never moves.
 - **Quality:** N1, N3, N5, N8. **Activity:** [UC1](diagrams/png/activity/activity-uc1-move.png).
@@ -64,8 +64,8 @@ them stay valid.
 - **Actors:** Teacher (shows the code, sees who is present), Student (scans and checks in). Both
   include: log in.
 - **Result:** check-ins are stored; the teacher sees present and missing students.
-- **Shapes the architecture:** attendance is **critical**: it is never moved away completely for
-  carbon (decision 037), and a check-in depends on no other service (decision 038), because a
+- **Shapes the architecture:** attendance is **critical**: it is never scaled down for carbon and
+  moves without downtime (decision 055), and a check-in depends on no other service (decision 038), because a
   whole class checks in within the same minute.
 - **Quality:** N4, N15. **Activity:** [UC7](diagrams/png/activity/activity-uc7-attendance.png).
 

@@ -102,5 +102,5 @@ invalid_code`.
 
 With `make up DEMO=1` (60 s minimum stay), start a check-in, then `POST /override` on
 carbon-service (see the demo script) so another region becomes the cleanest. `make status`:
-the two `attendance-service` pods move, `attendance-service-anchor` stays in `central`. Check-ins
+the two `attendance-service` pods move one by one. Check-ins
 sent in a loop during the move all answer (0 failed requests).

@@ -12,14 +12,15 @@ file has the context, the alternatives and the trade-offs.
 | 003 | [Regions are labelled nodes of one local k3d cluster](003-k3d-regions-as-node-labels.md), because real multi-region hardware is out of reach.                                          | Accepted                                    |
 | 005 | [Energy-Charts is the data source](005-energy-charts-data-source.md): one free API gives prices and the generation mix we compute carbon from.                                         | Accepted, one client                        |
 | 006 | [Regions are ranked by 70% carbon, 30% price](006-region-score-anti-flapping.md), and a move needs a clear gap and a minimum stay, so workloads do not flap.                           | Accepted, per class by 045                  |
-| 007 | [Only stateless services move](007-stateless-moves-stateful-home.md); databases and other state stay in their home region.                                                             | Accepted, critical part by 037              |
+| 007 | [Only stateless services move](007-stateless-moves-stateful-home.md); databases and other state stay in their home region.                                                             | Accepted, critical part by 055              |
 | 008 | [Energy is estimated from CPU and memory use](008-energy-estimation-not-kepler.md), not measured with Kepler, which has no access to power sensors on k3d in Docker.                   | Accepted, scan energy also by 047           |
 | 011 | [The region-scheduler is a plain Python loop](011-plain-scheduler-loop.md), not a custom operator or KEDA: simple to read, test and explain.                                           | Accepted, global policy by 045              |
 | 014 | [Monitoring is kube-prometheus-stack](014-monitoring-stack.md) on the platform node, with Prometheus data kept on a volume.                                                            | Accepted, traces by 049, ports on 127.0.0.1 |
 | 049 | [Every Python service sends OpenTelemetry traces to Grafana Tempo](049-opentelemetry-tracing-tempo.md), shown in the same Grafana as the dashboards.                                   | Accepted                                    |
 | 016 | [A showcase page in the demo service](016-showcase-ui.md) shows the regions on a map and lets the presenter force a move.                                                              | Accepted                                    |
 | 045 | [Services follow the best region in waves, by move class](045-move-classes-and-staggered-moves.md): batch work first and on small wins, the login service last and only on clear wins. | Accepted                                    |
-| 037 | [A critical service keeps a pinned copy](037-critical-anchor-deployment.md) next to its moving copy, so it always runs, whatever the carbon.                                           | Accepted                                    |
+| 037 | [A critical service keeps a pinned copy](037-critical-anchor-deployment.md) next to its moving copy, so it always runs, whatever the carbon.                                           | Superseded by 055                           |
+| 055 | [attendance-service moves like the other services](055-attendance-moves-without-anchor.md), without a pinned copy; a rolling update keeps replicas ready.                              | Accepted                                    |
 
 ## Structure and data
 

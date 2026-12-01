@@ -1,24 +1,17 @@
-{{- /* Decision 037: one pod template, two Deployments.
-       - mobile: carbon-aware, the region-scheduler owns its nodeAffinity (rule 6);
-       - anchor: 1 replica, not carbon-aware, pinned to anchor.region by this chart, never moved.
-       The component label keeps the two selectors apart, so neither adopts the other's pods. */}}
-{{- range $component := list "mobile" "anchor" }}
-{{- $anchor := eq $component "anchor" }}
----
+{{- /* Decision 055: one carbon-aware Deployment. The label component: mobile stays because the
+       selector of an existing Deployment cannot be changed. */}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ $.Chart.Name }}{{ if $anchor }}-anchor{{ end }}
+  name: {{ .Chart.Name }}
   labels:
-    {{- include "attendance-service.podLabels" $ | nindent 4 }}
-    app.kubernetes.io/component: {{ $component }}
-    app.kubernetes.io/version: {{ $.Values.image.tag | quote }}
-    {{- if not $anchor }}
+    {{- include "attendance-service.podLabels" . | nindent 4 }}
+    app.kubernetes.io/component: mobile
+    app.kubernetes.io/version: {{ .Values.image.tag | quote }}
     carbon-aware: "true" # the region-scheduler moves Deployments with this label
     carbon-aware/class: careful # how eagerly it follows the best region (decision 045)
-    {{- end }}
 spec:
-  replicas: {{ if $anchor }}1{{ else }}{{ $.Values.replicas }}{{ end }}
+  replicas: {{ .Values.replicas }}
   strategy:
     type: RollingUpdate # new pods Ready before old ones stop (region move, upgrade)
     rollingUpdate:
@@ -26,27 +19,15 @@ spec:
       maxSurge: 1
   selector:
     matchLabels:
-      {{- include "attendance-service.podLabels" $ | nindent 6 }}
-      app.kubernetes.io/component: {{ $component }}
+      {{- include "attendance-service.podLabels" . | nindent 6 }}
+      app.kubernetes.io/component: mobile
   template:
     metadata:
       labels:
-        {{- include "attendance-service.podLabels" $ | nindent 8 }}
-        app.kubernetes.io/component: {{ $component }}
+        {{- include "attendance-service.podLabels" . | nindent 8 }}
+        app.kubernetes.io/component: mobile
     spec:
-      {{- if $anchor }}
-      # The anchor stays in its region whatever the carbon or the price (decision 037).
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: region
-                    operator: In
-                    values: [{{ $.Values.anchor.region | quote }}]
-      {{- else }}
       # No nodeSelector / affinity: set only by the region-scheduler (rule 6).
-      {{- end }}
       automountServiceAccountToken: false # this service never talks to the Kubernetes API
       securityContext:
         runAsNonRoot: true
@@ -54,42 +35,42 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: {{ $.Chart.Name }}
-          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
-          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: {{ $.Values.port }}
+              containerPort: {{ .Values.port }}
           env:
             # Traces to Tempo (decision 049); empty = tracing off.
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: {{ $.Values.tracing.endpoint | quote }}
+              value: {{ .Values.tracing.endpoint | quote }}
             - name: NODE_NAME # span attribute: the region node of a moved pod
               valueFrom:
                 fieldRef:
                   fieldPath: spec.nodeName
             - name: PORT
-              value: {{ $.Values.port | quote }}
-            {{- include "attendance-service.databaseEnv" $ | nindent 12 }}
+              value: {{ .Values.port | quote }}
+            {{- include "attendance-service.databaseEnv" . | nindent 12 }}
             - name: QR_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ $.Values.qrKey.secret }}
+                  name: {{ .Values.qrKey.secret }}
                   key: key
             - name: ROTATE_SECONDS
-              value: {{ $.Values.rotateSeconds | quote }}
+              value: {{ .Values.rotateSeconds | quote }}
             - name: SESSION_MINUTES
-              value: {{ $.Values.sessionMinutes | quote }}
+              value: {{ .Values.sessionMinutes | quote }}
             - name: ALLOW_HISTORY_IMPORT
-              value: {{ ternary "true" "false" $.Values.historyImport | quote }}
+              value: {{ ternary "true" "false" .Values.historyImport | quote }}
             - name: AUTH_SERVICE_URL
-              value: {{ $.Values.auth.url | quote }}
+              value: {{ .Values.auth.url | quote }}
             - name: SCHEDULE_SERVICE_URL
-              value: {{ $.Values.schedule.url | quote }}
+              value: {{ .Values.schedule.url | quote }}
             - name: CURRICULUM_SERVICE_URL
-              value: {{ $.Values.curriculum.url | quote }}
+              value: {{ .Values.curriculum.url | quote }}
             - name: SERVICE_TIMEOUT
-              value: {{ $.Values.timeoutSeconds | quote }}
+              value: {{ .Values.timeoutSeconds | quote }}
           # Keep serving 5 s after "stop" while Service routing drops this pod,
           # otherwise requests in flight fail during a region move.
           lifecycle:
@@ -110,10 +91,9 @@ spec:
             periodSeconds: 20
             failureThreshold: 3
           resources:
-            {{- toYaml $.Values.resources | nindent 12 }}
+            {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-{{- end }}

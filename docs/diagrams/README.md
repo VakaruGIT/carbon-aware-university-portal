@@ -55,8 +55,7 @@ platform.
 
 Where things run on the local k3d cluster: the platform node (monitoring, carbon-service,
 region-scheduler, PostgreSQL) never moves; the carbon-aware services run on the best region node
-(central in this example) and are moved by the region-scheduler; the attendance anchor stays in its
-region (decision 037).
+(central in this example) and are moved by the region-scheduler.
 
 ![Deployment](png/deployment.png)
 

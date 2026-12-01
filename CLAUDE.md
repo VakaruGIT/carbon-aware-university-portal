@@ -57,8 +57,9 @@ at a time.
    Exception: web UIs (static nginx) expose `/health` only ([decision 022](docs/decisions/022-teacher-ui.md)).
    Every Python service sends OpenTelemetry traces to Tempo through the shared `app/tracing.py`
    ([decision 049](docs/decisions/049-opentelemetry-tracing-tempo.md)).
-4. **Critical services are never scaled down or moved away completely for carbon.**
-   Critical = attendance, alarm (when they exist). They keep ≥1 replica in place.
+4. **Critical services are never scaled down for carbon.** Critical = attendance, alarm (when they
+   exist). They may move, but only with a rolling update that keeps replicas ready all the time
+   ([decision 055](docs/decisions/055-attendance-moves-without-anchor.md)).
 5. **Stateful components (databases, RabbitMQ) stay on the platform node** (their home,
    decisions 007 and 013). Only stateless services are moved by the region-scheduler.
 6. **The region-scheduler owns `nodeAffinity`** of Deployments labeled

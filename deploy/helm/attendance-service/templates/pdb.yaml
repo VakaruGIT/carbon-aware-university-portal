@@ -1,4 +1,4 @@
-{{- /* Decision 037: a node drain never takes the last pod of the critical service. */}}
+{{- /* Decision 055: a node drain never takes the last pod of the critical service. */}}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
