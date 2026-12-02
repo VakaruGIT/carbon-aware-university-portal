@@ -118,6 +118,11 @@ h2 {
   gap: 8px;
 }
 
+.fetch-data {
+  width: 100%;
+  margin-top: 8px;
+}
+
 .region {
   display: grid;
   grid-template-columns: 1fr auto;

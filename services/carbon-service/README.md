@@ -41,6 +41,8 @@ The mapping lives in config only (CLAUDE.md rule 7) — no country names in the 
    mark it `source: cache`. Data age keeps growing. After a `429` all calls pause until the
    `Retry-After` time.
 6. **Override (demo):** forced values replace live data until cleared.
+7. **Refresh now (decision 056):** `POST /refresh` wakes the poller for a new round at once
+   (same order, pauses and `429` handling). No cooldown: one round at a time, as often as asked.
 
 ## API
 
@@ -49,6 +51,7 @@ The mapping lives in config only (CLAUDE.md rule 7) — no country names in the 
 | `GET`    | `/regions`  | carbon, price, score, best region, data age, source |
 | `POST`   | `/override` | force carbon/price per region (demo)                |
 | `DELETE` | `/override` | clear the override, back to live data               |
+| `POST`   | `/refresh`  | start a poll round now (`202`)                      |
 | `GET`    | `/health`   | `{"status": "ok"}` — used by Kubernetes probes      |
 | `GET`    | `/metrics`  | Prometheus metrics                                  |
 
@@ -100,7 +103,11 @@ The mapping lives in config only (CLAUDE.md rule 7) — no country names in the 
 }
 ```
 
-The override has no login in Stage 1: the service is only reachable inside the cluster
+`POST /refresh` answers at once and does not wait for the data (a round takes about 80 s):
+`202 {"refresh": "started"}`, `202 {"refresh": "running"}` when a round is running now, or `429`
+with `Retry-After` only while calls are paused after Energy-Charts answered `429`.
+
+The override and refresh have no login in Stage 1: the service is only reachable inside the cluster
 (no Ingress). Auth comes with auth-service in Stage 2.
 
 ## Metrics
@@ -153,13 +160,14 @@ services/carbon-service/
 
 No internet, no cluster: HTTP is mocked.
 
-| Test       | Checks                                                                                              |
-| ---------- | --------------------------------------------------------------------------------------------------- |
-| carbon     | known generation mix → expected gCO2/kWh; non-generation series ignored, negative values count as 0 |
-| scoring    | min-max + weights; all-equal values; region with missing data excluded                              |
-| fallback   | API error / 429 → cached value served, `source: cache`, age grows                                   |
-| override   | override beats live data; clearing returns to live                                                  |
-| price slot | future price slots are skipped                                                                      |
+| Test       | Checks                                                                                                                              |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| carbon     | known generation mix → expected gCO2/kWh; non-generation series ignored, negative values count as 0                                 |
+| scoring    | min-max + weights; all-equal values; region with missing data excluded                                                              |
+| fallback   | API error / 429 → cached value served, `source: cache`, age grows                                                                   |
+| override   | override beats live data; clearing returns to live                                                                                  |
+| refresh    | `POST /refresh` starts a round, a press during a round starts none, a press after it starts the next; `429` only after an API `429` |
+| price slot | future price slots are skipped                                                                                                      |
 
 ## Run locally
 

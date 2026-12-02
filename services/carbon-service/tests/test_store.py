@@ -1,7 +1,10 @@
+import threading
+import time
+
 import pytest
 
 from app.energy_fetch import EnergyChartsError, RateLimitedError
-from app.store import Region, Store
+from app.store import RefreshStatus, Region, Store
 
 REGIONS = {"west": Region("fr", "FR"), "south": Region("es", "ES")}
 
@@ -112,3 +115,41 @@ def test_override_unknown_region_is_rejected(setup):
     store, _, _ = setup
     with pytest.raises(ValueError):
         store.set_override({"mars": {"carbon_gco2_kwh": 1, "price_eur_mwh": 1}})
+
+
+def test_refresh_starts_once_until_the_poller_takes_it(setup):
+    store, _, _ = setup
+    assert store.request_refresh() == (RefreshStatus.STARTED, 0)
+    assert store.request_refresh() == (RefreshStatus.RUNNING, 0)  # no second round on top
+
+
+def test_refresh_waits_only_while_calls_are_paused_after_429(setup):
+    store, client, clock = setup
+    client.fail = RateLimitedError(retry_after=300)
+    store.refresh("west")
+    assert store.request_refresh() == (RefreshStatus.PAUSED, 300)
+    clock.now += 300
+    assert store.request_refresh() == (RefreshStatus.STARTED, 0)
+
+
+def test_refresh_again_and_again_without_cooldown(setup):
+    store, client, _ = setup
+    stop = threading.Event()
+    poller = threading.Thread(target=store.poll_forever, args=(900, 0, stop), daemon=True)
+    poller.start()
+    try:
+        _wait_until(lambda: client.calls == 2)  # first round: one call per region
+        for round_ in (2, 3, 4):  # each press after a round starts the next, long before 900 s
+            _wait_until(lambda: store.request_refresh()[0] is RefreshStatus.STARTED)
+            _wait_until(lambda round_=round_: client.calls == 2 * round_)
+    finally:
+        stop.set()
+        poller.join(timeout=5)
+    assert not poller.is_alive()
+
+
+def _wait_until(condition, timeout: float = 5.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.01)

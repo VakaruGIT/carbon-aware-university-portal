@@ -73,6 +73,7 @@ minute once the scheduler is in demo mode (60 s stay: `make demo`, or `make up D
 | `GET`  | `/`                    | the page (static HTML + JS + Leaflet, all inside the image)                                                 |
 | `GET`  | `/api/showcase`        | regions (carbon, price, score, source, map point), current region, last decision, history, serving pod/node |
 | `POST` | `/api/scenario/{name}` | apply a scenario (table below)                                                                              |
+| `POST` | `/api/refresh`         | **Fetch fresh data**: forwards to carbon-service `POST /refresh` (decision 056); `502` if it is unreachable |
 | `GET`  | `/api/tour`            | the steps of the guided tour, for the region demo runs in now (below)                                       |
 
 ### Scenarios (buttons)
@@ -85,6 +86,13 @@ minute once the scheduler is in demo mode (60 s stay: `make demo`, or `make up D
 | Price spike here | demo's current region: live carbon, price 400 €; others live            | shows the 30% price weight; moves if gap ≥ 0.15 |
 | Close call       | current region 100 g / 80 €, one other 90 g / 78 €, third 300 g / 150 € | **no move** (gap 0.04 < 0.15): anti-flapping    |
 | Back to live     | `DELETE /override`                                                      | live Energy-Charts data again                   |
+
+**Fetch fresh data** (Regions panel, decision 056): asks carbon-service for a new poll round now,
+for example when a region shows "no data" after a failed call. The regions turn `live` one by
+one over about 80 s. While a round runs the button shows "fetching…"; press it again as often as
+you like once it has finished. Only if Energy-Charts answers `429` it shows "Energy-Charts asks to
+wait N s". Under an override the page still shows the forced
+values until **Back to live**.
 
 ### Demo mode (roadmap steps 42, 43)
 

@@ -229,6 +229,26 @@ async function postScenario(name) {
   if (!response.ok) throw new Error((await response.json()).detail || response.status);
 }
 
+// Fetch fresh data (decision 056): carbon-service starts a poll round now; the 3 s polling
+// shows each region turn live. No cooldown: press again once a round has finished.
+async function fetchFreshData() {
+  const status = document.getElementById("fetch-status");
+  try {
+    const response = await fetch("/api/refresh", { method: "POST" });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail || response.status);
+    status.textContent =
+      body.refresh === "running"
+        ? "Already fetching — regions turn live one by one, about 40 s apart."
+        : "Fetching… regions turn live one by one, about 40 s apart.";
+    refresh();
+  } catch (err) {
+    status.textContent = "Could not fetch fresh data: " + err.message;
+  }
+}
+
+document.getElementById("fetch-data").addEventListener("click", fetchFreshData);
+
 async function applyScenario(button) {
   const toast = document.getElementById("toast");
   const buttons = document.querySelectorAll("button[data-scenario]");

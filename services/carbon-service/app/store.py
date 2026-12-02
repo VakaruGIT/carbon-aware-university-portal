@@ -4,10 +4,12 @@ refresh() asks Energy-Charts for one region. If that fails, the old value stays 
 reported as `source: cache`. snapshot() builds the answer for GET /regions.
 """
 
+import math
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import StrEnum
 
 from app.carbon import carbon_intensity
 from app.energy_fetch import (
@@ -23,6 +25,14 @@ ATTRIBUTION = (
     "Data: Energy-Charts.info (Fraunhofer ISE), prices: Bundesnetzagentur | SMARD.de, CC BY 4.0"
 )
 DEFAULT_RATE_LIMIT_WAIT = 60.0
+
+
+class RefreshStatus(StrEnum):
+    """Answer of request_refresh (decision 056)."""
+
+    STARTED = "started"  # a new round starts now
+    RUNNING = "running"  # a round is already running; no second one on top
+    PAUSED = "paused"  # Energy-Charts answered 429; no calls until the wait is over
 
 
 @dataclass(frozen=True)
@@ -56,6 +66,8 @@ class Store:
         self._readings = {name: _Reading() for name in regions}
         self._override: dict[str, dict[str, float]] = {}
         self._blocked_until = 0.0  # after HTTP 429, no calls until this time
+        self._round_running = False
+        self._wake = threading.Event()  # set by request_refresh: start a round now
         self._lock = threading.Lock()
 
     def refresh(self, name: str) -> bool:
@@ -135,12 +147,43 @@ class Store:
             "attribution": ATTRIBUTION,
         }
 
+    def request_refresh(self) -> tuple[RefreshStatus, int]:
+        """Ask the poller to start a round now (decision 056). No cooldown.
+
+        Returns the status and, for PAUSED, the seconds left of the API's Retry-After.
+        """
+        now = self._clock()
+        with self._lock:
+            if self._blocked_until > now:
+                return RefreshStatus.PAUSED, math.ceil(self._blocked_until - now)
+            if self._round_running or self._wake.is_set():
+                return RefreshStatus.RUNNING, 0
+            self._wake.set()
+        return RefreshStatus.STARTED, 0
+
     def poll_forever(self, interval: float, stagger: float, stop: threading.Event) -> None:
-        """Refresh all regions every `interval` s, `stagger` s apart (API rate limit)."""
+        """Refresh all regions every `interval` s, `stagger` s apart (API rate limit).
+
+        request_refresh() ends the wait between two rounds early.
+        """
         while not stop.is_set():
             started = self._clock()
-            for name in self._regions:
-                self.refresh(name)
-                if stop.wait(stagger):
-                    return
-            stop.wait(max(0.0, interval - (self._clock() - started)))
+            with self._lock:
+                self._wake.clear()
+                self._round_running = True
+            try:
+                for name in self._regions:
+                    self.refresh(name)
+                    if stop.wait(stagger):
+                        return
+            finally:
+                with self._lock:
+                    self._round_running = False
+            self._wait_for_next_round(started + interval, stop)
+
+    def _wait_for_next_round(self, deadline: float, stop: threading.Event) -> None:
+        """Sleep until `deadline`, a refresh request, or stop (checked every second)."""
+        while not stop.is_set():
+            left = deadline - self._clock()
+            if left <= 0 or self._wake.wait(min(left, 1.0)):
+                return

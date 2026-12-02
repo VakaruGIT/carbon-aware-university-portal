@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from app import tracing
 from app.energy_fetch import EnergyChartsClient
 from app.metrics import RegionCollector
-from app.store import Region, Store
+from app.store import RefreshStatus, Region, Store
 
 # --- configuration (environment variables, defaults in README) ---
 ENERGY_CHARTS_URL = os.getenv("ENERGY_CHARTS_URL", "https://api.energy-charts.info")
@@ -89,6 +89,19 @@ def set_override(values: dict[str, RegionValues]) -> dict:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return store.snapshot()
+
+
+@app.post("/refresh", status_code=202)
+def refresh() -> dict[str, str]:
+    """Start a poll round now (decision 056); 429 + Retry-After only after an API 429."""
+    status, wait = store.request_refresh()
+    if status is RefreshStatus.PAUSED:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Energy-Charts asks to wait {wait} s",
+            headers={"Retry-After": str(wait)},
+        )
+    return {"refresh": status}
 
 
 @app.delete("/override")

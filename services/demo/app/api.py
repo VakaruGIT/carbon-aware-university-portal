@@ -6,7 +6,7 @@ import time
 from dataclasses import asdict
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from app.showcase import (
     Region,
@@ -137,3 +137,29 @@ def apply_scenario(scenario: Scenario) -> dict:
         raise HTTPException(status_code=503, detail=f"carbon-service unavailable: {exc}") from exc
     log.info("scenario %s applied: %s", scenario, body)
     return {"scenario": scenario, "override": body}
+
+
+@router.post("/refresh", status_code=202)
+def refresh_data(response: Response) -> dict:
+    """Fetch fresh data: start a poll round in carbon-service now (decision 056).
+
+    202 {"refresh": "started" | "running"}; 429 + Retry-After only after an Energy-Charts 429;
+    502 when carbon-service cannot be reached.
+    """
+    try:
+        answer = httpx.post(f"{CARBON_SERVICE_URL}/refresh", timeout=TIMEOUT)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"carbon-service unavailable: {exc}") from exc
+    if answer.status_code == 429:
+        retry_after = answer.headers.get("Retry-After", "60")
+        raise HTTPException(
+            status_code=429,
+            detail=f"Energy-Charts asks to wait {retry_after} s",
+            headers={"Retry-After": retry_after},
+        )
+    if answer.status_code != 202:
+        raise HTTPException(
+            status_code=502, detail=f"carbon-service answered HTTP {answer.status_code}"
+        )
+    log.info("fresh data requested: %s", answer.text)
+    return answer.json()

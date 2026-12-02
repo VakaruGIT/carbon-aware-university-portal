@@ -21,6 +21,7 @@ file has the context, the alternatives and the trade-offs.
 | 045 | [Services follow the best region in waves, by move class](045-move-classes-and-staggered-moves.md): batch work first and on small wins, the login service last and only on clear wins. | Accepted                                    |
 | 037 | [A critical service keeps a pinned copy](037-critical-anchor-deployment.md) next to its moving copy, so it always runs, whatever the carbon.                                           | Superseded by 055                           |
 | 055 | [attendance-service moves like the other services](055-attendance-moves-without-anchor.md), without a pinned copy; a rolling update keeps replicas ready.                              | Accepted                                    |
+| 056 | [A "Fetch fresh data" button starts a poll round now](056-fetch-fresh-data-button.md), as often as the presenter wants, so a region with no data does not wait 15 minutes.             | Accepted                                    |
 
 ## Structure and data
 
