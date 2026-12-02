@@ -21,7 +21,6 @@ class Kind(StrEnum):
     DATA = "data"
     MONITORING = "monitoring"
     EXTERNAL = "external"
-    GATEWAY = "gateway"
 
 
 PLATFORM_HUB = {"name": "Platform node", "lat": 48.21, "lon": 16.37}  # Vienna
@@ -41,10 +40,8 @@ PLATFORM_SERVICES: list[tuple[str, Kind, bool]] = [
     ("tempo", Kind.MONITORING, True),
 ]
 
-# Every request from outside enters here. It has no fixed node, so it gets a place off the regions.
-GATEWAY = {"name": "traefik", "lat": 46.2, "lon": -9.0}
 # No scrape line: web UIs have /health only (decision 022), the others would be noise.
-NOT_SCRAPED = {"prometheus", "grafana", "postgres", "tempo", "traefik", "energy-charts"}
+NOT_SCRAPED = {"prometheus", "grafana", "postgres", "tempo", "energy-charts"}
 NOT_SCRAPED |= {"admin-ui", "student-ui", "teacher-ui"}
 
 # (from, to, label) — "from" calls "to"
@@ -55,8 +52,6 @@ LINKS: list[tuple[str, str, str]] = [
     ("grafana", "tempo", "shows traces"),
     ("attendance-service", "postgres", "check-ins"),
 ]
-# Outside host names that Traefik serves.
-GATEWAY_TARGETS = ["admin-ui", "demo", "grafana", "student-ui", "teacher-ui"]
 SCHEDULER_LINK = "moves it (patches nodeAffinity)"
 SCRAPE_LINK = "scrapes /metrics"
 
@@ -67,7 +62,7 @@ class Service:
     kind: Kind
     lat: float
     lon: float
-    where: str  # region name, "platform", "entry" or "external"
+    where: str  # region name, "platform" or "external"
     moves: bool
 
 
@@ -111,9 +106,6 @@ def build_services(
         services.append(Service(name, kind, lat, lon, "platform", False))
 
     services.append(
-        Service(GATEWAY["name"], Kind.GATEWAY, GATEWAY["lat"], GATEWAY["lon"], "entry", False)
-    )
-    services.append(
         Service(
             "energy-charts",
             Kind.EXTERNAL,
@@ -134,16 +126,6 @@ def build_links(services: list[Service]) -> list[dict]:
         for a, b, label in LINKS
         if {a, b} <= names
     ]
-    for name in GATEWAY_TARGETS:
-        if name in names:
-            links.append(
-                {
-                    "from": GATEWAY["name"],
-                    "to": name,
-                    "label": "requests from outside",
-                    "faint": True,
-                }
-            )
     for s in services:
         if s.moves and "region-scheduler" in names:
             links.append(

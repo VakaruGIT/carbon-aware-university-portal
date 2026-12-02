@@ -56,7 +56,6 @@ const SERVICE_ICONS = {
     '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   ],
   tempo: ["#7a5195", '<path d="M3 5h10M7 10h10M11 15h10M7 20h6"/>'],
-  traefik: ["#18808f", '<path d="M13 3h7v18h-7M3 12h12M11 8l4 4-4 4"/>'],
   "energy-charts": ["#667582", '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'],
 };
 
@@ -310,7 +309,6 @@ class ServiceLayer {
 
   placeText(service) {
     if (service.moves) return service.where;
-    if (service.where === "entry") return "entry point";
     return "stays";
   }
 

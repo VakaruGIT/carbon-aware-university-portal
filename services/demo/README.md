@@ -59,6 +59,10 @@ areas, so there is nothing to fill. `static/vendor/natural-earth/countries.json`
 outlines ([Natural Earth](https://www.naturalearthdata.com) 1:50m v5.1.2, public domain, European
 parts only). It is in the image, so the colours work without internet and without WebGL.
 
+**Why no Traefik on the map?** The map shows workloads and the data they use. Traefik (the
+ingress in front of the UIs, demo and Grafana) is part of k3s, not one of our services, and the
+region-scheduler never moves it, so its icon and "requests from outside" lines only added noise.
+
 **Why four colours, with green?** With yellow to red only, the best region still looks like a
 warning. The score stays written on the map, because red and green look alike to some people.
 

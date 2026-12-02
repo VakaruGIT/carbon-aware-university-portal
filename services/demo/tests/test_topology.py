@@ -46,7 +46,15 @@ def test_links_follow_the_data_flow():
 def test_web_uis_have_no_scrape_line():
     services = build_services({"teacher-ui": Region.WEST}, POINTS, monitoring=True)
     links = {(link["from"], link["to"]) for link in build_links(services)}
-    assert ("prometheus", "teacher-ui") not in links and ("traefik", "teacher-ui") in links
+    assert ("prometheus", "teacher-ui") not in links
+
+
+def test_map_has_no_traefik():
+    """The ingress is not drawn: it is no workload and does not move."""
+    services = build_services({"teacher-ui": Region.WEST}, POINTS, monitoring=True)
+    links = build_links(services)
+    assert "traefik" not in {s.name for s in services}
+    assert not any("traefik" in (link["from"], link["to"]) for link in links)
 
 
 def test_prometheus_scrape_lines_are_faint_and_reach_every_internal_service():
@@ -64,7 +72,6 @@ def test_services_that_never_move_stay_put_wherever_the_others_are():
     expected = {
         "postgres": "platform",
         "tempo": "platform",
-        "traefik": "entry",
     }
     for region in Region:
         moving = {"attendance-service": region, "demo": region}
