@@ -31,7 +31,9 @@ for the dashboard.
 Decisions: [016 — showcase page in the demo service](../../docs/decisions/016-showcase-ui.md),
 [053 — Enter demo, the guided tour](../../docs/decisions/053-guided-demo-tours.md).
 Data: Energy-Charts.info (Fraunhofer ISE), prices: Bundesnetzagentur | SMARD.de, CC BY 4.0.
-Open `http://demo.localhost:8080` during the presentation.
+Open `http://demo.localhost:8080` during the presentation. The **Student**, **Teacher** and
+**Admin** buttons at the top right open those portal UIs in a new tab (`https://<role>.localhost:8443`,
+log in with `make passwords`).
 
 ```
 +--------------------------------------------------------------+
