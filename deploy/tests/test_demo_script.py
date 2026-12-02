@@ -105,9 +105,9 @@ def test_no_password_reaches_a_command_line():
     recipe = text.split("\ndemo:", 1)[1].split("\n\n", 1)[0]
     assert 'DEMO_PASSWORD="$$(kubectl' in recipe
     assert "demo.py on" in recipe and "$(DEMO_PASSWORD)" not in recipe
-    assert "LOOP_SECONDS=5$(comma)env.MIN_STAY_SECONDS=10)" in recipe
+    assert "MIN_STAY_SECONDS=10$(comma)env.MAX_MOVES_PER_ROUND=4)" in recipe
     off = text.split("\ndemo-off:", 1)[1].split("\n\n", 1)[0]
-    assert "demo.py off" in off and "LOOP_SECONDS=60$(comma)env.MIN_STAY_SECONDS=600)" in off
+    assert "demo.py off" in off and "MIN_STAY_SECONDS=600$(comma)env.MAX_MOVES_PER_ROUND=2)" in off
 
 
 def test_a_slow_scan_is_not_reported_as_a_cluster_that_is_down(monkeypatch):

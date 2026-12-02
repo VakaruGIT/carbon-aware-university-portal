@@ -96,7 +96,8 @@ values until **Back to live**.
 
 ### Demo mode (roadmap steps 42, 43)
 
-**Before the talk:** `make demo`. It puts the scheduler in demo mode (60 s between moves), runs
+**Before the talk:** `make demo`. It puts the scheduler in demo mode (10 s between moves, 4 moves
+per wave instead of 2: about 3 waves instead of 5, `flexible` still first), runs
 the AI scan, sets a one-day "Demo holiday" in the week the student timetable opens on (never
 today, so the check-in still works; decision 052), prints the logins and passwords to use (a
 teacher with warnings, a student of their class, the admin, Grafana) and opens the showcase,

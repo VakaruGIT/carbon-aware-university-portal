@@ -43,7 +43,9 @@ never moves itself.
    **Waves (decision 045):** a round moves nothing while a carbon-aware Deployment is still
    rolling out ("waiting: <name> is still rolling out"). Otherwise it moves at most
    `MAX_MOVES_PER_ROUND` (2): `flexible` first, then `standard`, then `careful`, the largest gap
-   first. The others wait for a later round ("waiting: 2 moves this round").
+   first. The others wait for a later round ("waiting: 2 moves this round"). Demo mode
+   (`values-demo.yaml`, `make demo`) moves 4 per round: the same order and the same class rules,
+   about 3 waves instead of 5.
 
 5. **Move** = one patch on the Deployment:
    - `spec.template.spec.affinity.nodeAffinity` → required `region In [<best>]`
