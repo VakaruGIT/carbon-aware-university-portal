@@ -22,10 +22,9 @@ def recipe(target: str) -> str:
 
 
 def test_cd_never_runs_for_a_pull_request():
-    """A self-hosted runner runs workflow code on the PC: only main, after CI, or by hand."""
+    """A self-hosted runner runs workflow code on the PC: in this public repository only by hand."""
     on = workflow()["on"]
-    assert set(on) == {"workflow_run", "workflow_dispatch"}
-    assert on["workflow_run"] == {"workflows": ["CI"], "types": ["completed"], "branches": ["main"]}
+    assert set(on) == {"workflow_dispatch"}
     condition = workflow()["jobs"]["deploy"]["if"]
     assert "conclusion == 'success'" in condition
     assert "workflow_run.event == 'push'" in condition

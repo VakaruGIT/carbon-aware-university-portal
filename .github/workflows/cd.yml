@@ -3,12 +3,10 @@
 # self-hosted, k3d). Never runs for a pull request. Docs: .github/workflows/README.md
 name: CD
 
+# Manual only: this public repository has no self-hosted runner registered, so an automatic run
+# would wait in the queue. Register a runner with the labels above, then start CD by hand.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
-  workflow_dispatch: # deploy the newest main again, e.g. after the PC was off
+  workflow_dispatch: # deploy the newest main
 
 # One deploy at a time; a running one is never cancelled (it may be half way through a rollout).
 concurrency:

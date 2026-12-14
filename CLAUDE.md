@@ -16,7 +16,7 @@ The big goal is in [docs/roadmap.md](docs/roadmap.md). We reach it one small ste
 at a time.
 
 1. **One step at a time per person.** Andrei and Dima work in parallel; each works
-   only on their own current step from the roadmap (owners in [TODO.md](TODO.md)). A
+   only on their own current step from the roadmap (owners in the roadmap). A
    step is small: one service, one chart, one workflow, one document — never several
    at once.
 2. **Docs first, then code.** A step starts with its documentation (decision file,
@@ -34,7 +34,6 @@ at a time.
 
 - Roadmap (big goal, steps, current step): [docs/roadmap.md](docs/roadmap.md)
 - Future work (not built yet): [docs/future-work.md](docs/future-work.md)
-- Tasks per person (Andrei, Dima): [TODO.md](TODO.md) — tick items when done
 - Spec (features, non-functional requirements): [docs/spec.md](docs/spec.md)
 - Use cases: [docs/use-cases.md](docs/use-cases.md)
 - Architecture decisions: [docs/decisions/](docs/decisions/README.md)
@@ -81,7 +80,7 @@ at a time.
 - Kubernetes locally with **k3d**; everything deployed with **Helm** (own charts
   and third-party ones).
 - Messaging: **RabbitMQ** (not Kafka) when needed.
-- Images go to GHCR: `ghcr.io/dumitrulunic/<service>`.
+- Images go to GHCR: `ghcr.io/vakarugit/<service>`.
 - **Everything must work on Linux, macOS and Windows.** The team uses different systems
   (Windows means Docker Desktop + Git Bash). So: Makefile recipes and scripts use only
   portable shell (no GNU-only flags, and no Unix-only paths such as `/dev/stdin` handed to
@@ -129,8 +128,8 @@ service's `pyproject.toml` (ruff). Editors and formatters must follow them.
 - Open a PR to `main` and merge with **"Squash and merge"**: one commit per PR on `main`,
   titled like the PR (conventional commit + PR number). Delete the branch after merge
   ([decision 033](docs/decisions/033-squash-merge.md)).
-- CI runs on PRs and on merges to `main`; CD (deploy to local k3d) runs on `main`
-  via the self-hosted runner.
+- CI runs on PRs and on merges to `main`; CD (deploy to local k3d) is started by hand
+  and runs via the self-hosted runner.
 - Conventional commits: `feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor:`.
 - **Write down the "why".** When the user asks why we chose X and not Y (e.g. "why a
   loop and not a CronJob?") and the answer explains a design choice, add it to the docs
