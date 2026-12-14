@@ -3,8 +3,9 @@
 # self-hosted, k3d). Never runs for a pull request. Docs: .github/workflows/README.md
 name: CD
 
-# Manual only: this public repository has no self-hosted runner registered, so an automatic run
-# would wait in the queue. Register a runner with the labels above, then start CD by hand.
+# Manual only, and not active here. This public repository has no self-hosted runner on purpose:
+# on a public repository a pull request from a fork can add its own workflow that runs on such a
+# runner, i.e. on the PC with the cluster. To use CD, run it from a private copy of the repository.
 on:
   workflow_dispatch: # deploy the newest main
 
@@ -17,20 +18,20 @@ concurrency:
 permissions:
   contents: read
   packages: read
+  actions: read # the CI check step reads this repository's workflow runs
 
 jobs:
   deploy:
     name: deploy to k3d
-    # Only a CI run of a push to main that succeeded, or a run started by hand.
+    # Only a run started by hand on main; the next step checks that CI passed on that commit.
     if: >-
       ${{ github.event_name == 'workflow_dispatch'
-      || (github.event.workflow_run.conclusion == 'success'
-      && github.event.workflow_run.event == 'push') }}
+      && github.ref == 'refs/heads/main' }}
     runs-on: [self-hosted, k3d]
     timeout-minutes: 30
     env:
       # The commit CI built: its images are tagged with this SHA.
-      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      SHA: ${{ github.sha }}
     defaults:
       run:
         shell: bash # Git Bash on a Windows runner
@@ -38,6 +39,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.SHA }} # the charts of the same commit as the images
+      - name: CI passed on this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          result=$(gh run list --commit "$SHA" --workflow CI --event push --status success \
+            --json databaseId --jq 'length')
+          if [ "$result" = "0" ]; then echo "no successful CI run for $SHA"; exit 1; fi
       - name: Log in to GHCR (the job's own token, logged out again at the end)
         uses: docker/login-action@v3
         with:

@@ -42,7 +42,7 @@ Every feature below is **done**. What is not built yet: [future work](future-wor
 | F7  | Estimate energy and emissions per workload and region                         | done   |
 | F8  | Dashboard: carbon, price, placement, moves, emissions                         | done   |
 | F9  | CI: every change is linted, tested and built before merge                     | done   |
-| F10 | CD: a merge to `main` is deployed automatically (044)                         | done   |
+| F10 | CD: a merge to `main` is deployed automatically (044)                         | manual |
 | F11 | One-command local setup                                                       | done   |
 
 ### Portal
@@ -64,24 +64,24 @@ Every feature below is **done**. What is not built yet: [future work](future-wor
 
 Each requirement has a check. How it is met is in the linked decision.
 
-| ID  | Quality        | Requirement                                                                                             | Decision |
-| --- | -------------- | ------------------------------------------------------------------------------------------------------- | -------- |
-| N1  | Sustainability | When another region is clearly better, workloads run there at least 90% of the time (Grafana, 24 h)     | 006      |
-| N2  | Sustainability | Every workload in a region shows its estimated emissions (platform node: not counted, it has no region) | 008      |
-| N3  | Availability   | A region move causes zero failed requests                                                               | 006      |
-| N4  | Availability   | Critical services (attendance; alarms later) are never scaled down; a replica stays ready during moves  | 055      |
-| N5  | Stability      | A Deployment moves at most once per 10 minutes (careful ones: 30); at most 2 moves per scheduler round  | 006, 045 |
-| N6  | Responsiveness | A better region is noticed within one minute                                                            | 011      |
-| N7  | Freshness      | Grid data is polled every 15 minutes while the source is up; the age of the last poll is always shown   | 005      |
-| N8  | Resilience     | Without grid scores the platform makes no move                                                          | 011      |
-| N9  | Delivery       | A merge to `main` is live within 15 minutes, with no manual step                                        | 044      |
-| N10 | Quality        | A failing vital test blocks the merge                                                                   | 009      |
-| N11 | Observability  | Every service reports health; every backend service reports metrics and traces                          | 017, 049 |
-| N12 | Portability    | Runs on one 16 GB laptop (Linux, macOS, Windows), with no paid services                                 | 003      |
-| N13 | Security       | No secrets in the repo; the scheduler may only read and move Deployments                                | 011      |
-| N14 | Licensing      | Energy-Charts attribution is shown in the docs and the dashboard                                        | 005      |
-| N15 | Security       | Every portal service checks who is calling and what their role allows                                   | 019, 024 |
-| N16 | Security       | One HTTPS entry point; only published routes are reachable; repeated logins are throttled               | 025      |
+| ID  | Quality        | Requirement                                                                                              | Decision |
+| --- | -------------- | -------------------------------------------------------------------------------------------------------- | -------- |
+| N1  | Sustainability | When another region is clearly better, workloads run there at least 90% of the time (Grafana, 24 h)      | 006      |
+| N2  | Sustainability | Every workload in a region shows its estimated emissions (platform node: not counted, it has no region)  | 008      |
+| N3  | Availability   | A region move causes zero failed requests                                                                | 006      |
+| N4  | Availability   | Critical services (attendance; alarms later) are never scaled down; a replica stays ready during moves   | 055      |
+| N5  | Stability      | A Deployment moves at most once per 10 minutes (careful ones: 30); at most 2 moves per scheduler round   | 006, 045 |
+| N6  | Responsiveness | A better region is noticed within one minute                                                             | 011      |
+| N7  | Freshness      | Grid data is polled every 15 minutes while the source is up; the age of the last poll is always shown    | 005      |
+| N8  | Resilience     | Without grid scores the platform makes no move                                                           | 011      |
+| N9  | Delivery       | A merge to `main` is live within 15 minutes, with no manual step (not in this public repo: CD is manual) | 044      |
+| N10 | Quality        | A failing vital test blocks the merge                                                                    | 009      |
+| N11 | Observability  | Every service reports health; every backend service reports metrics and traces                           | 017, 049 |
+| N12 | Portability    | Runs on one 16 GB laptop (Linux, macOS, Windows), with no paid services                                  | 003      |
+| N13 | Security       | No secrets in the repo; the scheduler may only read and move Deployments                                 | 011      |
+| N14 | Licensing      | Energy-Charts attribution is shown in the docs and the dashboard                                         | 005      |
+| N15 | Security       | Every portal service checks who is calling and what their role allows                                    | 019, 024 |
+| N16 | Security       | One HTTPS entry point; only published routes are reachable; repeated logins are throttled                | 025      |
 
 ## 5. Constraints
 
