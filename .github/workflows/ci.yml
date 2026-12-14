@@ -186,7 +186,7 @@ jobs:
       matrix:
         service: ${{ fromJSON(needs.changes.outputs.services) }}
     env:
-      IMAGE: ghcr.io/dumitrulunic/${{ matrix.service }}
+      IMAGE: ghcr.io/vakarugit/${{ matrix.service }}
       PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4

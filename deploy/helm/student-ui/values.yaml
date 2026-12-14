@@ -1,7 +1,7 @@
 # Settings for the student-ui chart. Docs: services/student-ui/README.md
 
 image:
-  repository: student-ui # CD: ghcr.io/dumitrulunic/student-ui
+  repository: student-ui # CD: ghcr.io/vakarugit/student-ui
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

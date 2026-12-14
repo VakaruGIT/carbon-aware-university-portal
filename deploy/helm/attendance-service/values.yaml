@@ -1,7 +1,7 @@
 # Settings for the attendance-service chart. Docs: services/attendance-service/README.md
 
 image:
-  repository: attendance-service # CD: ghcr.io/dumitrulunic/attendance-service
+  repository: attendance-service # CD: ghcr.io/vakarugit/attendance-service
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

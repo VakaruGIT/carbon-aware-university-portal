@@ -1,7 +1,7 @@
 # Settings for the auth-service chart. Docs: services/auth-service/README.md
 
 image:
-  repository: auth-service # CD: ghcr.io/dumitrulunic/auth-service
+  repository: auth-service # CD: ghcr.io/vakarugit/auth-service
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

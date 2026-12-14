@@ -1,7 +1,7 @@
 # Settings for the demo chart. Docs: services/demo/README.md
 
 image:
-  repository: demo # CD: ghcr.io/dumitrulunic/demo
+  repository: demo # CD: ghcr.io/vakarugit/demo
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

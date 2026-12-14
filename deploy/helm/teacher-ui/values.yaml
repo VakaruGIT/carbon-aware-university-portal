@@ -1,7 +1,7 @@
 # Settings for the teacher-ui chart. Docs: services/teacher-ui/README.md
 
 image:
-  repository: teacher-ui # CD: ghcr.io/dumitrulunic/teacher-ui
+  repository: teacher-ui # CD: ghcr.io/vakarugit/teacher-ui
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

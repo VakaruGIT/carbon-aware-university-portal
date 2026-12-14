@@ -18,7 +18,7 @@ SERVICES := carbon-service region-scheduler demo people-service auth-service sch
 # Databases of deploy/helm/postgres/values.yaml (a test checks both lists are the same).
 POSTGRES_DBS := auth people schedule curriculum attendance anomaly
 # Where CI pushes the images (decision 009); CD pulls them from here (decision 044).
-REGISTRY := ghcr.io/dumitrulunic
+REGISTRY := ghcr.io/vakarugit
 # Pinned chart version: same stack for everyone (deploy/monitoring/README.md).
 KPS_VERSION := 92.14.0
 # Pinned grafana/tempo chart: the traces of the services (decision 049).

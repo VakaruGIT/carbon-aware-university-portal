@@ -1,7 +1,7 @@
 # Settings for the curriculum-service chart. Docs: services/curriculum-service/README.md
 
 image:
-  repository: curriculum-service # CD: ghcr.io/dumitrulunic/curriculum-service
+  repository: curriculum-service # CD: ghcr.io/vakarugit/curriculum-service
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

@@ -1,7 +1,7 @@
 # Settings for the people-service chart. Docs: services/people-service/README.md
 
 image:
-  repository: people-service # CD: ghcr.io/dumitrulunic/people-service
+  repository: people-service # CD: ghcr.io/vakarugit/people-service
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

@@ -40,7 +40,7 @@ Not in this chart:
 
 | Value                       | Default                        | Meaning                                                    |
 | --------------------------- | ------------------------------ | ---------------------------------------------------------- |
-| `image.repository`          | `carbon-service`               | local image; CD sets `ghcr.io/dumitrulunic/carbon-service` |
+| `image.repository`          | `carbon-service`               | local image; CD sets `ghcr.io/vakarugit/carbon-service` |
 | `image.tag`                 | `dev`                          | CD sets the commit SHA                                     |
 | `image.pullPolicy`          | `IfNotPresent`                 | use the image imported into k3d, do not pull               |
 | `env.POLL_INTERVAL_SECONDS` | `900`                          | passed to the service as environment variables             |

@@ -1,7 +1,7 @@
 # Settings for the anomaly-service chart. Docs: services/anomaly-service/README.md
 
 image:
-  repository: anomaly-service # CD: ghcr.io/dumitrulunic/anomaly-service
+  repository: anomaly-service # CD: ghcr.io/vakarugit/anomaly-service
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 
