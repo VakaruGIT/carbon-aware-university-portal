@@ -6,7 +6,9 @@ Roadmap step 10 (done early, before step 5). Decision:
 (replaces [020](../../docs/decisions/020-ci-affected-services-only.md), whose rules it keeps).
 
 CI checks every change automatically on GitHub's servers. CD (step 11) deploys `main` to the local
-k3d cluster through a self-hosted runner: see [CD](#cd-cdyml-decision-044) below.
+k3d cluster through a self-hosted runner: see [CD](#cd-cdyml-decision-044) below. In this public
+repository CD starts by hand only (`workflow_dispatch`), because no self-hosted runner is
+registered; an automatic run would wait in the queue.
 
 ## When it runs
 
@@ -56,8 +58,8 @@ running (it may be pushing images); a queued one is replaced by the next push.
 On `main` only, each service image is pushed as:
 
 ```
-ghcr.io/dumitrulunic/<service>:<commit-sha>
-ghcr.io/dumitrulunic/<service>:latest
+ghcr.io/vakarugit/<service>:<commit-sha>
+ghcr.io/vakarugit/<service>:latest
 ```
 
 - Login uses the built-in `GITHUB_TOKEN`; no secrets to create.
@@ -94,7 +96,7 @@ Never skip or delete a failing test to make CI green (CLAUDE.md testing rules).
 
 After CI succeeds on `main`, `cd.yml` runs on a **self-hosted runner** on the PC with the k3d
 cluster. For each service it pulls the image CI just built
-(`ghcr.io/dumitrulunic/<service>:<sha>`), imports it into k3d and rolls it out with Helm
+(`ghcr.io/vakarugit/<service>:<sha>`), imports it into k3d and rolls it out with Helm
 (`make release SERVICE=<name> SHA=<sha>`, `--atomic`). Then it applies the `gateway` and
 `carbon-dashboard` charts. PostgreSQL, monitoring, the seed and all Secrets stay with `make up`.
 It never runs for a pull request; `workflow_dispatch` deploys again by hand.

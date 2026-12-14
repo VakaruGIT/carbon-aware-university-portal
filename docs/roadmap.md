@@ -96,4 +96,4 @@ Each Stage 2 step starts with its own decision file and spec update.
 ## Team
 
 Two members, work split by microservice: **Andrei** (Andrei-Flavius Vacaru) and **Dima** (Dumitru
-Lunic). Who does what: [TODO.md](../TODO.md).
+Lunic).

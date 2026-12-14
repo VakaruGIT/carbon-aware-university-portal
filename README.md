@@ -1,7 +1,7 @@
-# RMO University Portal
+# Carbon-aware University Portal
 
-A carbon-aware university portal for the fictional RMO University. Course project — AI Cloud
-Computing.
+A carbon-aware university portal for the fictional RMO University ("RMO University Portal" in the
+app). Course project for AI Cloud Computing, MSc Engineering Responsible AI Systems, IMC Krems.
 
 A Kubernetes platform moves the portal's services to whichever of three European regions has the
 cleanest and cheapest electricity right now, using live grid data. On top of it run the portal's
@@ -33,8 +33,12 @@ Tools, commands and addresses: [docs/setup.md](docs/setup.md).
 
 ## Team
 
-Andrei-Flavius Vacaru ("Andrei", Senior Data Scientist) · Dumitru Lunic ("Dima", Senior Software
-Engineer)
+Built by two people, work split by microservice:
+
+- Andrei-Flavius Văcaru ([@VakaruGIT](https://github.com/VakaruGIT))
+- Dumitru Lunic ([@dumitrulunic](https://github.com/dumitrulunic))
+
+This repository continues the original team repository with its full commit history.
 
 ---
 

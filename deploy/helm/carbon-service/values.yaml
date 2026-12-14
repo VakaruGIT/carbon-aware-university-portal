@@ -1,7 +1,7 @@
 # Settings for the carbon-service chart. Docs: README.md in this folder.
 
 image:
-  repository: carbon-service # CD: ghcr.io/dumitrulunic/carbon-service
+  repository: carbon-service # CD: ghcr.io/vakarugit/carbon-service
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

@@ -1,7 +1,7 @@
 # Settings for the admin-ui chart. Docs: services/admin-ui/README.md
 
 image:
-  repository: admin-ui # CD: ghcr.io/dumitrulunic/admin-ui
+  repository: admin-ui # CD: ghcr.io/vakarugit/admin-ui
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

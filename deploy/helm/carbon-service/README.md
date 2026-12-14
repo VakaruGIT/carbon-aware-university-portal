@@ -38,19 +38,19 @@ Not in this chart:
 
 ## Values (`values.yaml`)
 
-| Value                       | Default                        | Meaning                                                    |
-| --------------------------- | ------------------------------ | ---------------------------------------------------------- |
-| `image.repository`          | `carbon-service`               | local image; CD sets `ghcr.io/dumitrulunic/carbon-service` |
-| `image.tag`                 | `dev`                          | CD sets the commit SHA                                     |
-| `image.pullPolicy`          | `IfNotPresent`                 | use the image imported into k3d, do not pull               |
-| `env.POLL_INTERVAL_SECONDS` | `900`                          | passed to the service as environment variables             |
-| `env.POLL_STAGGER_SECONDS`  | `40`                           |                                                            |
-| `env.CARBON_WEIGHT`         | `0.7`                          |                                                            |
-| `env.PRICE_WEIGHT`          | `0.3`                          |                                                            |
-| `port`                      | `8000`                         | container and Service port                                 |
-| `nodeSelector`              | `role: platform`               | see above                                                  |
-| `tracing.endpoint`          | `http://tempo.monitoring:4318` | OpenTelemetry traces to Tempo (decision 049); empty: off   |
-| `resources`                 | see above                      |                                                            |
+| Value                       | Default                        | Meaning                                                  |
+| --------------------------- | ------------------------------ | -------------------------------------------------------- |
+| `image.repository`          | `carbon-service`               | local image; CD sets `ghcr.io/vakarugit/carbon-service`  |
+| `image.tag`                 | `dev`                          | CD sets the commit SHA                                   |
+| `image.pullPolicy`          | `IfNotPresent`                 | use the image imported into k3d, do not pull             |
+| `env.POLL_INTERVAL_SECONDS` | `900`                          | passed to the service as environment variables           |
+| `env.POLL_STAGGER_SECONDS`  | `40`                           |                                                          |
+| `env.CARBON_WEIGHT`         | `0.7`                          |                                                          |
+| `env.PRICE_WEIGHT`          | `0.3`                          |                                                          |
+| `port`                      | `8000`                         | container and Service port                               |
+| `nodeSelector`              | `role: platform`               | see above                                                |
+| `tracing.endpoint`          | `http://tempo.monitoring:4318` | OpenTelemetry traces to Tempo (decision 049); empty: off |
+| `resources`                 | see above                      |                                                          |
 
 No secrets: Energy-Charts needs no key.
 

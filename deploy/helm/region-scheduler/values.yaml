@@ -1,7 +1,7 @@
 # Settings for the region-scheduler chart. Docs: services/region-scheduler/README.md
 
 image:
-  repository: region-scheduler # CD: ghcr.io/dumitrulunic/region-scheduler
+  repository: region-scheduler # CD: ghcr.io/vakarugit/region-scheduler
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

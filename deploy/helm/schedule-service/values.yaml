@@ -1,7 +1,7 @@
 # Settings for the schedule-service chart. Docs: services/schedule-service/README.md
 
 image:
-  repository: schedule-service # CD: ghcr.io/dumitrulunic/schedule-service
+  repository: schedule-service # CD: ghcr.io/vakarugit/schedule-service
   tag: dev # CD: commit SHA
   pullPolicy: IfNotPresent # use the image imported into k3d
 

@@ -22,18 +22,18 @@ def recipe(target: str) -> str:
 
 
 def test_cd_never_runs_for_a_pull_request():
-    """A self-hosted runner runs workflow code on the PC: only main, after CI, or by hand."""
+    """A self-hosted runner runs workflow code on the PC: in this public repository only by hand."""
     on = workflow()["on"]
-    assert set(on) == {"workflow_run", "workflow_dispatch"}
-    assert on["workflow_run"] == {"workflows": ["CI"], "types": ["completed"], "branches": ["main"]}
+    assert set(on) == {"workflow_dispatch"}
     condition = workflow()["jobs"]["deploy"]["if"]
-    assert "conclusion == 'success'" in condition
-    assert "workflow_run.event == 'push'" in condition
+    assert "github.ref == 'refs/heads/main'" in condition
+    steps = workflow()["jobs"]["deploy"]["steps"]
+    assert any("--status success" in step.get("run", "") for step in steps)
 
 
 def test_cd_runs_on_the_cluster_pc_with_read_only_rights():
     data = workflow()
-    assert data["permissions"] == {"contents": "read", "packages": "read"}
+    assert data["permissions"] == {"contents": "read", "packages": "read", "actions": "read"}
     job = data["jobs"]["deploy"]
     assert job["runs-on"] == ["self-hosted", "k3d"]
     assert "permissions" not in job  # no job widens the rights
@@ -42,7 +42,7 @@ def test_cd_runs_on_the_cluster_pc_with_read_only_rights():
 
 def test_cd_deploys_the_commit_ci_built():
     job = workflow()["jobs"]["deploy"]
-    assert job["env"]["SHA"] == "${{ github.event.workflow_run.head_sha || github.sha }}"
+    assert job["env"]["SHA"] == "${{ github.sha }}"
     checkout = job["steps"][0]
     assert checkout["uses"].startswith("actions/checkout@")
     assert checkout["with"]["ref"] == "${{ env.SHA }}"
